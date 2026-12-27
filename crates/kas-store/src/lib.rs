@@ -23,15 +23,15 @@ pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
-    SqliteChangesetRepo, SqliteCodeMapRepo, SqliteCommandJournalRepo, SqliteContextSnapshotRepo,
-    SqliteFeedRepo, SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
-    SqliteMemoryRepo, SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
-    SqliteOnboardingRepo, SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo,
-    SqlitePlanRepo, SqlitePreviewRepo, SqliteProjectRepo, SqlitePromptQueueRepo,
-    SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo,
-    SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
-    SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo,
-    SqliteUsageRepo,
+    SqliteChangesetRepo, SqliteCodeMapRepo, SqliteCommandHistoryRepo, SqliteCommandJournalRepo,
+    SqliteContextSnapshotRepo, SqliteFeedRepo, SqliteForgeLinkRepo, SqliteIdentityUndoRepo,
+    SqliteLimitTimerRepo, SqliteMemoryRepo, SqliteMergeQueueRepo, SqliteMessageRepo,
+    SqliteModelCatalogRepo, SqliteOnboardingRepo, SqliteOutputBytesRepo, SqlitePairedClientRepo,
+    SqlitePermissionRepo, SqlitePlanRepo, SqlitePreviewRepo, SqliteProjectRepo,
+    SqlitePromptQueueRepo, SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo,
+    SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo,
+    SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo,
+    SqliteUpdateSettings, SqliteUploadRepo, SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -250,6 +250,12 @@ impl Store {
     #[must_use]
     pub fn usage(&self) -> SqliteUsageRepo {
         SqliteUsageRepo::new(self.db.clone())
+    }
+
+    /// Costs of past command runs.
+    #[must_use]
+    pub fn command_history(&self) -> SqliteCommandHistoryRepo {
+        SqliteCommandHistoryRepo::new(self.db.clone())
     }
 
     /// Command runs without a result.

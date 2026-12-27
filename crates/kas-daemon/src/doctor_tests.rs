@@ -283,6 +283,7 @@ fn sample_view(
         auto_limits: kas_app::CommandLimits::default(),
         background,
         fast_indexing: true,
+        light_lane: true,
         index_pace: kas_app::IndexPace::Throttled,
     }
 }

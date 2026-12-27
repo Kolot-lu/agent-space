@@ -102,6 +102,7 @@ fn open_commands(
             run_logs: None,
             output_bytes: None,
             journal: None,
+            history: None,
         },
         governor,
     )

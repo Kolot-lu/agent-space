@@ -26,6 +26,7 @@ struct Inner {
     budget: ResourceBudget,
     background: BackgroundGate,
     fast_indexing: bool,
+    light_lane: bool,
     index_pace: IndexPace,
     other_cpu: OtherCpu,
     last_load: SystemLoad,
@@ -109,6 +110,21 @@ impl ResourceGovernor {
     /// Storage failures from the settings port.
     pub async fn set_fast_indexing(&self, enabled: bool) -> AppResult<ResourceView> {
         self.persist_resources(|inner| inner.fast_indexing = enabled)
+            .await
+    }
+
+    /// Whether a light command may start beside a running heavy one.
+    #[must_use]
+    pub fn light_lane(&self) -> bool {
+        self.lock().light_lane
+    }
+
+    /// Turns the light lane on or off, persists it and returns the new view.
+    ///
+    /// # Errors
+    /// Storage failures from the settings port.
+    pub async fn set_light_lane(&self, enabled: bool) -> AppResult<ResourceView> {
+        self.persist_resources(|inner| inner.light_lane = enabled)
             .await
     }
 
@@ -241,6 +257,7 @@ impl Inner {
             auto_limits,
             background: background.clone(),
             fast_indexing: stored.fast_indexing,
+            light_lane: stored.light_lane,
             index_pace: IndexPace::Throttled,
         };
         Self {
@@ -251,6 +268,7 @@ impl Inner {
             budget,
             background,
             fast_indexing: stored.fast_indexing,
+            light_lane: stored.light_lane,
             index_pace: IndexPace::Throttled,
             other_cpu: OtherCpu::default(),
             last_load: idle_load(&facts_for_load),
@@ -282,6 +300,7 @@ impl Inner {
             profile: self.profile_override,
             limits_mode: self.limits_mode,
             fast_indexing: self.fast_indexing,
+            light_lane: self.light_lane,
         }
     }
 
@@ -295,6 +314,7 @@ impl Inner {
             auto_limits: derived_limits(&self.budget, &self.facts),
             background: self.background.clone(),
             fast_indexing: self.fast_indexing,
+            light_lane: self.light_lane,
             index_pace: self.index_pace,
         }
     }

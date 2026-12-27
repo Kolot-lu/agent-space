@@ -220,6 +220,7 @@ classify!(
         SetSemanticSearch { .. },
         SetDeviceProfile { .. },
         SetFastIndexing { .. },
+        SetLightLane { .. },
         SetBuildBudget { .. },
         InstallGit,
         SetGitIdentity { .. },

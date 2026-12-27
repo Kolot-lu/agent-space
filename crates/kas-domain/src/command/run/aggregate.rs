@@ -26,6 +26,8 @@ pub struct CommandRun {
     started_at: Option<OffsetDateTime>,
     finished_at: Option<OffsetDateTime>,
     peak_rss_bytes: Option<u64>,
+    #[serde(default)]
+    light_lane: bool,
 }
 
 impl CommandRun {
@@ -75,6 +77,7 @@ impl CommandRun {
             started_at: None,
             finished_at: None,
             peak_rss_bytes: None,
+            light_lane: false,
         })
     }
 
@@ -103,6 +106,18 @@ impl CommandRun {
     /// Replaces the parsed progress snapshot.
     pub fn set_progress(&mut self, progress: CommandProgress) {
         self.progress = Some(progress);
+    }
+
+    /// Marks the run as running in the light lane, beside a heavy command, or takes the mark
+    /// off when it turns out to be heavy.
+    pub fn set_light_lane(&mut self, light_lane: bool) {
+        self.light_lane = light_lane;
+    }
+
+    /// Whether the run is in the light lane.
+    #[must_use]
+    pub fn light_lane(&self) -> bool {
+        self.light_lane
     }
 
     /// Records a resident-set sample, keeping the peak.

@@ -22,6 +22,7 @@ pub(crate) fn format_command_status_line(run: &CommandRun) -> String {
                 format!("queued #{position}: disk {free_percent} %")
             }
         },
+        CommandStatus::Running { .. } if run.light_lane() => "running in the light lane".into(),
         CommandStatus::Running { .. } => "running".into(),
         CommandStatus::Exited { code } => format!("exited {code}"),
         CommandStatus::Failed { message } => format!("failed: {}", truncate(message, 80)),
@@ -49,13 +50,17 @@ pub(crate) fn format_command_run(run: &CommandRun) -> String {
 #[must_use]
 pub(crate) fn format_system_load(
     load: &SystemLoad,
-    running_heavy: u32,
+    (running_heavy, running_light): (u32, u32),
     limits: &CommandLimits,
     queued: u32,
     view: &ResourceView,
 ) -> String {
+    let light = match running_light {
+        0 => String::new(),
+        count => format!(" light lane={count}"),
+    };
     format!(
-        "ram={}% available={} cpu={}% heavy={}/{} queued={}\n{}",
+        "ram={}% available={} cpu={}% heavy={}/{}{light} queued={}\n{}",
         load.ram_used_percent,
         load.ram_available_bytes,
         load.cpu_percent,

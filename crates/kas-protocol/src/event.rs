@@ -118,6 +118,10 @@ pub enum Event {
         load: SystemLoad,
         /// Currently running heavy commands.
         running_heavy: u32,
+        /// Commands running in the light lane; absent when there is none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        running_light: Option<u32>,
         /// Active admission limits.
         limits: CommandLimits,
     },

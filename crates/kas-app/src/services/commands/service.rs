@@ -2,6 +2,7 @@
 
 use super::cwd::resolve_cwd;
 use super::guard::guard_decision;
+use super::lane::{close_overrun, next_light};
 use super::log_tap::DigestTap;
 use super::notify::{deliver_kill_notify, deliver_result_notify};
 use super::queue::{next_admitted, publish_load, requeue_waiting};
@@ -69,7 +70,11 @@ impl CommandService {
     pub async fn tick(&self) {
         let load = self.deps.monitor.sample();
         let now = self.deps.clock.now();
-        let running_heavy = self.lock_state().running_heavy();
+        // The lane run is heavy work too as far as background indexing goes.
+        let running_heavy = {
+            let state = self.lock_state();
+            state.running_heavy().saturating_add(state.running_light())
+        };
         self.governor
             .on_sample_with_own(&load, running_heavy, self.deps.monitor.own_cpu_percent());
         self.refresh_limits();
@@ -97,10 +102,14 @@ impl CommandService {
                     .bus
                     .publish(AppEvent::CommandSaved { run: snapshot });
             }
+            state.lane.sample(&load);
+            for run in close_overrun(&mut state, now) {
+                self.deps.bus.publish(AppEvent::CommandSaved { run });
+            }
             publish_load(
                 self.deps.bus.as_ref(),
                 load.clone(),
-                state.running_heavy(),
+                (state.running_heavy(), state.running_light()),
                 state.limits.clone(),
             );
             requeue_waiting(
@@ -195,6 +204,10 @@ impl CommandService {
             now,
         )?;
         super::secrets::reject_name_clash(&req.env, &req.secrets)?;
+        if class.is_heavy() {
+            self.lane_prepare(&run, &req.env, &req.secrets.names())
+                .await;
+        }
         let created = {
             let mut state = self.lock_state();
             state.launches.insert(
@@ -234,6 +247,7 @@ impl CommandService {
         kill: Option<(Killer, String)>,
         digest: Option<(DigestTap, Vec<String>)>,
     ) {
+        self.lane_record(&run).await;
         if self.is_stopping() {
             // The next start reports it; the owner's session is closing now.
             self.record(run.id()).await;
@@ -275,6 +289,7 @@ impl CommandService {
                     self.deps.storage.as_deref(),
                 );
                 next_admitted(&mut state, &load, self.deps.storage.as_deref())
+                    .or_else(|| next_light(&mut state, &load, self.deps.storage.as_deref()))
             };
             let Some(id) = next else {
                 break;
@@ -288,7 +303,10 @@ impl CommandService {
 
     pub(super) fn refresh_limits(&self) {
         let limits = self.governor.limits();
-        self.lock_state().limits = limits;
+        let light_lane = self.governor.light_lane();
+        let mut state = self.lock_state();
+        state.limits = limits;
+        state.lane.enabled = light_lane;
     }
 
     pub(super) fn lock_state(&self) -> MutexGuard<'_, State> {

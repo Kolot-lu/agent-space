@@ -970,6 +970,10 @@ email: string, } | { "type": "set_fast_indexing",
 /**
  * Whether indexing may speed up while the machine is idle and plugged in.
  */
+enabled: boolean, } | { "type": "set_light_lane", 
+/**
+ * Whether the light lane is open.
+ */
 enabled: boolean, } | { "type": "use_automatic_limits" } | { "type": "get_session_policy" } | { "type": "set_session_policy", 
 /**
  * New policy.

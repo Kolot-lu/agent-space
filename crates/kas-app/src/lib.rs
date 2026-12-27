@@ -58,6 +58,7 @@ pub use ports::{
 };
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};
+pub use ports::{COMMAND_HISTORY_KEEP, COMMAND_HISTORY_MAX_AGE, CommandHistoryRepo, RunSample};
 pub use ports::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use ports::{
     DownloadProgress, InstallMode, RECORD_FORMAT, RecordPhase, ReleaseCandidate, ReleaseFeed,

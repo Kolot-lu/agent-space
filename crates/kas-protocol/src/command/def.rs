@@ -1133,6 +1133,13 @@ pub enum Command {
         /// Whether indexing may speed up while the machine is idle and plugged in.
         enabled: bool,
     },
+    /// Turns the light lane on or off: a command known to be small may start beside a
+    /// running heavy one. UI-only.
+    /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
+    SetLightLane {
+        /// Whether the light lane is open.
+        enabled: bool,
+    },
     /// Switches command limits back to automatic. UI-only.
     /// Returns [`CommandOutput::Resources`](crate::CommandOutput::Resources).
     UseAutomaticLimits,

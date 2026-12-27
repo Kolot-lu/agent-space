@@ -2,6 +2,7 @@
 
 use super::admission::admit;
 use super::fair_order::{fair_order, first_ready};
+use super::lane::fits_beside_lane;
 use super::state::State;
 use crate::AppEvent;
 use crate::EventBus;
@@ -22,6 +23,8 @@ pub(super) fn requeue_waiting(
     let running = state.running_heavy();
     let admit_reason = admit(load, running, &state.limits).err();
     let cap = state.limits.heavy_cap;
+    // With a free slot only the lane run can be what a command waits for.
+    let light = state.running_light();
     let ids = fair_order(&state.queued_waiting(), state.last_admitted_project);
     for (index, id) in ids.into_iter().enumerate() {
         let position = u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX);
@@ -31,7 +34,7 @@ pub(super) fn requeue_waiting(
         if !matches!(run.status(), CommandStatus::Queued { .. }) {
             continue;
         }
-        let reason = queue_reason(admit_reason, storage, run.project(), running, cap);
+        let reason = queue_reason(admit_reason, storage, run.project(), running + light, cap);
         if let Ok(()) = run.apply(CommandStep::Requeue { position, reason }, now) {
             bus.publish(AppEvent::CommandSaved { run: run.clone() });
         }
@@ -52,6 +55,10 @@ pub(super) fn next_admitted(
     let queued = state.queued_waiting();
     let order = fair_order(&queued, state.last_admitted_project);
     let id = first_ready(&order, &queued, |project| disk_blocks(storage, project))?;
+    // It waits rather than let the next one pass: the lane run is short.
+    if !fits_beside_lane(state, id) {
+        return None;
+    }
     state.queue.retain(|queued_id| *queued_id != id);
     if let Some(run) = state.runs.get(&id) {
         state.last_admitted_project = Some(run.project());
@@ -63,12 +70,13 @@ pub(super) fn next_admitted(
 pub(super) fn publish_load(
     bus: &dyn EventBus,
     load: SystemLoad,
-    running_heavy: u32,
+    (running_heavy, running_light): (u32, u32),
     limits: CommandLimits,
 ) {
     bus.publish(AppEvent::SystemLoadSampled {
         load,
         running_heavy,
+        running_light,
         limits,
     });
 }

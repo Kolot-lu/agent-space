@@ -27,6 +27,7 @@ pub(crate) fn command_run(run: &domain::CommandRun) -> CommandRun {
         started_at: run.started_at().map(unix_millis),
         finished_at: run.finished_at().map(unix_millis),
         peak_rss_bytes: run.peak_rss_bytes(),
+        light_lane: run.light_lane().then_some(true),
     }
 }
 
@@ -90,12 +91,14 @@ pub(crate) fn system_load_snapshot(
     running_heavy: u32,
     limits: &AppLimits,
     queued: u32,
+    running_light: u32,
 ) -> SystemLoadSnapshot {
     SystemLoadSnapshot {
         load: system_load(load),
         running_heavy,
         limits: command_limits(limits),
         queued,
+        running_light: (running_light > 0).then_some(running_light),
     }
 }
 

@@ -202,6 +202,12 @@ impl CommandService {
         Ok(())
     }
 
+    /// Commands running in the light lane right now.
+    #[must_use]
+    pub fn running_light(&self) -> u32 {
+        self.lock_state().running_light()
+    }
+
     /// Current load sample, running heavy count and limits.
     #[must_use]
     pub fn load(&self) -> (SystemLoad, u32, CommandLimits) {

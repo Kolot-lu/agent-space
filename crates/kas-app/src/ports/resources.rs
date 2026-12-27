@@ -168,6 +168,8 @@ pub struct StoredResources {
     pub limits_mode: LimitsMode,
     /// Whether background indexing may speed up while the machine is idle and plugged in.
     pub fast_indexing: bool,
+    /// Whether a light command may start beside a running heavy one.
+    pub light_lane: bool,
 }
 
 /// How hard background indexing may work right now.
@@ -198,6 +200,8 @@ pub struct ResourceView {
     pub background: BackgroundGate,
     /// Whether the "index faster when idle" setting is on.
     pub fast_indexing: bool,
+    /// Whether a light command may start beside a running heavy one.
+    pub light_lane: bool,
     /// Pace the embed loop used last.
     pub index_pace: IndexPace,
 }

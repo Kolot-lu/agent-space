@@ -13,6 +13,7 @@ async fn resources_round_trip_across_reopen() {
         profile: Some(DeviceProfile::Dedicated),
         limits_mode: LimitsMode::Manual,
         fast_indexing: false,
+        light_lane: false,
     };
     {
         let store = kas_store::open(&path).expect("open");

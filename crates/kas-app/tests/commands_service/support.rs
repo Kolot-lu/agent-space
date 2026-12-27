@@ -3,9 +3,10 @@
 use kas_app::ports::{CommandRunner, ProgressParsers, SystemLoad, SystemMonitor};
 use kas_app::testing::{
     FakeCommandRunner, FakeOutputBytesRepo, FakeProcessScript, FakeProgressParsers,
-    FakeRunLogStore, FakeSettingsRepo, FakeSystemMonitor, FixedClock, InMemoryCommandJournal,
-    RecordingDeliverer, RecordingEventBus, RejectingConnector, RejectingWorkspace, SequentialIdGen,
-    manual_governor, memory_deps, sample_model, write_bare_git_dir,
+    FakeRunLogStore, FakeSettingsRepo, FakeSystemMonitor, FixedClock, InMemoryCommandHistory,
+    InMemoryCommandJournal, RecordingDeliverer, RecordingEventBus, RejectingConnector,
+    RejectingWorkspace, SequentialIdGen, manual_governor, memory_deps, sample_model,
+    write_bare_git_dir,
 };
 use kas_app::{
     CommandDeps, CommandLimits, CommandService, NewProject, ProjectScope, ProjectService,
@@ -23,7 +24,9 @@ use time::OffsetDateTime;
 pub(crate) struct Fixture {
     pub(crate) command_deps: CommandDeps,
     pub(crate) journal: Arc<InMemoryCommandJournal>,
+    pub(crate) history: Arc<InMemoryCommandHistory>,
     pub(crate) service: Arc<CommandService>,
+    pub(crate) governor: Arc<kas_app::ResourceGovernor>,
     pub(crate) runner: Arc<FakeCommandRunner>,
     pub(crate) monitor: Arc<FakeSystemMonitor>,
     pub(crate) deliverer: Arc<RecordingDeliverer>,
@@ -106,6 +109,7 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
     let run_logs = Arc::new(FakeRunLogStore::new());
     let output_bytes = Arc::new(FakeOutputBytesRepo::new());
     let journal = Arc::new(InMemoryCommandJournal::new());
+    let history = Arc::new(InMemoryCommandHistory::default());
     let cmd_deps = CommandDeps {
         runner: Arc::clone(&runner) as Arc<dyn CommandRunner>,
         monitor: Arc::clone(&monitor) as Arc<dyn SystemMonitor>,
@@ -121,16 +125,19 @@ pub(crate) async fn fixture_with_limits(limits: CommandLimits) -> Fixture {
         run_logs: Some(Arc::clone(&run_logs) as Arc<dyn kas_app::RunLogStore>),
         output_bytes: Some(Arc::clone(&output_bytes) as Arc<dyn kas_app::ports::OutputBytesRepo>),
         journal: Some(Arc::clone(&journal) as Arc<dyn kas_app::CommandJournalRepo>),
+        history: Some(Arc::clone(&history) as Arc<dyn kas_app::CommandHistoryRepo>),
     };
     let governor = manual_governor(
         Arc::clone(&settings) as Arc<dyn kas_app::SettingsRepo>,
         limits,
     );
-    let service = CommandService::new(cmd_deps.clone(), governor);
+    let service = CommandService::new(cmd_deps.clone(), Arc::clone(&governor));
     Fixture {
         command_deps: cmd_deps,
         journal,
+        history,
         service,
+        governor,
         runner,
         monitor,
         deliverer,

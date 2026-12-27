@@ -44,6 +44,10 @@ background: BackgroundGate,
  */
 fast_indexing: boolean, 
 /**
+ * Whether a command known to be small may start beside a running heavy one.
+ */
+light_lane?: boolean, 
+/**
  * Pace background indexing used last.
  */
 index_pace: IndexPace, };

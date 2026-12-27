@@ -76,6 +76,7 @@ fn commands(fx: &Fixture) -> Arc<CommandService> {
         run_logs: None,
         output_bytes: None,
         journal: None,
+        history: None,
     };
     CommandService::new(
         deps,

@@ -224,7 +224,7 @@ async fn load_text(handler: &McpHandler) -> String {
     let (load, running_heavy, limits) = handler.app.commands().load();
     let text = format_system_load(
         &load,
-        running_heavy,
+        (running_heavy, handler.app.commands().running_light()),
         &limits,
         queued_len(handler),
         &handler.app.governor().view(),

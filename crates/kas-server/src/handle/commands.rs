@@ -112,6 +112,7 @@ impl Handler {
                     running_heavy,
                     &limits,
                     count_queued(self),
+                    self.commands.running_light(),
                 ),
             },
         }

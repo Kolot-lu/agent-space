@@ -73,10 +73,12 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::SystemLoadSampled {
             load,
             running_heavy,
+            running_light,
             limits,
         } => Event::SystemLoad {
             load: system_load(&load),
             running_heavy,
+            running_light: (running_light > 0).then_some(running_light),
             limits: command_limits(&limits),
         },
         AppEvent::MemoryChanged { project } => memory_changed(project),

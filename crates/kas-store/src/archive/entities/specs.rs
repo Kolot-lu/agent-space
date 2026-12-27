@@ -259,6 +259,7 @@ mod tests {
         "storage_marks",
         "command_output_bytes",
         "command_journal",
+        "command_history",
         "secret_uses",
         "account_usage",
         "settings_provider_binary",

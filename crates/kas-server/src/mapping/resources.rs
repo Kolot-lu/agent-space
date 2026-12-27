@@ -24,6 +24,7 @@ pub(crate) fn resource_view(view: &AppView) -> ResourceView {
         auto_limits: command_limits(&view.auto_limits),
         background: background_gate(&view.background),
         fast_indexing: view.fast_indexing,
+        light_lane: Some(view.light_lane),
         index_pace: match view.index_pace {
             AppPace::Fast => IndexPace::Fast,
             AppPace::Throttled => IndexPace::Throttled,

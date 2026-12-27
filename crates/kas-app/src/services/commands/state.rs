@@ -1,6 +1,7 @@
 //! In-memory command queue state (never held across `.await`).
 
 use super::guard::GuardState;
+use super::lane::Lane;
 use super::launch::LaunchKeep;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
@@ -55,6 +56,8 @@ pub(super) struct State {
     pub(super) kill_notified: HashSet<CommandId>,
     /// Last progress publish time per running id (throttle ≤ 1/s).
     pub(super) last_progress_at: HashMap<CommandId, Instant>,
+    /// Light-lane bookkeeping.
+    pub(super) lane: Lane,
     /// Memory-guard warn arming and kill cool-down.
     pub(super) guard: GuardState,
     /// Finish waiters keyed by run id.
@@ -87,6 +90,7 @@ impl State {
             result_notified: HashSet::new(),
             kill_notified: HashSet::new(),
             last_progress_at: HashMap::new(),
+            lane: Lane::default(),
             guard: GuardState::default(),
             finish_tx: HashMap::new(),
             finish_rx: HashMap::new(),
@@ -122,15 +126,38 @@ impl State {
             .collect()
     }
 
-    /// Running heavy processes plus heavy ids still between admit-pop and `Start`.
+    /// Heavy commands that count toward the cap: running ones plus those between admit-pop and
+    /// `Start`. The light lane run is not one of them.
     pub(super) fn running_heavy(&self) -> u32 {
+        u32::try_from(self.heavy_ids().len()).unwrap_or(u32::MAX)
+    }
+
+    /// Commands in the light lane, started or starting.
+    pub(super) fn running_light(&self) -> u32 {
+        u32::try_from(self.light_ids().len()).unwrap_or(u32::MAX)
+    }
+
+    pub(super) fn heavy_ids(&self) -> Vec<CommandId> {
+        self.active_ids(false)
+    }
+
+    pub(super) fn light_ids(&self) -> Vec<CommandId> {
+        self.active_ids(true)
+    }
+
+    fn active_ids(&self, light_lane: bool) -> Vec<CommandId> {
         let running = self
             .runs
             .values()
-            .filter(|run| is_running_heavy(run))
-            .count();
-        let starting = self.starting.len();
-        u32::try_from(running.saturating_add(starting)).unwrap_or(u32::MAX)
+            .filter(|run| is_running_heavy(run) && !self.starting.contains(&run.id()))
+            .filter(|run| run.light_lane() == light_lane)
+            .map(CommandRun::id);
+        let starting = self
+            .starting
+            .iter()
+            .copied()
+            .filter(|id| self.runs.get(id).is_some_and(CommandRun::light_lane) == light_lane);
+        running.chain(starting).collect()
     }
 
     pub(super) fn push_output_line(&mut self, id: CommandId, line: String) {
@@ -198,6 +225,7 @@ impl State {
         self.result_notified.remove(&id);
         self.kill_notified.remove(&id);
         self.last_progress_at.remove(&id);
+        self.lane.forget(id);
         self.finish_tx.remove(&id);
         self.finish_rx.remove(&id);
     }

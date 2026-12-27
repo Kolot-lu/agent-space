@@ -455,8 +455,11 @@ pub(crate) const V44: &str = include_str!("migrations/v44.sql");
 /// Schema V45: the agents waiting for each question.
 pub(crate) const V45: &str = include_str!("migrations/v45.sql");
 
+/// Schema V46: what past runs of a command cost, for the light lane.
+pub(crate) const V46: &str = include_str!("migrations/v46.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 45;
+pub const LATEST: u32 = 46;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -510,6 +513,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V43", V43),
         ("V44", V44),
         ("V45", V45),
+        ("V46", V46),
     ]
 }
 
@@ -578,6 +582,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (43, V43),
         (44, V44),
         (45, V45),
+        (46, V46),
     ];
     for &(version, sql) in steps {
         if version > target {

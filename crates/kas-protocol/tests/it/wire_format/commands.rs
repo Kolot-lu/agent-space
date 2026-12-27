@@ -210,6 +210,7 @@ fn system_load_snapshot_output_shape() {
                         memory_policy: MemoryPolicy::Ask,
                     },
                     queued: 4,
+                    running_light: None,
                 },
             },
         },

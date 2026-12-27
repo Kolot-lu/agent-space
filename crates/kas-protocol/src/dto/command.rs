@@ -195,6 +195,10 @@ pub struct CommandRun {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub peak_rss_bytes: Option<u64>,
+    /// `true` when the run is, or ran, in the light lane beside a heavy command. Else absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub light_lane: Option<bool>,
 }
 
 /// Machine load sample. Percentages are 0–100.
@@ -252,4 +256,8 @@ pub struct SystemLoadSnapshot {
     pub limits: CommandLimits,
     /// Commands waiting in the heavy queue.
     pub queued: u32,
+    /// Commands running in the light lane (0 or 1); absent when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub running_light: Option<u32>,
 }

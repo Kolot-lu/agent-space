@@ -85,7 +85,6 @@ pub use provider_install::{FakeArtifactFetcher, FakeFetchScript, FakeInstallPlan
 pub use provider_setup::ScriptedProviderSetup;
 pub use repo_cloner::FakeRepoCloner;
 pub use repo_detector::FakeRepoDetector;
-pub use repos::InMemoryCommandJournal;
 pub use repos::InMemoryPromptQueueRepo;
 pub use repos::{
     FakeChangesetRepo, FakeContextSnapshotRepo, FakeForgeLinkRepo, FakeMergeQueueRepo,
@@ -98,6 +97,7 @@ pub use repos::{
     InMemoryUploadRepo,
 };
 pub use repos::{FakePairedClientRepo, FakeRemoteAuditRepo};
+pub use repos::{InMemoryCommandHistory, InMemoryCommandJournal};
 pub use secrets::{InMemorySecretStore, RejectingSecretStore};
 pub use secrets_locked::LockedSecretStore;
 pub use service_fx::{ServiceBundle, service_bundle};

@@ -5,6 +5,7 @@ mod cwd;
 mod fair_order;
 mod guard;
 mod journal;
+mod lane;
 mod launch;
 mod log_ops;
 mod log_tap;

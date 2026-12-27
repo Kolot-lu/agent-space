@@ -338,7 +338,9 @@ fn classify_ui_only(command: &Command) -> Parity {
         Command::MemoryStatus { .. } => {
             Parity::UiOnly("memory health for the settings screen; agents use get_project_overview")
         }
-        Command::SetSemanticSearch { .. } | Command::SetFastIndexing { .. } => Parity::UiOnly(
+        Command::SetSemanticSearch { .. }
+        | Command::SetFastIndexing { .. }
+        | Command::SetLightLane { .. } => Parity::UiOnly(
             "user-owned device settings (model download, CPU use); agents must not toggle them",
         ),
         Command::GetSemanticSearch => {
@@ -570,6 +572,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::SetGitIdentity { .. } => "SetGitIdentity",
         Command::SetDeviceProfile { .. } => "SetDeviceProfile",
         Command::SetFastIndexing { .. } => "SetFastIndexing",
+        Command::SetLightLane { .. } => "SetLightLane",
         Command::UseAutomaticLimits => "UseAutomaticLimits",
         Command::GetSessionPolicy => "GetSessionPolicy",
         Command::SetSessionPolicy { .. } => "SetSessionPolicy",

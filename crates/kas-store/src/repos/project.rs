@@ -181,6 +181,7 @@ const REMOVED_ONLY_TABLES: &[&str] = &[
     "rule_review_batches",
     "command_output_bytes",
     "command_journal",
+    "command_history",
     "code_symbols",
     "project_identity_undo",
     "attachments",

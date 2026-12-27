@@ -68,4 +68,8 @@ finished_at?: UnixMillis,
 /**
  * Peak resident memory observed, if any.
  */
-peak_rss_bytes?: number, };
+peak_rss_bytes?: number, 
+/**
+ * `true` when the run is, or ran, in the light lane beside a heavy command. Else absent.
+ */
+light_lane?: boolean, };

@@ -57,6 +57,7 @@ fn dedicated_storage(fx: &Fx) -> Arc<StorageService> {
             profile: Some(DeviceProfile::Dedicated),
             limits_mode: LimitsMode::Manual,
             fast_indexing: true,
+            light_lane: true,
         },
         CommandLimits::default(),
     ));

@@ -169,12 +169,14 @@ impl SettingsRepo for FakeSettingsRepo {
                 profile: None,
                 limits_mode: LimitsMode::Manual,
                 fast_indexing: true,
+                light_lane: true,
             });
         }
         Ok(StoredResources {
             profile: None,
             limits_mode: LimitsMode::Auto,
             fast_indexing: true,
+            light_lane: true,
         })
     }
 

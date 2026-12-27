@@ -2,8 +2,9 @@
 
 use crate::EventBus;
 use crate::ports::{
-    AgentRepo, Clock, CommandJournalRepo, CommandRunner, IdGen, MessageDeliverer, OutputBytesRepo,
-    ProgressParsers, ProjectRepo, RunLogStore, SettingsRepo, SystemMonitor,
+    AgentRepo, Clock, CommandHistoryRepo, CommandJournalRepo, CommandRunner, IdGen,
+    MessageDeliverer, OutputBytesRepo, ProgressParsers, ProjectRepo, RunLogStore, SettingsRepo,
+    SystemMonitor,
 };
 use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
@@ -92,4 +93,6 @@ pub struct CommandDeps {
     pub output_bytes: Option<Arc<dyn OutputBytesRepo>>,
     /// Runs without a result, kept over a restart. `None`: a restart forgets them.
     pub journal: Option<Arc<dyn CommandJournalRepo>>,
+    /// What past runs cost. `None`: no command is known to be light.
+    pub history: Option<Arc<dyn CommandHistoryRepo>>,
 }

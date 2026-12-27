@@ -52,6 +52,7 @@ async fn fixture() -> Fx {
             run_logs: None,
             output_bytes: None,
             journal: None,
+            history: None,
         },
         governor,
     );

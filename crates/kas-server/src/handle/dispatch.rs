@@ -327,6 +327,7 @@ impl Handler {
             Command::SetGitIdentity { name, email } => self.set_git_identity(name, email).await,
             Command::SetDeviceProfile { profile } => self.set_device_profile(profile).await,
             Command::SetFastIndexing { enabled } => self.set_fast_indexing(enabled).await,
+            Command::SetLightLane { enabled } => self.set_light_lane(enabled).await,
             Command::UseAutomaticLimits => self.use_automatic_limits().await,
             Command::GetSessionPolicy => self.get_session_policy(),
             Command::SetSessionPolicy { policy } => self.set_session_policy(policy).await,

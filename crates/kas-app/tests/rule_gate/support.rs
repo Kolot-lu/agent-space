@@ -162,6 +162,7 @@ fn command_service(
             run_logs: None,
             output_bytes: None,
             journal: None,
+            history: None,
         },
         manual_governor(
             settings as Arc<dyn kas_app::SettingsRepo>,

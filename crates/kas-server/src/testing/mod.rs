@@ -153,6 +153,7 @@ fn fake_command_deps(
         run_logs: None,
         output_bytes: None,
         journal: None,
+        history: None,
     }
 }
 

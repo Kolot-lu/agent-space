@@ -72,4 +72,19 @@ async fn get_resources_set_profile_and_use_automatic_limits() {
         panic!("expected Resources");
     };
     assert!(!view.fast_indexing);
+
+    assert_eq!(view.light_lane, Some(true));
+    send_request(
+        &mut ws,
+        RequestId(7),
+        Command::SetLightLane { enabled: false },
+    )
+    .await;
+    let Outcome::Success {
+        output: CommandOutput::Resources { view },
+    } = expect_success(&mut ws, RequestId(7)).await
+    else {
+        panic!("expected Resources");
+    };
+    assert_eq!(view.light_lane, Some(false));
 }

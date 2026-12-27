@@ -37,6 +37,7 @@ pub(super) async fn load(db: &Db) -> AppResult<StoredResources> {
                 LimitsMode::Auto
             },
             fast_indexing: true,
+            light_lane: true,
         })
     })
     .await
@@ -62,6 +63,7 @@ fn encode_payload(resources: StoredResources) -> Result<String, StoreError> {
         "profile": profile,
         "limits_mode": resources.limits_mode.as_str(),
         "fast_indexing": resources.fast_indexing,
+        "light_lane": resources.light_lane,
     }))
     .map_err(StoreError::from)
 }
@@ -89,9 +91,14 @@ fn parse_payload(payload: &str) -> Result<StoredResources, StoreError> {
         .get("fast_indexing")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    let light_lane = value
+        .get("light_lane")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     Ok(StoredResources {
         profile,
         limits_mode,
         fast_indexing,
+        light_lane,
     })
 }

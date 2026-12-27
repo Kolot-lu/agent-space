@@ -57,6 +57,7 @@ pub(crate) fn sample_command_run() -> CommandRun {
         started_at: None,
         finished_at: None,
         peak_rss_bytes: None,
+        light_lane: None,
     }
 }
 

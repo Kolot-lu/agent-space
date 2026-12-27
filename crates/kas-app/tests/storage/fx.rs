@@ -172,6 +172,7 @@ impl Fx {
                 run_logs: None,
                 output_bytes: None,
                 journal: None,
+                history: None,
             },
             Arc::clone(&self.governor),
         );

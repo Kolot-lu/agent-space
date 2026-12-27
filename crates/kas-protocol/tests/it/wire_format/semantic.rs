@@ -128,6 +128,7 @@ fn resource_view_includes_auto_limits() {
         },
         background: BackgroundGate::Run { threads: 2 },
         fast_indexing: true,
+        light_lane: None,
         index_pace: IndexPace::Fast,
     };
     let value = serde_json::to_value(&view).unwrap();

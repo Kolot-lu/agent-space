@@ -116,6 +116,10 @@ load: SystemLoad,
  */
 running_heavy: number, 
 /**
+ * Commands running in the light lane; absent when there is none.
+ */
+running_light?: number, 
+/**
  * Active admission limits.
  */
 limits: CommandLimits, } | { "type": "memory_changed", 

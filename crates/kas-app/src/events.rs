@@ -108,6 +108,8 @@ pub enum AppEvent {
         load: SystemLoad,
         /// Currently running heavy commands.
         running_heavy: u32,
+        /// Commands running in the light lane, beside the heavy ones.
+        running_light: u32,
         /// Active admission limits.
         limits: CommandLimits,
     },

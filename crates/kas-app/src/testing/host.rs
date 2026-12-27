@@ -68,6 +68,7 @@ pub fn manual_governor(
             profile: None,
             limits_mode: LimitsMode::Manual,
             fast_indexing: true,
+            light_lane: true,
         },
         limits,
     ))
@@ -97,6 +98,7 @@ pub fn auto_governor_on(
             profile: None,
             limits_mode: LimitsMode::Auto,
             fast_indexing: true,
+            light_lane: true,
         },
         CommandLimits::default(),
     ))

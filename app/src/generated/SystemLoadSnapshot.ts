@@ -21,4 +21,8 @@ limits: CommandLimits,
 /**
  * Commands waiting in the heavy queue.
  */
-queued: number, };
+queued: number, 
+/**
+ * Commands running in the light lane (0 or 1); absent when there is none.
+ */
+running_light?: number, };

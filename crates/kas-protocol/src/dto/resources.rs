@@ -136,6 +136,10 @@ pub struct ResourceView {
     pub background: BackgroundGate,
     /// Whether background indexing may speed up while the machine is idle and plugged in.
     pub fast_indexing: bool,
+    /// Whether a command known to be small may start beside a running heavy one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub light_lane: Option<bool>,
     /// Pace background indexing used last.
     pub index_pace: IndexPace,
 }
