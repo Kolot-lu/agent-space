@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked } from "nsh";
+import { cleanup, computed, effect, signal, untracked } from "nsh";
 import {
   errorMessage,
   listFeed,
@@ -161,8 +161,11 @@ export function createFeedController(options: {
     }
   }
 
+  // The id only: a saved or reloaded project is a new object with the same feed.
+  const projectId = computed(() => options.project().id);
+
   effect(() => {
-    options.project().id;
+    projectId();
     const client = options.client();
     let stale = false;
     // Reset and load after this run: the effect must not write signals itself.

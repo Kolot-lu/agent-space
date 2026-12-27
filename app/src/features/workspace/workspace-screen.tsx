@@ -1,4 +1,4 @@
-import { View, cleanup, effect, signal } from "nsh";
+import { View, cleanup, computed, effect, signal, untracked } from "nsh";
 import type {
   Agent,
   AgentId,
@@ -114,11 +114,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     project: () => props.project.id,
     show: () => nav.clearAndSelect({ type: "changes" }),
   });
+  // Lists are read again for another project or client, not for a saved copy of this one.
+  const projectId = computed(() => props.project.id);
   loadWhen(
-    () => ({ client: props.client, project: props.project }),
-    ({ client, project }) =>
+    () => ({ client: props.client, id: projectId() }),
+    ({ client }) =>
       Promise.all([
-        refreshWorkspace(client, project, store),
+        refreshWorkspace(client, untracked(() => props.project), store),
         catalog.loadProviders().catch(() => undefined),
       ]),
   );
@@ -177,13 +179,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     () => {
       const kind = selection().type;
       return kind === "tasks" || kind === "messages"
-        ? { kind, client: props.client, project: props.project }
+        ? { kind, client: props.client, id: projectId() }
         : null;
     },
-    ({ kind, client, project }) =>
-      kind === "tasks"
+    ({ kind, client }) => {
+      const project = untracked(() => props.project);
+      return kind === "tasks"
         ? ensureTasksLoaded(client, project, store)
-        : ensureMessagesLoaded(client, project, store),
+        : ensureMessagesLoaded(client, project, store);
+    },
   );
 
   effect(() => {
