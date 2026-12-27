@@ -4,9 +4,10 @@ import process from "process";
 import os from "os";
 import { UI_TOKEN_FILE } from "./constants";
 import { DaemonError } from "./errors";
+import { currentInstance } from "./instance";
 
 /**
- * Resolves the OS data directory used by `kas-daemon::default_data_dir`
+ * The data directory of this instance: `KAS_DATA_DIR`, else the OS data directory used by `kas-daemon::default_data_dir`
  * (`directories` ProjectDirs "lu", "kolot", "kas").
  *
  * Paths (must match the `directories` crate):
@@ -15,6 +16,10 @@ import { DaemonError } from "./errors";
  * - Windows: `%APPDATA%\\kolot\\kas\\data`
  */
 export function defaultDaemonDataDir(): string {
+  const override = currentInstance().dataDir;
+  if (override !== null) {
+    return override;
+  }
   const home = os.homedir();
   const platform = process.platform;
   if (platform === "macos" || platform === "darwin") {

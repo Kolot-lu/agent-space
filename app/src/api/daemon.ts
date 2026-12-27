@@ -2,7 +2,6 @@ import process from "process";
 import {
   DEFAULT_SPAWN_READY_TIMEOUT_MS,
   DEFAULT_UI_HOST,
-  DEFAULT_UI_PORT,
   defaultUiUrl,
 } from "./constants";
 import {
@@ -15,6 +14,7 @@ import { DaemonError } from "./errors";
 import { parseKasVersionBuildId } from "./daemon-identity";
 import { defaultDaemonDataDir, loadOrCreateUiToken } from "./daemon-paths";
 import { probeWebSocket, sleep } from "./daemon-probe";
+import { currentInstance } from "./instance";
 import { ensureCurrentBuild } from "./daemon-restart";
 import type {
   EnsureDaemonOptions,
@@ -38,7 +38,7 @@ export async function ensureDaemonRunning(
   const { options, source } = await resolveDaemonBinary(given);
   given.onSource?.(source);
   const host = options.host ?? DEFAULT_UI_HOST;
-  const port = options.port ?? DEFAULT_UI_PORT;
+  const port = options.port ?? currentInstance().uiPort;
   const url = defaultUiUrl(host, port);
   const binary = daemonBinary(options);
   const probe = options.isReachable ?? ((u) => probeWebSocket(u, options.createSocket));

@@ -13,6 +13,7 @@ import {
   DiskStorageBanner,
   createDiskBannerController,
 } from "../features/storage";
+import { currentInstance } from "../api/instance";
 import { isDevMode } from "../dev-mode";
 import { setupProviderIsReady } from "../features/providers";
 import { AppRoutes } from "./app-routes";
@@ -64,7 +65,9 @@ export function AppShell(props: { readonly session: AppSession }) {
     getProjects: () => session.projects(),
   });
 
-  cleanup(session.updates.app.start());
+  if (session.updates.offered) {
+    cleanup(session.updates.app.start());
+  }
 
   const unbindPanic = keymap.bind(
     { "mod+shift+escape": () => void panic.openDialog() },
@@ -97,6 +100,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         detail={session.detail()}
         showBrand
         devMode={isDevMode()}
+        devInstancePort={devInstancePort()}
         client={session.clientRef()}
         deviceSwitcher={
           session.devices.hasRemote() ? (
@@ -151,25 +155,27 @@ export function AppShell(props: { readonly session: AppSession }) {
         onReconnect={(id) => void session.devices.reconnect(id)}
       />
       <SyncedNotes notes={session.devices.notes()} onDismiss={session.devices.dismissNote} />
-      <UpdateAvailableNotes
-        devices={session.devices.registry.entries().filter((e) => e.updateAvailable)}
-      />
-      <MismatchBanner controller={session.updates.mismatch} />
-      <Each
-        of={session.devices.registry.entries().filter((e) => e.state === "incompatible")}
-        key={(e) => e.id}
-      >
-        {(device) => (
-          <RemoteMismatchNote
-            deviceName={device().name}
-            controller={session.updates.hub.mismatches.of(device().id)}
-          />
-        )}
-      </Each>
-      <UpdateBanner
-        controller={session.updates.controller}
-        onOpenAgent={(id) => session.openAgent(id)}
-      />
+      <If when={session.updates.offered}>
+        <UpdateAvailableNotes
+          devices={session.devices.registry.entries().filter((e) => e.updateAvailable)}
+        />
+        <MismatchBanner controller={session.updates.mismatch} />
+        <Each
+          of={session.devices.registry.entries().filter((e) => e.state === "incompatible")}
+          key={(e) => e.id}
+        >
+          {(device) => (
+            <RemoteMismatchNote
+              deviceName={device().name}
+              controller={session.updates.hub.mismatches.of(device().id)}
+            />
+          )}
+        </Each>
+        <UpdateBanner
+          controller={session.updates.controller}
+          onOpenAgent={(id) => session.openAgent(id)}
+        />
+      </If>
       <OutdatedDaemonBanner controller={session.outdatedDaemon} />
       <MemoryWarnBanner controller={memoryGuard} />
       <DiskStorageBanner
@@ -192,7 +198,9 @@ export function AppShell(props: { readonly session: AppSession }) {
       </If>
       <AppRoutes session={session} />
       <OutdatedDaemonConfirmSheet controller={session.outdatedDaemon} />
-      <ForceUpdateSheet controller={session.updates.controller} />
+      <If when={session.updates.offered}>
+        <ForceUpdateSheet controller={session.updates.controller} />
+      </If>
       <PanicDialog
         open={panic.open()}
         preview={panic.preview()}
@@ -219,4 +227,9 @@ function keptOutOf(
     delivered: summary.output_delivered_bytes,
     window,
   };
+}
+
+function devInstancePort(): number | undefined {
+  const instance = currentInstance();
+  return instance.isolated ? instance.uiPort : undefined;
 }

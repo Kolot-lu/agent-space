@@ -218,6 +218,11 @@ Linux `~/.local/share/kas`, Windows `%APPDATA%\kolot\kas\data`. When the UI is
 frozen, `kas panic --yes` stops all agent commands and pauses agents via the
 running daemon (same as the Panic button).
 
+`cargo xtask run --isolated` starts a second, development instance next to a
+working KAS: its own data in `app/target/kas-isolated`, a file vault for secrets, no
+update offers, and ports derived from the checkout path (`KAS_PORT` sets the first
+of three).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, workflow, and

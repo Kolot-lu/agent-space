@@ -47,7 +47,11 @@ export function AppSettingsPage(props: { readonly session: AppSession }) {
               />
             ),
           }}
-          updates={{ controller: session.updates.controller, hub: session.updates.hub }}
+          updates={
+            session.updates.offered
+              ? { controller: session.updates.controller, hub: session.updates.hub }
+              : undefined
+          }
           clientOfDevice={(id) => session.devices.registry.client(id)}
           notifications={createNotifySettingsHost(session.devices.notifyHost, session.devices)}
           currentProject={session.currentProject()}

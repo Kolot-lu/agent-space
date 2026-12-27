@@ -6,6 +6,7 @@ import { PendingChangesBadge } from "../features/changesets";
 import type { AccountUsageDto, LimitState, Project, ProviderInfo } from "../generated";
 import {
   Button,
+  Chip,
   Icon,
   Mark,
   PRODUCT_NAME,
@@ -25,6 +26,8 @@ export type TopBarProps = {
   /** Product mark when no project is open. */
   readonly showBrand: boolean;
   readonly devMode: boolean;
+  /** Port of an isolated development instance; marks the window as such. */
+  readonly devInstancePort?: number;
   /** Open project (workspace / project context). */
   readonly project?: Project | null;
   readonly projects?: readonly Project[];
@@ -152,6 +155,13 @@ export function TopBar(props: TopBarProps) {
             testID="top-bar-quick-switcher"
             accessibilityLabel="Quick switcher"
             onPress={() => props.onQuickSwitcher?.()}
+          />
+        </If>
+        <If when={props.devInstancePort != null}>
+          <Chip
+            label={`Development instance · port ${props.devInstancePort}`}
+            tone="warning"
+            testID="top-bar-dev-instance"
           />
         </If>
         <PendingChangesBadge

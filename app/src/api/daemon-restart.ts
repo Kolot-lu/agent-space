@@ -3,13 +3,14 @@ import {
   DEFAULT_CLIENT_NAME,
   DEFAULT_SPAWN_READY_TIMEOUT_MS,
   DEFAULT_UI_HOST,
-  DEFAULT_UI_PORT,
   PROTOCOL_VERSION,
 } from "./constants";
 import { handshakeBuildId, readLocalBuildId } from "./daemon-identity";
 import { helloMessage, trySendJson, withShortLivedSocket } from "./daemon-socket";
 import type { EnsureDaemonOptions, EnsureDaemonResult } from "./daemon-types";
 import { probeWebSocket, sleep } from "./daemon-probe";
+import { DaemonError } from "./errors";
+import { currentInstance } from "./instance";
 
 type SpawnAndWait = (
   binary: string,
@@ -20,7 +21,8 @@ type SpawnAndWait = (
 ) => Promise<EnsureDaemonResult>;
 
 /**
- * When a daemon is already reachable: compare build ids and restart if outdated.
+ * When a daemon is already reachable: compare build ids and restart if outdated. An isolated
+ * instance only touches a daemon that accepts its own token; any other one gets no shutdown.
  */
 export async function ensureCurrentBuild(
   url: string,
@@ -32,6 +34,13 @@ export async function ensureCurrentBuild(
   const probeBuild =
     options.probeBuildId ?? ((u, token) => handshakeBuildId(u, token, options.createSocket));
   const remoteBuildId = await probeBuild(url, options.token);
+  if (remoteBuildId === null && (options.isolated ?? currentInstance().isolated)) {
+    throw new DaemonError(
+      "unauthorized",
+      `another daemon answers on ${url}; set KAS_PORT to a free port`,
+      { detail: url },
+    );
+  }
   if (localBuildId !== null && remoteBuildId !== null && localBuildId === remoteBuildId) {
     return { kind: "already_running" };
   }
@@ -67,7 +76,7 @@ export async function ensureCurrentBuild(
   const spawned = await spawnAndWait(
     binary,
     options.host ?? DEFAULT_UI_HOST,
-    options.port ?? DEFAULT_UI_PORT,
+    options.port ?? currentInstance().uiPort,
     url,
     options,
   );

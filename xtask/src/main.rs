@@ -65,7 +65,7 @@ fn execute(command: XtaskCommand) -> Result<ExitCode, Error> {
             update_e2e::run(only.as_deref())?;
             Ok(ExitCode::SUCCESS)
         }
-        XtaskCommand::Run { release } => dev::run_app(release),
+        XtaskCommand::Run { release, isolated } => dev::run_app(release, isolated),
     }
 }
 

@@ -47,6 +47,8 @@ export type EnsureDaemonOptions = {
    * user confirmed the restart.
    */
   forceShutdown?: boolean;
+  /** Development instance: never stop a daemon that rejects the token; default from the env. */
+  isolated?: boolean;
 };
 
 export type EnsureDaemonResult =

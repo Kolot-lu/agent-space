@@ -4,16 +4,15 @@ import process from "process";
 import {
   CONNECT_TOKEN_FILE,
   DEFAULT_SIDECAR_HOST,
-  DEFAULT_SIDECAR_PORT,
   DEFAULT_SPAWN_READY_TIMEOUT_MS,
   DEFAULT_UI_HOST,
-  DEFAULT_UI_PORT,
   DEVICES_FILE,
   defaultControlUrl,
 } from "./constants";
 import { probeWebSocket, sleep } from "./daemon-probe";
 import type { SpawnFn } from "./daemon-types";
 import { DaemonError } from "./errors";
+import { currentInstance } from "./instance";
 
 export type EnsureSidecarOptions = {
   /** Laptop data dir (devices.json, client.key, connect.token). */
@@ -35,7 +34,7 @@ export type EnsureSidecarResult =
   | { readonly kind: "spawned"; readonly pid: number | null };
 
 /**
- * Probes `ws://127.0.0.1:7430/control`; when unreachable spawns
+ * Probes the sidecar control URL (port 7430 unless `KAS_PORT` is set); when unreachable spawns
  * `kas connect --listen <host:port> --data-dir <dir>` and waits until it answers.
  * Failures are {@link DaemonError} values for Doctor.
  */
@@ -43,7 +42,7 @@ export async function ensureSidecarRunning(
   options: EnsureSidecarOptions,
 ): Promise<EnsureSidecarResult> {
   const host = options.host ?? DEFAULT_SIDECAR_HOST;
-  const port = options.port ?? DEFAULT_SIDECAR_PORT;
+  const port = options.port ?? currentInstance().sidecarPort;
   const url = defaultControlUrl(host, port);
   const probe = options.isReachable ?? ((u) => probeWebSocket(u, options.createSocket));
   if (await probe(url)) {
@@ -62,7 +61,7 @@ export async function ensureSidecarRunning(
         "--data-dir",
         options.dataDir,
         "--exit-with-daemon",
-        options.daemonAddress ?? `${DEFAULT_UI_HOST}:${DEFAULT_UI_PORT}`,
+        options.daemonAddress ?? `${DEFAULT_UI_HOST}:${currentInstance().uiPort}`,
       ],
       { cwd: options.cwd ?? process.dataDir ?? options.dataDir, lines: true },
     );

@@ -1,3 +1,7 @@
+import { DEFAULT_SIDECAR_PORT, DEFAULT_UI_PORT, currentInstance } from "./instance";
+
+export { DEFAULT_SIDECAR_PORT, DEFAULT_UI_PORT };
+
 /**
  * Must match `kas_protocol::PROTOCOL_VERSION` (not exported by gen-ts yet).
  * If hello is rejected with version_mismatch, bump this after regenerating types.
@@ -6,9 +10,11 @@ export const PROTOCOL_VERSION = 1;
 
 /** Default local UI WebSocket endpoint (`kas-daemon` bind default). */
 export const DEFAULT_UI_HOST = "127.0.0.1";
-export const DEFAULT_UI_PORT = 7420;
 
-export function defaultUiUrl(host: string = DEFAULT_UI_HOST, port: number = DEFAULT_UI_PORT): string {
+export function defaultUiUrl(
+  host: string = DEFAULT_UI_HOST,
+  port: number = currentInstance().uiPort,
+): string {
   return `ws://${host}:${port}/ui`;
 }
 
@@ -25,13 +31,12 @@ export const UI_TOKEN_FILE = "ui.token";
 
 /** Default loopback endpoint of the `kas connect` sidecar. */
 export const DEFAULT_SIDECAR_HOST = "127.0.0.1";
-export const DEFAULT_SIDECAR_PORT = 7430;
 export const CONNECT_TOKEN_FILE = "connect.token";
 export const DEVICES_FILE = "devices.json";
 
 export function defaultControlUrl(
   host: string = DEFAULT_SIDECAR_HOST,
-  port: number = DEFAULT_SIDECAR_PORT,
+  port: number = currentInstance().sidecarPort,
 ): string {
   return `ws://${host}:${port}/control`;
 }
@@ -40,7 +45,7 @@ export function defaultControlUrl(
 export function deviceUiUrl(
   device: string,
   host: string = DEFAULT_SIDECAR_HOST,
-  port: number = DEFAULT_SIDECAR_PORT,
+  port: number = currentInstance().sidecarPort,
 ): string {
   return `ws://${host}:${port}/devices/${encodeURIComponent(device)}/ui`;
 }

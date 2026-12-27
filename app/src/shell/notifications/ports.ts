@@ -1,4 +1,5 @@
 import { Notifications, Storage, lifecycle } from "nsh";
+import { currentInstance } from "../../api/instance";
 
 export type NotificationPermission = "default" | "granted" | "denied" | "unavailable";
 
@@ -31,8 +32,8 @@ export const nshNotifications: NotificationsPort = {
 };
 
 export const nshStorage: StoragePort = {
-  getItem: (key) => Storage.getItem(key),
-  setItem: (key, value) => Storage.setItem(key, value),
+  getItem: (key) => Storage.getItem(currentInstance().storagePrefix + key),
+  setItem: (key, value) => Storage.setItem(currentInstance().storagePrefix + key, value),
 };
 
 /** The app window is in front: the in-app needs-you list already shows what happened. */

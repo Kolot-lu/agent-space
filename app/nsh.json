@@ -42,19 +42,25 @@
       "env": [
         "KAS_SCREENSHOT_DIR",
         "KAS_DEV",
-        "KAS_BINARY"
+        "KAS_BINARY",
+        "KAS_DATA_DIR",
+        "KAS_PORT",
+        "KAS_DEV_ISOLATED",
+        "KAS_SECRETS_BACKEND"
       ]
     },
     "fs": {
       "read": [
         "${homeDir}/Library/Application Support/lu.kolot.kas",
         "${homeDir}/.local/share/kas",
-        "${dataDir}"
+        "${dataDir}",
+        "${pluginDir}/target/kas-isolated"
       ],
       "write": [
         "${homeDir}/Library/Application Support/lu.kolot.kas",
         "${homeDir}/.local/share/kas",
-        "${dataDir}"
+        "${dataDir}",
+        "${pluginDir}/target/kas-isolated"
       ]
     },
     "application": true,

@@ -32,6 +32,8 @@ pub(crate) enum XtaskCommand {
     Run {
         /// Build and run with Cargo's release profile.
         release: bool,
+        /// Run next to a working KAS: own data dir, ports and secret store.
+        isolated: bool,
     },
 }
 
@@ -100,14 +102,16 @@ fn parse_gen_ts_args(args: &[String]) -> Result<XtaskCommand, String> {
 
 fn parse_run_args(args: &[String]) -> Result<XtaskCommand, String> {
     let mut release = false;
+    let mut isolated = false;
     for arg in args {
         match arg.as_str() {
             "--release" => release = true,
+            "--isolated" => isolated = true,
             "-h" | "--help" => return Err(usage().to_owned()),
             other => return Err(format!("unknown run argument `{other}`")),
         }
     }
-    Ok(XtaskCommand::Run { release })
+    Ok(XtaskCommand::Run { release, isolated })
 }
 
 fn parse_dist_args(args: &[String]) -> Result<XtaskCommand, String> {
@@ -153,7 +157,7 @@ fn jobs_from_env_value(value: Option<&str>) -> u32 {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release] | dist [--target T] [--out DIR] [--version V] [--app] [--test-key] | update-e2e [FILTER]>"
+    "usage: cargo xtask <ci [--jobs N] | fmt | gen-ts [--check] | run [--release] [--isolated] | dist [--target T] [--out DIR] [--version V] [--app] [--test-key] | update-e2e [FILTER]>"
 }
 
 #[cfg(test)]
@@ -255,18 +259,31 @@ mod tests {
     fn parse_run() {
         assert_eq!(
             parse_args(&["run".to_owned()]).expect("run"),
-            XtaskCommand::Run { release: false }
+            XtaskCommand::Run {
+                release: false,
+                isolated: false
+            }
         );
         assert_eq!(
             parse_args(&["run".to_owned(), "--release".to_owned()]).expect("run --release"),
-            XtaskCommand::Run { release: true }
+            XtaskCommand::Run {
+                release: true,
+                isolated: false
+            }
+        );
+        assert_eq!(
+            parse_args(&["run".to_owned(), "--isolated".to_owned()]).expect("run --isolated"),
+            XtaskCommand::Run {
+                release: false,
+                isolated: true
+            }
         );
     }
 
     #[test]
     fn parse_run_help_prints_usage() {
         let err = parse_args(&["run".to_owned(), "--help".to_owned()]).expect_err("run --help");
-        assert!(err.contains("run [--release]"), "{err}");
+        assert!(err.contains("run [--release] [--isolated]"), "{err}");
     }
 
     #[test]

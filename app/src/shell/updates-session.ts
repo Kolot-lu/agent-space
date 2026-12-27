@@ -8,18 +8,21 @@ import {
   createUpdatesController,
   type AppUpdater,
 } from "../features/updates";
+import { currentInstance } from "../api/instance";
 import { nshStorage } from "./notifications";
 
 export type UpdatesSessionDeps = {
   readonly localClient: () => DaemonClient | null;
   readonly platform?: string;
+  /** Development instance; default from the env. */
+  readonly isolated?: boolean;
 };
 
 /**
  * Everything update-related the shell owns: one store per daemon, the app's own
  * updater, the banner controller and the version-mismatch flow. On Windows the app
  * stops a bundled daemon before it installs its own update, so the installer can
- * replace `kas.exe`.
+ * replace `kas.exe`. An isolated instance offers no updates (`offered` is false).
  */
 export function createUpdatesSession(
   deps: UpdatesSessionDeps,
@@ -42,7 +45,8 @@ export function createUpdatesSession(
   const hub = createUpdateHub(nshStorage, { updateApp: () => app.installNow() });
   const controller = createUpdatesController({ store: hub.local, app });
   const mismatch = createMismatchController({ updateApp: () => app.installNow() });
-  return { hub, app, controller, mismatch, daemonSource };
+  const offered = !(deps.isolated ?? currentInstance().isolated);
+  return { offered, hub, app, controller, mismatch, daemonSource };
 }
 
 export type UpdatesSession = ReturnType<typeof createUpdatesSession>;

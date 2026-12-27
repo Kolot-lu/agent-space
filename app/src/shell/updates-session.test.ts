@@ -53,3 +53,9 @@ test("every other case leaves the daemon alone", async () => {
     expect(sent).toEqual([]);
   }
 });
+
+test("an isolated instance offers no updates", () => {
+  const deps = { localClient: () => null };
+  expect(createUpdatesSession({ ...deps, isolated: true }).offered).toBe(false);
+  expect(createUpdatesSession({ ...deps, isolated: false }).offered).toBe(true);
+});
