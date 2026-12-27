@@ -87,8 +87,45 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CodeMapRepo) {
         Some(vec!["beta"])
     );
 
+    light_reads(repo, project, repo_id).await;
     same_path_in_two_repos(repo, project, repo_id).await;
     duplicate_symbol_rejects_whole_file(repo, project, repo_id).await;
+}
+
+/// Outlines drop bodies only; top folders need a symbol and a folder.
+async fn light_reads(repo: &dyn CodeMapRepo, project: ProjectId, repo_id: RepoId) {
+    let (Some(mut nested), Some(mut empty), Some(root)) = (
+        file("web/ui/c.ts", BLOB_A, "delta", 1),
+        file("docs/d.rs", BLOB_A, "epsilon", 1),
+        file("root.rs", BLOB_A, "zeta", 1),
+    ) else {
+        return;
+    };
+    for symbol in &mut nested.symbols {
+        symbol.body = "return 1;".into();
+        symbol.doc = Some("Docs stay.".into());
+    }
+    empty.symbols.clear();
+    for item in [&nested, &empty, &root] {
+        assert!(repo.save_file(project, repo_id, item).await.is_ok());
+    }
+
+    let folders = repo.top_folders(project).await.ok();
+    assert_eq!(folders, Some(vec!["src".to_owned(), "web".to_owned()]));
+
+    let full = repo.symbols(project, None, None, 10).await.ok();
+    let expected = full.map(|mut symbols| {
+        for symbol in &mut symbols {
+            symbol.body.clear();
+        }
+        symbols
+    });
+    let outlines = repo.symbol_outlines(project, Some(repo_id)).await.ok();
+    assert!(outlines.is_some());
+    assert_eq!(outlines, expected);
+
+    let added = ["web/ui/c.ts".into(), "docs/d.rs".into(), "root.rs".into()];
+    assert!(repo.remove_files(project, repo_id, &added).await.is_ok());
 }
 
 /// A file whose symbols repeat a qualified name is refused and the stored version stays.

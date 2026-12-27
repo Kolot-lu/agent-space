@@ -148,7 +148,57 @@ pub(super) fn load_symbols(
         .collect()
 }
 
-struct SymbolRow {
+/// Symbol rows without bodies, in table order.
+pub(super) fn load_outline_rows(
+    conn: &rusqlite::Connection,
+    project: &str,
+    repo: Option<String>,
+) -> AppResult<Vec<SymbolRow>> {
+    let mut sql = String::from(
+        "SELECT repo_id, name, qualified, kind, path, line_start, line_end, signature, doc,
+                '' AS body, rank
+         FROM code_symbols WHERE project_id = ?",
+    );
+    let mut values = vec![Value::Text(project.to_owned())];
+    if let Some(repo) = repo {
+        sql.push_str(" AND repo_id = ?");
+        values.push(Value::Text(repo));
+    }
+    query_mapped(conn, &sql, params_from_iter(values), read_symbol_row)
+}
+
+/// Decodes outline rows into rank, path, line order.
+pub(super) fn decode_outlines(rows: Vec<SymbolRow>) -> AppResult<Vec<Symbol>> {
+    let mut symbols = rows
+        .into_iter()
+        .map(decode_symbol)
+        .collect::<AppResult<Vec<_>>>()?;
+    symbols.sort_by(|left, right| {
+        right
+            .rank
+            .total_cmp(&left.rank)
+            .then_with(|| left.path.cmp(&right.path))
+            .then_with(|| left.line_start.cmp(&right.line_start))
+    });
+    Ok(symbols)
+}
+
+/// Reads only the symbol key index, so no symbol row is loaded.
+pub(super) fn load_top_folders(
+    conn: &rusqlite::Connection,
+    project: &str,
+) -> AppResult<Vec<String>> {
+    query_mapped(
+        conn,
+        "SELECT DISTINCT substr(path, 1, instr(path, '/') - 1) FROM code_symbols
+         WHERE project_id = ?1 AND instr(path, '/') > 1
+         ORDER BY 1",
+        params![project],
+        |row| column::<String>(row, 0),
+    )
+}
+
+pub(super) struct SymbolRow {
     repo: String,
     name: String,
     qualified: String,

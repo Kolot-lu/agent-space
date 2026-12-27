@@ -1,6 +1,9 @@
 //! SQLite [`CodeMapRepo`](kas_app::CodeMapRepo).
 
-use super::code_map_sql::{encode_symbols, insert_symbol, load_files, load_symbols};
+use super::code_map_sql::{
+    decode_outlines, encode_symbols, insert_symbol, load_files, load_outline_rows, load_symbols,
+    load_top_folders,
+};
 use super::names::{enum_text, json_text};
 use crate::db::Db;
 use crate::error::StoreError;
@@ -160,5 +163,25 @@ impl CodeMapRepo for SqliteCodeMapRepo {
             load_symbols(conn, &project, repo, path_prefix, limit)
         })
         .await
+    }
+
+    async fn symbol_outlines(
+        &self,
+        project: ProjectId,
+        repo: Option<RepoId>,
+    ) -> AppResult<Vec<Symbol>> {
+        let project = project.to_string();
+        let repo = repo.map(|id| id.to_string());
+        let rows = blocking(&self.db, move |conn| {
+            load_outline_rows(conn, &project, repo)
+        })
+        .await?;
+        // Decoded and sorted here, after the shared connection is free again.
+        decode_outlines(rows)
+    }
+
+    async fn top_folders(&self, project: ProjectId) -> AppResult<Vec<String>> {
+        let project = project.to_string();
+        blocking(&self.db, move |conn| load_top_folders(conn, &project)).await
     }
 }

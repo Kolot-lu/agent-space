@@ -63,4 +63,21 @@ pub trait CodeMapRepo: Send + Sync {
         path_prefix: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<Symbol>>;
+
+    /// Every symbol of `project` (or of one repo) with an empty body, ordered like
+    /// [`Self::symbols`]. For readers that rank or list the whole map.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn symbol_outlines(
+        &self,
+        project: ProjectId,
+        repo: Option<RepoId>,
+    ) -> AppResult<Vec<Symbol>>;
+
+    /// Sorted names of the top-level folders, in any repo, that hold at least one symbol.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn top_folders(&self, project: ProjectId) -> AppResult<Vec<String>>;
 }

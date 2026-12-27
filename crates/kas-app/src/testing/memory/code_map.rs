@@ -4,7 +4,7 @@ use crate::ports::CodeMapRepo;
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{BlobHash, FileIndex, ProjectId, RepoId, Symbol};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Mutex;
 
 type FileKey = (ProjectId, RepoId, String);
@@ -142,5 +142,28 @@ impl CodeMapRepo for InMemoryCodeMapRepo {
         });
         symbols.truncate(max);
         Ok(symbols)
+    }
+
+    async fn symbol_outlines(
+        &self,
+        project: ProjectId,
+        repo: Option<RepoId>,
+    ) -> AppResult<Vec<Symbol>> {
+        let mut symbols = self.symbols(project, repo, None, usize::MAX).await?;
+        for symbol in &mut symbols {
+            symbol.body.clear();
+        }
+        Ok(symbols)
+    }
+
+    async fn top_folders(&self, project: ProjectId) -> AppResult<Vec<String>> {
+        let files = lock(&self.files);
+        let folders: BTreeSet<String> = files
+            .iter()
+            .filter(|((proj, _, _), file)| *proj == project && !file.symbols.is_empty())
+            .filter_map(|((_, _, path), _)| path.split_once('/'))
+            .map(|(top, _)| top.to_owned())
+            .collect();
+        Ok(folders.into_iter().collect())
     }
 }
