@@ -33,7 +33,13 @@ function droppable(stableMs: number) {
   });
   /** Drops the current socket and waits for the next welcome. */
   async function drop(): Promise<void> {
-    sockets[sockets.length - 1]!.simulateDrop(1006, "", "Space limit exceeded");
+    const count = sockets.length;
+    sockets[count - 1]!.simulateDrop(1006, "", "Space limit exceeded");
+    // Timers can fire late: wait for the new socket, not for a fixed time.
+    while (sockets.length === count) {
+      await wait(5);
+    }
+    // Set after the welcome, so it ends after the client's own stable timer of 30 ms.
     await wait(60);
   }
   return { client, drops, drop, sockets };
