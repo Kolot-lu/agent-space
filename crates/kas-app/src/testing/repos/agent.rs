@@ -51,6 +51,12 @@ impl AgentRepo for InMemoryAgentRepo {
     }
 
     async fn list_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        let mut agents = self.list_all_by_project(project).await?;
+        agents.retain(|agent| !agent.is_removed());
+        Ok(agents)
+    }
+
+    async fn list_all_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
         let table = lock(&self.table);
         let mut agents: Vec<Agent> = table
             .values()
@@ -64,14 +70,18 @@ impl AgentRepo for InMemoryAgentRepo {
     async fn find_by_name(&self, project: ProjectId, name: &AgentName) -> AppResult<Option<Agent>> {
         Ok(lock(&self.table)
             .values()
-            .find(|agent| agent.project_id() == project && agent.name() == name)
+            .find(|agent| {
+                agent.project_id() == project && agent.name() == name && !agent.is_removed()
+            })
             .cloned())
     }
 
     async fn save(&self, agent: &Agent) -> AppResult<()> {
         let mut table = lock(&self.table);
         if let Some(existing) = table.values().find(|other| {
-            other.project_id() == agent.project_id()
+            !agent.is_removed()
+                && !other.is_removed()
+                && other.project_id() == agent.project_id()
                 && other.name() == agent.name()
                 && other.id() != agent.id()
         }) {

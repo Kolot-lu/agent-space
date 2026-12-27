@@ -26,6 +26,10 @@ impl AgentRepo for NoteOnFirstSave {
         self.inner.list_by_project(project).await
     }
 
+    async fn list_all_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        self.inner.list_all_by_project(project).await
+    }
+
     async fn find_by_name(&self, project: ProjectId, name: &AgentName) -> AppResult<Option<Agent>> {
         self.inner.find_by_name(project, name).await
     }

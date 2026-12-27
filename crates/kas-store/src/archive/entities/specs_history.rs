@@ -16,7 +16,9 @@ pub(super) static HISTORY: &[Spec] = &[
         strip: &["session_id"],
         loads: &[keys(
             "INSERT INTO agents (id, project_id, name, payload, workspace_kind)
-             VALUES (?2, ?1, ?3, ?4, NULL)",
+             VALUES (?2, ?1,
+                 CASE WHEN json_extract(?4, '$.removed_at') IS NULL THEN ?3 ELSE ?3 || '#' || ?2 END,
+                 ?4, NULL)",
             &["id", "name", ""],
         )],
         fresh: Some(derive::fresh_agent),

@@ -73,13 +73,20 @@ pub trait AgentRepo: Send + Sync {
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn get(&self, id: AgentId) -> AppResult<Option<Agent>>;
 
-    /// Lists agents of a project ordered by name.
+    /// Lists the agents of a project ordered by name, without removed ones.
     ///
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].
     async fn list_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>>;
 
-    /// Finds an agent by project and name.
+    /// Lists every agent the project ever had, removed ones included, ordered by name. For names
+    /// of past agents, usage totals and checkouts left on disk.
+    ///
+    /// # Errors
+    /// Returns storage failures as [`crate::AppError::Storage`].
+    async fn list_all_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>>;
+
+    /// Finds an agent by project and name. A removed agent is not found by name.
     ///
     /// # Errors
     /// Returns storage failures as [`crate::AppError::Storage`].

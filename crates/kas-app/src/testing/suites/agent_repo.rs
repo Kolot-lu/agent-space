@@ -92,6 +92,45 @@ pub async fn run(repo: &dyn AgentRepo) {
     assert!(matches!(repo.get(id_alice).await, Ok(None)));
 
     round_trip_workspaces(repo, &ids, project_a).await;
+    removed_agents(repo, &ids).await;
+}
+
+/// A removed agent frees its name, leaves the list and stays readable.
+async fn removed_agents(repo: &dyn AgentRepo, ids: &SequentialIdGen) {
+    let project = ProjectId::from_uuid(ids.next_uuid());
+    let Some(name) = unwrap_ok(AgentName::new("carol")) else {
+        return;
+    };
+    let old_id = AgentId::from_uuid(ids.next_uuid());
+    let new_id = AgentId::from_uuid(ids.next_uuid());
+    let (Some(mut old), Some(new)) = (
+        worker_agent(old_id, project, name.as_str()),
+        worker_agent(new_id, project, name.as_str()),
+    ) else {
+        return;
+    };
+    assert!(repo.save(&old).await.is_ok());
+    assert!(old.remove(time::OffsetDateTime::UNIX_EPOCH).is_ok());
+    assert!(repo.save(&old).await.is_ok());
+    assert!(matches!(repo.find_by_name(project, &name).await, Ok(None)));
+    assert!(repo.save(&new).await.is_ok());
+    assert!(repo.save(&old).await.is_ok());
+
+    let present = repo.list_by_project(project).await;
+    assert!(matches!(present, Ok(ref agents) if agents.len() == 1 && agents[0].id() == new_id));
+    let all = repo.list_all_by_project(project).await;
+    assert!(matches!(
+        all,
+        Ok(ref agents) if agents.len() == 2 && agents.iter().all(|agent| agent.name() == &name)
+    ));
+    assert!(matches!(
+        repo.find_by_name(project, &name).await,
+        Ok(Some(ref agent)) if agent.id() == new_id
+    ));
+    assert!(matches!(
+        repo.get(old_id).await,
+        Ok(Some(ref agent)) if agent.is_removed() && agent.name() == &name
+    ));
 }
 
 async fn round_trip_workspaces(repo: &dyn AgentRepo, ids: &SequentialIdGen, project: ProjectId) {

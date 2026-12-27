@@ -10,6 +10,7 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::path::PathBuf;
+use time::OffsetDateTime;
 
 /// An agent bound to a project, model and lifecycle status.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +27,7 @@ pub struct Agent {
     workspace: Option<AgentWorkspace>,
     token_usage: TokenUsage,
     context_usage: Option<ContextUsage>,
+    removed_at: Option<OffsetDateTime>,
 }
 
 impl Agent {
@@ -53,6 +55,7 @@ impl Agent {
             workspace: None,
             token_usage: TokenUsage::default(),
             context_usage: None,
+            removed_at: None,
         }
     }
 
@@ -128,11 +131,69 @@ impl Agent {
         self.context_usage
     }
 
+    /// When the agent was removed from its project; `None` while it is part of it.
+    #[must_use]
+    pub fn removed_at(&self) -> Option<OffsetDateTime> {
+        self.removed_at
+    }
+
+    /// Whether the agent was removed. A removed agent is kept only as history.
+    #[must_use]
+    pub fn is_removed(&self) -> bool {
+        self.removed_at.is_some()
+    }
+
+    /// Removes the agent from its project. Its record stays, so history keeps its name.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::Invalid`] for a coordinator, and
+    /// [`DomainError::InvalidTransition`] for an agent that is working or already removed.
+    pub fn remove(&mut self, at: OffsetDateTime) -> Result<(), DomainError> {
+        if self.kind == AgentKind::Coordinator {
+            return Err(DomainError::Invalid {
+                field: "agent",
+                reason: "the project's coordinator cannot be removed",
+            });
+        }
+        let at_rest = matches!(
+            self.status,
+            AgentStatus::Created
+                | AgentStatus::Stopped
+                | AgentStatus::Failed { .. }
+                | AgentStatus::Asleep
+        );
+        if self.is_removed() || !at_rest {
+            return Err(DomainError::InvalidTransition {
+                machine: "agent",
+                from: self.state_name(),
+                command: "remove",
+            });
+        }
+        self.removed_at = Some(at);
+        Ok(())
+    }
+
+    fn state_name(&self) -> &'static str {
+        if self.is_removed() {
+            "removed"
+        } else {
+            self.status.name()
+        }
+    }
+
     /// Applies a lifecycle command; leaves status unchanged on error.
     ///
     /// # Errors
-    /// Returns [`DomainError::InvalidTransition`] when the command is not allowed.
+    /// Returns [`DomainError::InvalidTransition`] when the command is not allowed, which is every
+    /// command once the agent was removed.
     pub fn apply(&mut self, command: AgentCommand) -> Result<(), DomainError> {
+        if self.is_removed() {
+            return Err(DomainError::InvalidTransition {
+                machine: "agent",
+                from: self.state_name(),
+                command: command.name(),
+            });
+        }
         self.status = self.status.transition(command)?;
         Ok(())
     }
@@ -173,7 +234,8 @@ impl Serialize for Agent {
     where
         S: Serializer,
     {
-        let len = 11 + usize::from(self.context_usage.is_some());
+        let len =
+            11 + usize::from(self.context_usage.is_some()) + usize::from(self.removed_at.is_some());
         let mut state = serializer.serialize_struct("Agent", len)?;
         state.serialize_field("id", &self.id)?;
         state.serialize_field("project_id", &self.project_id)?;
@@ -189,33 +251,54 @@ impl Serialize for Agent {
         if let Some(context) = &self.context_usage {
             state.serialize_field("context_usage", context)?;
         }
+        if let Some(removed_at) = &self.removed_at {
+            state.serialize_field("removed_at", removed_at)?;
+        }
         state.end()
     }
 }
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum Field {
+    Id,
+    ProjectId,
+    Name,
+    Role,
+    Kind,
+    Model,
+    PermissionMode,
+    Status,
+    SessionId,
+    Workspace,
+    WorktreePath,
+    TokenUsage,
+    ContextUsage,
+    RemovedAt,
+}
+
+const FIELDS: &[&str] = &[
+    "id",
+    "project_id",
+    "name",
+    "role",
+    "kind",
+    "model",
+    "permission_mode",
+    "status",
+    "session_id",
+    "workspace",
+    "worktree_path",
+    "token_usage",
+    "context_usage",
+    "removed_at",
+];
 
 impl<'de> Deserialize<'de> for Agent {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        #[serde(field_identifier, rename_all = "snake_case")]
-        enum Field {
-            Id,
-            ProjectId,
-            Name,
-            Role,
-            Kind,
-            Model,
-            PermissionMode,
-            Status,
-            SessionId,
-            Workspace,
-            WorktreePath,
-            TokenUsage,
-            ContextUsage,
-        }
-
         struct AgentVisitor;
 
         impl<'de> Visitor<'de> for AgentVisitor {
@@ -242,6 +325,7 @@ impl<'de> Deserialize<'de> for Agent {
                 let mut worktree_path: Option<Option<PathBuf>> = None;
                 let mut token_usage = None;
                 let mut context_usage: Option<Option<ContextUsage>> = None;
+                let mut removed_at: Option<Option<OffsetDateTime>> = None;
                 while let Some(key) = map.next_key()? {
                     match key {
                         Field::Id => id = Some(map.next_value()?),
@@ -257,6 +341,7 @@ impl<'de> Deserialize<'de> for Agent {
                         Field::WorktreePath => worktree_path = Some(map.next_value()?),
                         Field::TokenUsage => token_usage = Some(map.next_value()?),
                         Field::ContextUsage => context_usage = Some(map.next_value()?),
+                        Field::RemovedAt => removed_at = Some(map.next_value()?),
                     }
                 }
                 let workspace = workspace.flatten().or_else(|| {
@@ -282,25 +367,11 @@ impl<'de> Deserialize<'de> for Agent {
                     token_usage: token_usage
                         .ok_or_else(|| de::Error::missing_field("token_usage"))?,
                     context_usage: context_usage.flatten(),
+                    removed_at: removed_at.flatten(),
                 })
             }
         }
 
-        const FIELDS: &[&str] = &[
-            "id",
-            "project_id",
-            "name",
-            "role",
-            "kind",
-            "model",
-            "permission_mode",
-            "status",
-            "session_id",
-            "workspace",
-            "worktree_path",
-            "token_usage",
-            "context_usage",
-        ];
         deserializer.deserialize_struct("Agent", FIELDS, AgentVisitor)
     }
 }

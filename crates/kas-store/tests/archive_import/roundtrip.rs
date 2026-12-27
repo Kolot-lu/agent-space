@@ -2,9 +2,12 @@
 
 use crate::harness::*;
 use crate::support::PROJECT;
-use kas_app::ArchiveOptions;
 use kas_app::ports::SearchIndex;
 use kas_app::ports::WriteMode;
+use kas_app::{AgentRepo, ArchiveOptions};
+use kas_domain::AgentId;
+use time::OffsetDateTime;
+use uuid::Uuid;
 
 async fn round_trip(options: ArchiveOptions) {
     let Exported {
@@ -86,4 +89,32 @@ async fn round_trip_history_without_index_or_attachments() {
         include_attachments: false,
     })
     .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn removed_agent_and_its_namesake_survive_a_round_trip() {
+    let seeded = crate::support::seed().await;
+    let skills = seed_rich(&seeded).await;
+    let agents = seeded.store.agents();
+    let id = |n| AgentId::from_uuid(Uuid::from_u128(n));
+    let mut old = crate::common::sample_worker(id(801), project(), "carol");
+    old.remove(OffsetDateTime::UNIX_EPOCH).expect("remove");
+    agents.save(&old).await.expect("removed agent");
+    agents
+        .save(&crate::common::sample_worker(id(802), project(), "carol"))
+        .await
+        .expect("namesake");
+    let (manifest, out) = export_unpacked(&seeded, Some(&skills), crate::support::all()).await;
+    wipe(&seeded).await;
+
+    import(&seeded, out.path(), &manifest, WriteMode::Replace).await;
+
+    let all = agents.list_all_by_project(project()).await.expect("all");
+    let present = agents.list_by_project(project()).await.expect("present");
+    let carols = |list: &[kas_domain::Agent]| {
+        list.iter()
+            .filter(|agent| agent.name().as_str() == "carol")
+            .count()
+    };
+    assert_eq!((carols(&all), carols(&present)), (2, 1));
 }

@@ -37,6 +37,18 @@ impl AgentRepo for SqliteAgentRepo {
         blocking(&self.db, move |conn| {
             query_payloads(
                 conn,
+                "SELECT payload FROM agents WHERE project_id = ?1
+                 AND json_extract(payload, '$.removed_at') IS NULL ORDER BY name ASC",
+                params![project.to_string()],
+            )
+        })
+        .await
+    }
+
+    async fn list_all_by_project(&self, project: ProjectId) -> AppResult<Vec<Agent>> {
+        blocking(&self.db, move |conn| {
+            query_payloads(
+                conn,
                 "SELECT payload FROM agents WHERE project_id = ?1 ORDER BY name ASC",
                 params![project.to_string()],
             )
@@ -63,13 +75,14 @@ impl AgentRepo for SqliteAgentRepo {
     async fn save(&self, agent: &Agent) -> AppResult<()> {
         let agent = agent.clone();
         blocking(&self.db, move |conn| {
+            let name_key = name_key(&agent);
             let conflict: Option<String> = conn
                 .query_row(
                     "SELECT id FROM agents
                      WHERE project_id = ?1 AND name = ?2 AND id != ?3",
                     params![
                         agent.project_id().to_string(),
-                        agent.name().as_str(),
+                        name_key,
                         agent.id().to_string()
                     ],
                     |row| row.get(0),
@@ -96,7 +109,7 @@ impl AgentRepo for SqliteAgentRepo {
                 params![
                     agent.id().to_string(),
                     agent.project_id().to_string(),
-                    agent.name().as_str(),
+                    name_key,
                     payload,
                     workspace_kind
                 ],
@@ -110,6 +123,17 @@ impl AgentRepo for SqliteAgentRepo {
             delete_by_id(conn, "agents", "agent", &id.to_string())
         })
         .await
+    }
+}
+
+/// Value of the `name` column, which only keeps names unique within a project. A removed agent
+/// gets a key no agent can have (`#` is not allowed in names), so its name is free again. The
+/// payload keeps the real name.
+fn name_key(agent: &Agent) -> String {
+    if agent.is_removed() {
+        format!("{}#{}", agent.name().as_str(), agent.id())
+    } else {
+        agent.name().as_str().to_owned()
     }
 }
 
