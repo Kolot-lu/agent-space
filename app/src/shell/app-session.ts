@@ -83,7 +83,7 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     onMismatch: (id, client) => void updates.hub.mismatches.begin(id, client),
     onMatch: (id) => updates.hub.mismatches.clear(id),
   }, () => ({ projects, projectDeviceNote: projectDevices.note, openProject: openWorkspace,
-    openAgent: pending.openAgent, openDevices: () => openSettings("devices") }));
+    openAgent: pending.openAgent, openQuestion: pending.openQuestion, openDevices: () => openSettings("devices") }));
   const projectDevices = createProjectDevices({
     entries: () => devices.registry.entries(),
     clientOf: (id) => devices.registry.client(id),
@@ -278,6 +278,9 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     bindOpenWaitingAgent: pending.bindOpenAgent,
     openFirstWaitingAgent: pending.openFirstWaiting,
     openAgent: pending.openAgent,
+    openQuestion: pending.openQuestion,
+    questionToOpen: pending.question,
+    clearQuestionToOpen: pending.clearQuestion,
     recheckDoctor,
     refreshProjects,
     goToProjects,

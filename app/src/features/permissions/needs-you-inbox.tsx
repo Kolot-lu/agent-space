@@ -1,12 +1,22 @@
-import { Scroll, Text, View } from "nsh";
-import type { Agent, PermissionRequest } from "../../generated";
+import { Scroll, Text, View, cleanup, signal } from "nsh";
+import type { DaemonClient } from "../../api";
+import type { Agent, PermissionRequest, QuestionDto, Task } from "../../generated";
 import { Button, EmptyState, Panel } from "../../ui";
+import { QuestionRow } from "../questions/question-row";
 import { PermissionBar } from "./permission-bar";
 import type { AnswerPermissionFn } from "./types";
+
+/** How often the waiting times are redrawn. */
+const CLOCK_MS = 30_000;
 
 export type NeedsYouInboxProps = {
   readonly requests: readonly PermissionRequest[];
   readonly agents: readonly Agent[];
+  /** Questions for the user, the longest waiting first; answering them needs `client`. */
+  readonly questions?: readonly QuestionDto[];
+  readonly client?: DaemonClient;
+  readonly tasks?: readonly Task[] | null;
+  readonly highlightQuestionId?: string | null;
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
   readonly onAnswer?: AnswerPermissionFn;
@@ -15,12 +25,17 @@ export type NeedsYouInboxProps = {
 };
 
 /**
- * Project-wide "Needs you" inbox of pending permission requests.
+ * Project-wide "Needs you" list: pending permission requests first, since an agent is
+ * stopped on them, then open questions.
  */
 export function NeedsYouInbox(props: NeedsYouInboxProps) {
-  const count = () => props.requests.length;
+  const questions = () => (props.client == null ? [] : (props.questions ?? []));
+  const count = () => props.requests.length + questions().length;
   const agentName = (agentId: string): string =>
     props.agents.find((a) => a.id === agentId)?.name ?? agentId;
+  const now = signal(Date.now());
+  const clock = setInterval(() => now.set(Date.now()), CLOCK_MS);
+  cleanup(() => clearInterval(clock));
 
   return (
     <View
@@ -37,7 +52,7 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
         <EmptyState
           testID="needs-you-empty"
           title="All clear"
-          description="No pending permission requests."
+          description="Nothing is waiting for you."
           class="py-4"
         />
       </If>
@@ -53,17 +68,15 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
           >
             {(request) => {
               const req = request();
-              const forAgent = props.requests.filter(
-                (r) => r.agent_id === req.agent_id,
-              );
-              const position = forAgent.findIndex((r) => r.id === req.id) + 1;
+              const forAgent = () =>
+                props.requests.filter((r) => r.agent_id === req.agent_id);
               return (
                 <Panel testID={`needs-you-item-${req.id}`} class="p-2 gap-2">
                   <PermissionBar
                     request={req}
                     agentName={agentName(req.agent_id)}
-                    position={position}
-                    total={forAgent.length}
+                    position={forAgent().findIndex((r) => r.id === req.id) + 1}
+                    total={forAgent().length}
                     answering={props.answeringId === req.id}
                     error={
                       props.answeringId === req.id ? props.answerError : null
@@ -82,6 +95,18 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
                 </Panel>
               );
             }}
+          </Each>
+          <Each of={questions()} key={(q: QuestionDto) => q.id}>
+            {(question) => (
+              <QuestionRow
+                question={question()}
+                client={props.client!}
+                agents={props.agents}
+                tasks={props.tasks}
+                nowMs={now()}
+                highlighted={props.highlightQuestionId === question().id}
+              />
+            )}
           </Each>
         </Scroll>
       </If>

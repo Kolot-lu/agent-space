@@ -54,7 +54,7 @@ export function question(id: string, project: string, text: string, at: number):
     text,
     context: null,
     blocking: true,
-    status: "open",
+    status: "escalated",
     answer: null,
     inbox_message: null,
     escalate_note: null,

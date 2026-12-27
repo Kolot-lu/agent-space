@@ -53,7 +53,12 @@ export function createNotifyHost(options: NotifyHostOptions) {
     if (entry == null || !mayShow(device)) {
       return;
     }
-    const target: NoticeTarget = { device, project: notice.project, agent: notice.agent ?? null };
+    const target: NoticeTarget = {
+      device,
+      project: notice.project,
+      agent: notice.agent ?? null,
+      questionId: notice.question ?? null,
+    };
     void options.notifications.show({
       id: noticeId(notice.id, target),
       title: entry.local ? notice.title : `${entry.name}: ${notice.title}`,

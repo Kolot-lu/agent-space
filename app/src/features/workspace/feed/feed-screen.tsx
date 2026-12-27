@@ -13,9 +13,11 @@ import type {
   Project,
   PromptDelivery,
   ProviderInfo,
+  QuestionDto,
   Task,
   TaskId,
 } from "../../../generated";
+import { createUserQuestions } from "../../questions";
 import {
   DEFAULT_PERMISSION_MODE,
   NeedsYouInbox,
@@ -35,8 +37,6 @@ import {
 } from "./autonomy-header";
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
-import { FeedQuestionStack } from "./feed-question-stack";
-import { FeedQuestionSummary } from "./feed-question-summary";
 import { ComposerToolbar } from "../composer-toolbar";
 import { FeedComposer, FeedDropHost } from "./feed-composer";
 import { FeedStream } from "./feed-stream";
@@ -50,6 +50,10 @@ export type FeedScreenProps = {
   readonly providers?: readonly ProviderInfo[];
   readonly tasks?: readonly Task[] | null;
   readonly pending: readonly PermissionRequest[];
+  /** Questions for the user when the caller reads them already; otherwise the Feed does. */
+  readonly questions?: () => readonly QuestionDto[];
+  /** A question to point out in "Needs you" (a pressed notification). */
+  readonly highlightQuestionId?: string | null;
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
   readonly sending?: boolean;
@@ -78,6 +82,16 @@ export function FeedScreen(props: FeedScreenProps) {
     project: () => props.project,
   });
   const highlightId = signal<string | null>(null);
+  const questions =
+    props.questions ??
+    createUserQuestions({ client: () => props.client, projectId: () => props.project.id });
+  // A question shown in "Needs you" is not repeated as a line of the history.
+  const entries = computed(() => {
+    const open = new Set(questions().map((question) => question.id));
+    return feed
+      .entries()
+      .filter((entry) => entry.kind.kind !== "question" || !open.has(entry.kind.question));
+  });
   const coordinatorId = computed(() => props.coordinator?.id ?? null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const autonomyOf = bindProjectAutonomy({
@@ -136,14 +150,10 @@ export function FeedScreen(props: FeedScreenProps) {
     }
   }
 
-  const escalatedCount = (): number =>
-    feed.questions().filter((question) => question.status === "escalated")
-      .length;
-
   const showEmpty = (): boolean =>
     props.coordinator == null &&
     feed.entries().length === 0 &&
-    escalatedCount() === 0;
+    questions().length === 0;
   const offerOnboard = bindFeedOnboardOffer({
     client: () => props.client,
     project: () => props.project.id,
@@ -199,14 +209,6 @@ export function FeedScreen(props: FeedScreenProps) {
           }}
         />
 
-        <FeedQuestionStack
-          questions={feed.questions()}
-          client={props.client}
-          agents={props.agents}
-          tasks={props.tasks}
-          highlightId={highlightId()}
-        />
-
         <If when={showEmpty()}>
           <FeedOnboardEmpty
             client={props.client}
@@ -220,7 +222,7 @@ export function FeedScreen(props: FeedScreenProps) {
             client={props.client}
             coordinatorId={coordinatorId()}
             pending={props.pending}
-            entries={feed.entries()}
+            entries={entries()}
             reports={feed.reports()}
             agents={props.agents}
             tasks={props.tasks}
@@ -269,13 +271,16 @@ export function FeedScreen(props: FeedScreenProps) {
       >
         <NeedsYouInbox
           requests={props.pending}
+          questions={questions()}
+          client={props.client}
+          tasks={props.tasks}
+          highlightQuestionId={highlightId() ?? props.highlightQuestionId}
           agents={props.agents}
           answeringId={props.answeringId}
           answerError={props.answerError}
           onAnswer={props.onAnswer}
           onSelectAgent={props.onSelectAgent}
         />
-        <FeedQuestionSummary questions={feed.questions()} />
         <FeedProjectTokens agents={props.agents} />
       </View>
     </View>

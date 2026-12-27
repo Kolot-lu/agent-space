@@ -13,6 +13,7 @@ import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog, type ProjectSettingsSection } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
+import { createUserQuestions } from "../questions";
 import { createProposedRuleCount } from "../rules";
 import { QuickSwitcher } from "../switcher";
 import { countOpenTasks } from "../tasks";
@@ -69,6 +70,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const error = signal<string | null>(null);
   const unreadByAgent = signal<Map<AgentId, number>>(new Map());
   const pending = signal<PermissionRequest[]>([]);
+  const questions = createUserQuestions({
+    client: () => props.client,
+    projectId: () => props.project.id,
+  });
+  /** What "Needs you" holds: the sidebar and the top bar show the same number. */
+  const needsYou = (): number => pending().length + questions().length;
+  const highlightQuestionId = signal<string | null>(null);
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
   const catalog = createModelCatalog(() => props.client);
@@ -155,16 +163,35 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       queueMicrotask(() => requestedSettingsSection.set(null));
     }
   });
-  const unbindPendingCount = props.bindPendingCount?.(() => pending().length);
+  function showQuestion(id: string): void {
+    highlightQuestionId.set(id);
+    nav.clearAndSelect({ type: "feed" });
+  }
+  effect(() => {
+    const id = props.openQuestionId;
+    if (id == null) {
+      return;
+    }
+    // Written after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      showQuestion(id);
+      props.onOpenQuestionApplied?.();
+    });
+  });
+  const unbindPendingCount = props.bindPendingCount?.(needsYou);
   cleanup(() => unbindPendingCount?.());
 
   effect(() => {
     const openFirst = (): void => {
       const first = pending()[0];
-      if (first == null) {
+      if (first != null) {
+        nav.selectAgentById(first.agent_id);
         return;
       }
-      nav.selectAgentById(first.agent_id);
+      const question = questions()[0];
+      if (question != null) {
+        showQuestion(question.id);
+      }
     };
     props.onBindOpenFirstPending?.(openFirst);
     cleanup(() => props.onBindOpenFirstPending?.(null));
@@ -231,7 +258,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         footer={props.sidebarFooter}
         pageActive={props.pageActive === true}
         unreadByAgent={unreadByAgent}
-        pendingCount={pending().length}
+        pendingCount={needsYou()}
         openTaskCount={tasks() != null ? countOpenTasks(tasks()!) : null}
         unreadMessageCount={
           messages() != null ? countUnreadMessages(messages()!) : null
@@ -271,6 +298,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           tasks={tasks()}
           messages={messages()}
           pending={pending()}
+          questions={questions}
+          highlightQuestionId={highlightQuestionId()}
           answeringId={answeringId()}
           answerError={answerError()}
           busy={busy()}

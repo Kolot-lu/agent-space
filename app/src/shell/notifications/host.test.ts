@@ -3,7 +3,8 @@ import { createFakeSidecar, deviceOps } from "../../api";
 import { wait } from "../../api/fake-client";
 import type { NoticeDto } from "../../generated";
 import { createFakeDevice, type FakeDevice } from "../devices/fake-device";
-import { VPS } from "../devices/fixtures";
+import { project, VPS } from "../devices/fixtures";
+import { openDeviceItem } from "../devices/open-item";
 import { LOCAL_DEVICE } from "../devices/model";
 import { createDeviceRegistry } from "../devices/registry";
 import { createNotifyHost } from "./host";
@@ -136,6 +137,28 @@ test("pressing a notification routes to the item on that device", async () => {
   fx.press()({ id: fx.shown[0]!.id });
   expect(fx.opened).toEqual([{ device: VPS.id, project: "p1", agent: "a1" }]);
   expect(parseNoticeId("something else")).toBeNull();
+});
+
+test("a pressed question notification points at the question, not only the agent", async () => {
+  const fx = await setup();
+  fx.remote.push({ type: "notice_raised", ...NOTICE, id: "n2", kind: "needs_input", question: "q1" });
+  await wait(0);
+  fx.press()({ id: fx.shown[0]!.id });
+  expect(fx.opened).toEqual([{ device: VPS.id, project: "p1", agent: "a1", questionId: "q1" }]);
+
+  const calls: string[] = [];
+  openDeviceItem(
+    {
+      projects: () => [project("p1", "shop-api", "/srv/shop")],
+      projectDeviceNote: () => undefined,
+      openProject: () => calls.push("project"),
+      openAgent: (agent) => calls.push(`agent:${agent}`),
+      openQuestion: (question) => calls.push(`question:${question}`),
+    },
+    fx.opened[0]!,
+  );
+  await wait(0);
+  expect(calls).toEqual(["project", "question:q1"]);
 });
 
 test("starting never asks for the permission", async () => {

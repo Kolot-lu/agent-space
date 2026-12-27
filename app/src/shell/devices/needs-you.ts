@@ -1,4 +1,5 @@
 import { listPendingPermissions, listProjects, listQuestions, type DaemonClient } from "../../api";
+import { forUser, waitingSince } from "../../features/questions/user-questions";
 import type { AgentId, PermissionRequest, ProjectId, QuestionDto } from "../../generated";
 
 const QUESTION_LIMIT = 50;
@@ -21,7 +22,7 @@ export type NeedsYouItem = {
 
 export type DeviceRef = { readonly id: string; readonly name: string };
 
-/** Pending permission requests and open questions of every project on one device. */
+/** Pending permission requests and questions for the user of every project on one device. */
 export async function loadDeviceNeedsYou(
   client: DaemonClient,
   device: DeviceRef,
@@ -45,14 +46,15 @@ export async function loadDeviceNeedsYou(
           permission,
         }),
       );
-      const fromQuestions = questions.map(
+      // An `open` question waits for the coordinator, not for the user.
+      const fromQuestions = forUser(questions).map(
         (question): NeedsYouItem => ({
           ...base,
           key: `${device.id}:q:${question.id}`,
           kind: "question",
           agent: question.asker,
           text: question.text,
-          at: question.created_at,
+          at: waitingSince(question),
           question,
         }),
       );
@@ -62,12 +64,12 @@ export async function loadDeviceNeedsYou(
   return perProject.flat();
 }
 
-/** Longest waiting first; permissions before questions on ties, then device and key. */
+/** Permissions first (an agent is stopped on them), then the longest waiting. */
 export function sortNeedsYou(items: readonly NeedsYouItem[]): NeedsYouItem[] {
   return [...items].sort(
     (a, b) =>
-      a.at - b.at ||
       (a.kind === b.kind ? 0 : a.kind === "permission" ? -1 : 1) ||
+      a.at - b.at ||
       a.deviceName.localeCompare(b.deviceName) ||
       a.key.localeCompare(b.key),
   );

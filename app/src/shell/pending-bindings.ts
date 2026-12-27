@@ -11,8 +11,13 @@ export function createPendingBindings(firstAgentId: (provider: string) => AgentI
   const count = computed(() => Math.max(0, source()?.read() ?? 0));
   let openFirst: (() => void) | null = null;
   let openAgent: ((agentId: AgentId) => void) | null = null;
+  /** The question a pressed item points at; the workspace takes it, mounted or not yet. */
+  const question = signal<string | null>(null);
   return {
     count,
+    question,
+    openQuestion: (id: string): void => question.set(id),
+    clearQuestion: (): void => question.set(null),
     /** Follow `read` as the count; the returned function unbinds it if it is still bound. */
     bindCount: (read: () => number): (() => void) => {
       const bound = { read };
@@ -42,6 +47,7 @@ export function createPendingBindings(firstAgentId: (provider: string) => AgentI
       source.set(null);
       openFirst = null;
       openAgent = null;
+      question.set(null);
     },
   };
 }

@@ -42,6 +42,9 @@ export type WorkspaceScreenProps = {
   /** When true, open the Memory pane (from Settings › Data). */
   readonly openMemory?: boolean;
   readonly onOpenMemoryApplied?: () => void;
+  /** A question to show in "Needs you", from a pressed notification. */
+  readonly openQuestionId?: string | null;
+  readonly onOpenQuestionApplied?: () => void;
   /** Remote device of this session; omitted on this device. */
   readonly device?: WorkspaceDevice;
   /** Shell part of the sidebar above the project section (brand, devices, projects). */

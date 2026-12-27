@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { appTexts } from "../../questions/question-test-texts";
+import { QUESTION_ESCALATED } from "./feed-question-fixtures";
 
 async function openQuestions() {
   const app = await open("./feed-harness-questions.tsx", {
@@ -7,43 +8,23 @@ async function openQuestions() {
     width: 1100,
     height: 1000,
   });
-  await app.waitUntil(() =>
-    appTexts(app).some(
-      (text) =>
-        text.includes("Question escalated to you") ||
-        text.includes("asks · escalated"),
-    ),
-  );
+  await app.waitFor(`id:needs-you-question-${QUESTION_ESCALATED}`);
   return app;
 }
 
-test("an escalated question appears at the top of the feed", async () => {
+const TEXT = "Should checkout show prices including VAT, or VAT as a separate line?";
+
+test("an escalated question is listed in Needs you, once", async () => {
   const app = await openQuestions();
-  const joined = appTexts(app).join("\n");
-  expect(joined.includes("Should checkout show prices including VAT")).toBe(
-    true,
-  );
-  expect(joined.includes("Waiting on you")).toBe(true);
-  expect(joined.includes("1 question")).toBe(true);
-  expect(joined.indexOf("Should checkout show prices including VAT")).toBeLessThan(
-    joined.indexOf("Please add catalog search."),
-  );
+  const texts = appTexts(app);
+  expect(texts.filter((text) => text.includes(TEXT))).toEqual([TEXT]);
+  expect(texts).toContain("frontend asks");
+  expect(texts).toContain("NEEDS YOU · 1");
 });
 
-test("question_changed reload hides the card once the question is answered", async () => {
+test("question_changed reload drops the row once the question is answered", async () => {
   const app = await openQuestions();
   await app.press("id:feed-harness-resolve-question");
-  await app.waitUntil(
-    () =>
-      !appTexts(app).some((text) =>
-        text.includes("asks · escalated by coordinator"),
-      ),
-  );
-  expect(
-    appTexts(app).some((text) =>
-      text.includes(
-        "Should checkout show prices including VAT, or VAT as a separate line?",
-      ),
-    ),
-  ).toBe(false);
+  await app.waitFor(`id:needs-you-question-${QUESTION_ESCALATED}`, { state: "gone" });
+  expect(appTexts(app)).toContain("NEEDS YOU · 0");
 });

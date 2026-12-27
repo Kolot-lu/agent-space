@@ -4,30 +4,55 @@ import {
   errorMessage,
   type DaemonClient,
 } from "../../api";
-import type { QuestionId } from "../../generated";
+import type { QuestionId, QuestionOptionDto } from "../../generated";
 import { Button, Checkbox, TextInput } from "../../ui";
 
 export type QuestionAnswerBoxProps = {
   readonly client: DaemonClient;
   readonly questionId: QuestionId;
+  readonly options?: readonly QuestionOptionDto[];
+  /** Several options may be chosen; they are sent with Send. */
+  readonly multiple?: boolean;
   readonly onAnswered?: () => void;
 };
 
+function createDraft() {
+  return {
+    text: signal(""),
+    chosen: signal<readonly number[]>([]),
+    saveAsRule: signal(false),
+  };
+}
+
+/** Half-written answers by question: they outlive the row and the screen that shows it. */
+const drafts = new Map<QuestionId, ReturnType<typeof createDraft>>();
+
+function draftOf(id: QuestionId): ReturnType<typeof createDraft> {
+  let draft = drafts.get(id);
+  if (draft == null) {
+    draft = createDraft();
+    drafts.set(id, draft);
+  }
+  return draft;
+}
+
 /**
- * Inline answer: textarea, Save as rule, Send. Disables while sending.
+ * Inline answer: the proposed options, the user's own words, Save as rule, Send.
+ * Choosing an option of a single-choice question sends it at once.
  */
 export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
-  const draft = signal("");
-  const saveAsRule = signal(false);
+  const draft = draftOf(props.questionId);
   const sending = signal(false);
   const error = signal<string | null>(null);
+  const options = () => props.options ?? [];
 
-  async function send(): Promise<void> {
-    const text = draft().trim();
-    if (text === "" || sending()) {
-      if (text === "") {
-        error.set("Enter an answer.");
-      }
+  async function send(chosen: readonly number[]): Promise<void> {
+    const text = draft.text().trim();
+    if (sending()) {
+      return;
+    }
+    if (text === "" && chosen.length === 0) {
+      error.set("Enter an answer.");
       return;
     }
     sending.set(true);
@@ -37,9 +62,12 @@ export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
         props.client,
         props.questionId,
         text,
-        saveAsRule() ? "rule" : undefined,
+        draft.saveAsRule() ? "rule" : undefined,
+        chosen,
       );
-      draft.set("");
+      drafts.delete(props.questionId);
+      draft.text.set("");
+      draft.chosen.set([]);
       props.onAnswered?.();
     } catch (err) {
       error.set(errorMessage(err));
@@ -48,25 +76,63 @@ export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
     }
   }
 
+  function choose(index: number): void {
+    if (props.multiple !== true) {
+      void send([index]);
+      return;
+    }
+    const chosen = draft.chosen();
+    draft.chosen.set(
+      chosen.includes(index)
+        ? chosen.filter((item) => item !== index)
+        : [...chosen, index].sort((a, b) => a - b),
+    );
+  }
+
   return (
     <View testID="question-answer-box" class="gap-2">
+      <If when={options().length > 0}>
+        <View class="gap-1">
+          <Each of={options()} key={(option: QuestionOptionDto) => option.label}>
+            {(option, index) => (
+              <View class="gap-0.5">
+                <Button
+                  testID={`question-option-${index()}`}
+                  label={`${draft.chosen().includes(index()) ? "✓ " : ""}${option().label}${
+                    option().recommended ? " (recommended)" : ""
+                  }`}
+                  size="sm"
+                  variant={draft.chosen().includes(index()) ? "primary" : "default"}
+                  disabled={sending()}
+                  onPress={() => choose(index())}
+                />
+                <If when={(option().description ?? "") !== ""}>
+                  <Text class="text-[11px] leading-[14px] text-muted-foreground">
+                    {option().description ?? ""}
+                  </Text>
+                </If>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
       <TextInput
         testID="question-answer-input"
-        value={draft()}
+        value={draft.text()}
         multiline
-        placeholder="Your answer…"
+        placeholder={options().length > 0 ? "Or write your own answer…" : "Your answer…"}
         accessibilityLabel="Your answer"
         disabled={sending()}
-        onChange={(value) => draft.set(value)}
+        onChange={(value) => draft.text.set(value)}
         class="min-h-[56px]"
       />
       <View class="flex-row items-center gap-3 flex-wrap">
         <Checkbox
           testID="question-save-as-rule"
-          checked={saveAsRule()}
+          checked={draft.saveAsRule()}
           disabled={sending()}
           accessibilityLabel="Save as rule"
-          onChange={(checked) => saveAsRule.set(checked)}
+          onChange={(checked) => draft.saveAsRule.set(checked)}
         >
           <Text class="text-[12px] leading-[16px] text-foreground">
             Save as rule
@@ -79,7 +145,7 @@ export function QuestionAnswerBox(props: QuestionAnswerBoxProps) {
           variant="primary"
           disabled={sending()}
           busy={sending()}
-          onPress={() => void send()}
+          onPress={() => void send(draft.chosen())}
         />
       </View>
       <If when={error() != null && error() !== ""}>

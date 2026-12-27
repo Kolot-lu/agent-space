@@ -15,3 +15,5 @@ export {
   questionWaitLabel,
   type QuestionWaitLabel,
 } from "./question-waiting";
+export { createUserQuestions, forUser, waitingSince } from "./user-questions";
+export { QuestionRow, type QuestionRowProps } from "./question-row";

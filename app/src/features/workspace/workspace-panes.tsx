@@ -8,6 +8,7 @@ import type {
   Message,
   PermissionMode,
   PermissionRequest,
+  QuestionDto,
   Project,
   ProviderInfo,
   Task,
@@ -55,6 +56,8 @@ export type WorkspacePanesProps = {
   readonly tasks: readonly Task[] | null;
   readonly messages: readonly Message[] | null;
   readonly pending: readonly PermissionRequest[];
+  readonly questions: () => readonly QuestionDto[];
+  readonly highlightQuestionId?: string | null;
   readonly answeringId: string | null;
   readonly answerError: string | null;
   readonly busy: boolean;
@@ -115,6 +118,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           providers={props.providers}
           tasks={props.tasks}
           pending={props.pending}
+          questions={props.questions}
+          highlightQuestionId={props.highlightQuestionId}
           answeringId={props.answeringId}
           answerError={props.answerError}
           sending={props.busy}

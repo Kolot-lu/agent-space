@@ -44,11 +44,13 @@ export async function answerQuestion(
   id: QuestionId,
   answer: string,
   saveAs?: SaveAsDto,
+  chosen: readonly number[] = [],
 ): Promise<QuestionDto> {
   const outcome = await client.request({
     type: "answer_question",
     id,
     answer,
+    ...(chosen.length > 0 ? { chosen: [...chosen] } : {}),
     ...(saveAs != null ? { save_as: saveAs } : {}),
   });
   return expectOutput(outcome, "question", "answer_question").question;

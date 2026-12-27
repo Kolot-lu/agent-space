@@ -13,7 +13,7 @@ const item = (key: string, at: number, kind: "permission" | "question", deviceNa
   at,
 });
 
-test("the longest waiting item comes first, permissions before questions on ties", () => {
+test("permissions come first, then the longest waiting", () => {
   const sorted = sortNeedsYou([
     item("q-new", 30, "question", "vps"),
     item("q-tie", 10, "question", "vps"),

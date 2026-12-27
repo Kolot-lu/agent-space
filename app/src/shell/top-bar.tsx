@@ -234,12 +234,12 @@ export function TopBar(props: TopBarProps) {
         <If when={pendingCount() > 0}>
           <NshButton
             testID="top-bar-permissions"
-            accessibilityLabel={`Permissions, ${pendingCount()} pending`}
+            accessibilityLabel={`Needs you, ${pendingCount()} waiting`}
             onPress={() => props.onPermissions?.()}
             class={pressableClass("default", "default", "label")}
           >
             <Icon name="shield" size={14} color="s-wait" decorative />
-            <Text class="text-[13px] text-foreground">Permissions</Text>
+            <Text class="text-[13px] text-foreground">Needs you</Text>
             <Text
               testID="top-bar-permissions-count"
               class="min-w-[16px] h-4 px-1 rounded-(--radius-pill) bg-s-wait-bg text-[11px] font-semibold text-s-wait text-center leading-4"
