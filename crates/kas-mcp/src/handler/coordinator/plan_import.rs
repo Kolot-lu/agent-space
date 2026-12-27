@@ -145,10 +145,9 @@ impl McpHandler {
                 let mut text = outcome.preview;
                 match outcome.changeset {
                     Some(id) => {
-                        let short: String = id.to_string().chars().take(8).collect();
                         let _ = write!(
                             text,
-                            "\nApplied as changeset {short} (undo it in Changes). Next: reconcile_plan."
+                            "\nApplied as changeset {id} (undo it in Changes). Next: reconcile_plan."
                         );
                     }
                     None => text.push_str("\nDry run: nothing stored."),

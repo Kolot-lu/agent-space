@@ -137,8 +137,67 @@ async fn worker_sees_read_tools_and_upsert_is_refused() {
     );
 }
 
+/// The id in an `upsert_*` reply.
+fn printed_id(reply: &str) -> String {
+    reply
+        .split("id=")
+        .nth(1)
+        .and_then(|rest| {
+            rest.split(|ch: char| !ch.is_ascii_hexdigit() && ch != '-')
+                .next()
+        })
+        .expect("id")
+        .to_owned()
+}
+
+/// Ids that start the lines of an overview or progress reply.
+fn listed_ids(reply: &str) -> Vec<String> {
+    reply
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
+}
+
 #[tokio::test]
-async fn short_plan_id_round_trips_and_foreign_node_is_not_found() {
+async fn every_printed_plan_id_resolves_when_items_are_created_together() {
+    let fx = fixture("kas-mcp-plan-same-moment").await;
+    let mut nodes = Vec::new();
+    let mut phases = Vec::new();
+    for name in ["One", "Two", "Three"] {
+        let node = format!(r#"{{"kind":"area","title":"{name}"}}"#);
+        nodes.push(printed_id(
+            &call_coord_tool(&fx, "upsert_plan_node", &node).await,
+        ));
+        let phase = format!(r#"{{"name":"{name}"}}"#);
+        phases.push(printed_id(
+            &call_coord_tool(&fx, "upsert_phase", &phase).await,
+        ));
+    }
+
+    let overview = listed_ids(&call_coord_tool(&fx, "get_plan_overview", "{}").await);
+    let progress = listed_ids(&call_coord_tool(&fx, "get_progress", "{}").await);
+    for id in nodes.iter().chain(&phases) {
+        assert!(overview.contains(id), "{id} not in {overview:?}");
+    }
+    for id in &phases {
+        assert!(progress.contains(id), "{id} not in {progress:?}");
+    }
+
+    for (id, name) in nodes.iter().zip(["One", "Two", "Three"]) {
+        let args = format!(r#"{{"id":"{id}"}}"#);
+        let found = call_coord_tool(&fx, "get_plan_node", &args).await;
+        assert!(found.contains(&format!("{name} [area]")), "{found}");
+    }
+    for (id, name) in phases.iter().zip(["One", "Two", "Three"]) {
+        let args = format!(r#"{{"id":"{id}"}}"#);
+        let found = call_coord_tool(&fx, "get_phase", &args).await;
+        assert!(found.contains(&format!(": {name}")), "{found}");
+    }
+}
+
+#[tokio::test]
+async fn plan_id_prefix_is_accepted_and_foreign_node_is_not_found() {
     let fx = fixture("kas-mcp-plan-ids").await;
     let product = call_coord_tool(
         &fx,
@@ -146,13 +205,7 @@ async fn short_plan_id_round_trips_and_foreign_node_is_not_found() {
         r#"{"kind":"product","title":"Product"}"#,
     )
     .await;
-    let short = product
-        .split("id=")
-        .nth(1)
-        .and_then(|rest| rest.split_whitespace().next())
-        .expect("short id")
-        .to_owned();
-    assert_eq!(short.len(), 8, "{product}");
+    let short = printed_id(&product)[..8].to_owned();
     let again = call_coord_tool(&fx, "get_plan_node", &format!(r#"{{"id":"{short}"}}"#)).await;
     assert!(again.contains("Product [product]"), "{again}");
 

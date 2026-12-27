@@ -8,7 +8,6 @@ use super::plan_task::apply_task_plan;
 use crate::format::{map_app_result, text_ok};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::short_id;
 use crate::tools::args::{
     DeletePhaseArgs, DeletePlanNodeArgs, LinkNodesArgs, SetTaskPlanArgs, UpsertPhaseArgs,
     UpsertPlanNodeArgs,
@@ -113,7 +112,7 @@ async fn upsert_node_tool(
     let input = node_input(&args, parent, kind)?;
     Ok(map_app_result(
         scoped.0.upsert_node(scoped.1, id, input).await,
-        |node| text_ok(format!("id={}", short_id(node.id()))),
+        |node| text_ok(format!("id={}", node.id())),
     ))
 }
 
@@ -141,7 +140,7 @@ async fn upsert_phase_tool(
     let input = phase_input(args.number, args.name, args.goal, args.exit_criteria);
     let saved = plan.upsert_phase(project, id, input).await;
     Ok(map_app_result(saved, |phase| {
-        text_ok(format!("id={}", short_id(phase.id())))
+        text_ok(format!("id={}", phase.id()))
     }))
 }
 

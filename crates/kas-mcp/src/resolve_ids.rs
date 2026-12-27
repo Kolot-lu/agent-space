@@ -1,15 +1,12 @@
-//! Short-id printing and unique-prefix resolution for plan (and reused) ids.
+//! Parsing and unique-prefix resolution for plan (and reused) ids.
+//!
+//! Tools print ids in full: ids are `UUIDv7`, whose leading characters are only
+//! the creation time, so items created close together share any short prefix.
 
 use crate::format::bad_args;
 use kas_domain::{PhaseId, PlanNodeId};
 use rmcp::ErrorData as McpError;
 use std::str::FromStr;
-
-/// First eight characters of an id, as printed in plan tool results.
-#[must_use]
-pub(crate) fn short_id(id: impl std::fmt::Display) -> String {
-    id.to_string().chars().take(8).collect()
-}
 
 /// Parse a plan node id UUID string.
 pub(crate) fn parse_plan_node_id(raw: &str) -> Result<PlanNodeId, McpError> {

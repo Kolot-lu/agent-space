@@ -167,14 +167,10 @@ fn display_path(project: &Project, repo: Option<RepoId>, path: &str) -> String {
 
 fn format_plan_ref(plan: PlanRef) -> String {
     match plan {
-        PlanRef::Node(id) => format!("plan node {}", short_id(&id.to_string())),
-        PlanRef::Phase(id) => format!("plan phase {}", short_id(&id.to_string())),
-        PlanRef::Task(id) => format!("plan task {}", short_id(&id.to_string())),
+        PlanRef::Node(id) => format!("plan node {id}"),
+        PlanRef::Phase(id) => format!("plan phase {id}"),
+        PlanRef::Task(id) => format!("plan task {id}"),
     }
-}
-
-fn short_id(id: &str) -> String {
-    id.chars().filter(|ch| *ch != '-').take(8).collect()
 }
 
 fn format_record_link(link: &RecordLink) -> String {

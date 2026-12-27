@@ -4,7 +4,6 @@ use super::plan_labels::{
     confidence_label, edge_kind_label, kind_label, status_label, task_status_label,
 };
 use super::summary::truncate;
-use crate::resolve::short_id;
 use kas_app::{NodeDetail, NodeView, PhaseDetail, PhaseView, PlanOverview, ProgressReport};
 use kas_domain::{Forecast, PlanNodeId, Progress, Task};
 use std::collections::HashMap;
@@ -41,7 +40,7 @@ pub(crate) fn format_plan_node(detail: &NodeDetail) -> String {
         let crumbs = detail
             .breadcrumb
             .iter()
-            .map(|(id, title)| format!("{} {title}", short_id(*id)))
+            .map(|(id, title)| format!("{id} {title}"))
             .collect::<Vec<_>>()
             .join(" / ");
         lines.push(format!("path: {crumbs}"));
@@ -65,9 +64,9 @@ pub(crate) fn format_plan_node(detail: &NodeDetail) -> String {
             .iter()
             .map(|(id, title)| {
                 if title.is_empty() {
-                    short_id(*id)
+                    id.to_string()
                 } else {
-                    format!("{} {title}", short_id(*id))
+                    format!("{id} {title}")
                 }
             })
             .collect::<Vec<_>>()
@@ -80,7 +79,7 @@ pub(crate) fn format_plan_node(detail: &NodeDetail) -> String {
     for task in &detail.tasks {
         lines.push(format!(
             "  task {} {} {}",
-            short_id(task.id),
+            task.id,
             task.title,
             task_status_label(&task.status)
         ));
@@ -89,8 +88,8 @@ pub(crate) fn format_plan_node(detail: &NodeDetail) -> String {
         lines.push(format!(
             "  {} {} → {}",
             edge_kind_label(edge.kind),
-            short_id(edge.from),
-            short_id(edge.to)
+            edge.from,
+            edge.to
         ));
     }
     lines.join("\n")
@@ -103,7 +102,7 @@ pub(crate) fn format_phase(detail: &PhaseDetail) -> String {
     let mut lines = vec![
         format!(
             "id={} Phase {}: {}",
-            short_id(phase.id()),
+            phase.id(),
             phase.number(),
             phase.name()
         ),
@@ -121,7 +120,7 @@ pub(crate) fn format_phase(detail: &PhaseDetail) -> String {
     for task in &detail.tasks {
         lines.push(format!(
             "  task {} {} {}",
-            short_id(task.id()),
+            task.id(),
             task.title(),
             task_status_label(task.status())
         ));
@@ -145,13 +144,15 @@ pub(crate) fn format_progress(report: &ProgressReport) -> String {
 /// One-line confirmation after `set_task_plan` or `create_task` with plan fields.
 #[must_use]
 pub(crate) fn format_task_plan(task: &Task) -> String {
-    let phase = task.phase_id().map_or_else(|| "-".into(), short_id);
+    let phase = task
+        .phase_id()
+        .map_or_else(|| "-".into(), |id| id.to_string());
     let nodes = if task.nodes().is_empty() {
         "-".into()
     } else {
         task.nodes()
             .iter()
-            .map(|id| short_id(*id))
+            .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join(",")
     };
@@ -160,7 +161,7 @@ pub(crate) fn format_task_plan(task: &Task) -> String {
         .map_or_else(|| "-".into(), |value| format!("{:.1}h", value.hours()));
     format!(
         "task {} phase={phase} nodes={nodes} estimate={estimate}",
-        short_id(task.id())
+        task.id()
     )
 }
 
@@ -211,7 +212,7 @@ fn format_node_line(depth: usize, view: &NodeView) -> String {
     format!(
         "{}{} {} [{}] {}",
         "  ".repeat(depth),
-        short_id(view.node.id()),
+        view.node.id(),
         view.node.title(),
         kind_label(view.node.kind()),
         format_progress_bits(&view.progress)
@@ -224,7 +225,7 @@ fn format_phase_line(phase: &PhaseView) -> String {
     });
     format!(
         "{} Phase {}: {} — {}%{}",
-        short_id(phase.phase.id()),
+        phase.phase.id(),
         phase.phase.number(),
         phase.phase.name(),
         phase.progress.percent,

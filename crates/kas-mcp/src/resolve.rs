@@ -6,9 +6,7 @@ use kas_app::ProjectScope;
 use kas_domain::AgentId;
 use rmcp::{ErrorData as McpError, RoleServer, service::RequestContext};
 
-pub(crate) use crate::resolve_ids::{
-    parse_phase_id, parse_plan_node_id, resolve_prefixed_id, short_id,
-};
+pub(crate) use crate::resolve_ids::{parse_phase_id, parse_plan_node_id, resolve_prefixed_id};
 pub(crate) use crate::resolve_parse::{
     DEFAULT_LIST_LIMIT, capped_limit, format_permission_mode, parse_agent_id, parse_agent_kind,
     parse_agent_name, parse_attachment_id, parse_command_class, parse_command_id,
