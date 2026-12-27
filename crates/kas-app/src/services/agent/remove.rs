@@ -52,9 +52,9 @@ impl AgentService {
     /// permission requests close and unfinished tasks lose their assignee.
     ///
     /// # Errors
-    /// [`AppError::NotFound`], [`AppError::Validation`] for a working or already removed agent or one with a task in
-    /// review,
-    /// [`AppError::Domain`] for the coordinator, or storage and runtime failures.
+    /// [`AppError::NotFound`], [`AppError::Validation`] for a working or already removed agent
+    /// or one with a task in review, [`AppError::Domain`] for the coordinator, or storage and
+    /// runtime failures.
     pub async fn remove(
         &self,
         scope: ProjectScope,

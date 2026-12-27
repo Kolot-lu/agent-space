@@ -90,7 +90,8 @@ impl QuestionService {
             return Ok(());
         }
         // A removed agent has no inbox; its answers count as delivered.
-        if self.deps.agents.get(agent).await?.is_some() {
+        let owner = self.deps.agents.get(agent).await?;
+        if owner.is_some_and(|agent| !agent.is_removed()) {
             self.send_outcome(agent, &due).await?;
         }
         let at = self.deps.clock.now();

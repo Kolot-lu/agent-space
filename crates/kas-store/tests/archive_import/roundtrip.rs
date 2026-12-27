@@ -4,8 +4,8 @@ use crate::harness::*;
 use crate::support::PROJECT;
 use kas_app::ports::SearchIndex;
 use kas_app::ports::WriteMode;
-use kas_app::{AgentRepo, ArchiveOptions};
-use kas_domain::AgentId;
+use kas_app::{AgentRepo, ArchiveOptions, QuestionRepo};
+use kas_domain::{AgentId, AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionId};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -104,6 +104,27 @@ async fn removed_agent_and_its_namesake_survive_a_round_trip() {
         .save(&crate::common::sample_worker(id(802), project(), "carol"))
         .await
         .expect("namesake");
+    let at = OffsetDateTime::UNIX_EPOCH;
+    let question_id = QuestionId::from_uuid(Uuid::from_u128(803));
+    let mut question = Question::new(
+        question_id,
+        NewQuestion {
+            project: project(),
+            task: None,
+            asker: id(801),
+            text: "which branch?".into(),
+            context: None,
+            blocking: false,
+        },
+        at,
+    )
+    .expect("question");
+    let answer = QuestionAnswer::new("main".into(), AnswerSource::User, at).expect("answer");
+    question.answer(answer, at).expect("answered");
+    let questions = seeded.store.questions();
+    QuestionRepo::save(&questions, &question)
+        .await
+        .expect("saved question");
     let (manifest, out) = export_unpacked(&seeded, Some(&skills), crate::support::all()).await;
     wipe(&seeded).await;
 
@@ -117,4 +138,9 @@ async fn removed_agent_and_its_namesake_survive_a_round_trip() {
             .count()
     };
     assert_eq!((carols(&all), carols(&present)), (2, 1));
+    let asked = QuestionRepo::get(&questions, question_id)
+        .await
+        .expect("get")
+        .expect("imported question");
+    assert!(asked.ask_of(id(801)).is_some());
 }
