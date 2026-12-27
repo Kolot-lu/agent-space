@@ -213,6 +213,7 @@ fn repo_view(view: &RepoView) -> RepoSettingsViewDto {
         roles: view.roles.clone(),
         primary: view.primary,
         readers: view.readers.clone(),
+        denied: view.denied.clone(),
         remote: view.remote.clone(),
     }
 }

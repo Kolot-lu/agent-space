@@ -41,27 +41,40 @@ impl Repo {
         &self.readers
     }
 
-    /// Access of `role`: listed in `roles` → Write, in `readers` → Read, else None.
+    /// Roles explicitly refused access.
     #[must_use]
-    pub fn access_of(&self, role: &RoleName) -> RepoAccess {
+    pub fn denied(&self) -> &[RoleName] {
+        &self.denied
+    }
+
+    /// The access chosen for `role`, or `None` when nobody ever chose one. What the role
+    /// actually gets is [`crate::Project::access_for`].
+    #[must_use]
+    pub fn chosen_access(&self, role: &RoleName) -> Option<RepoAccess> {
         if self.roles.contains(role) {
-            RepoAccess::Write
+            Some(RepoAccess::Write)
         } else if self.readers.contains(role) {
-            RepoAccess::Read
+            Some(RepoAccess::Read)
         } else {
-            RepoAccess::None
+            self.denied.contains(role).then_some(RepoAccess::None)
         }
     }
 
-    /// Sets the access of `role`, moving it between `roles` and `readers` (kept disjoint).
+    /// Records the access of `role`; `roles`, `readers` and `denied` stay disjoint.
     pub fn set_access(&mut self, role: &RoleName, access: RepoAccess) {
-        self.roles.retain(|item| item != role);
-        self.readers.retain(|item| item != role);
+        self.clear_access(role);
         match access {
             RepoAccess::Write => self.roles.push(role.clone()),
             RepoAccess::Read => self.readers.push(role.clone()),
-            RepoAccess::None => {}
+            RepoAccess::None => self.denied.push(role.clone()),
         }
+    }
+
+    /// Forgets the choice for `role`, so the default applies again.
+    pub fn clear_access(&mut self, role: &RoleName) {
+        self.roles.retain(|item| item != role);
+        self.readers.retain(|item| item != role);
+        self.denied.retain(|item| item != role);
     }
 }
 
@@ -90,14 +103,16 @@ mod tests {
         let mut repo = repo();
         let ui = RoleName::new("ui").unwrap();
         repo.set_access(&ui, RepoAccess::Write);
-        assert_eq!(repo.access_of(&ui), RepoAccess::Write);
+        assert_eq!(repo.chosen_access(&ui), Some(RepoAccess::Write));
         repo.set_access(&ui, RepoAccess::Read);
-        assert_eq!(repo.access_of(&ui), RepoAccess::Read);
+        assert_eq!(repo.chosen_access(&ui), Some(RepoAccess::Read));
         assert_eq!(repo.roles(), &[] as &[RoleName]);
         assert_eq!(repo.readers(), std::slice::from_ref(&ui));
         repo.set_access(&ui, RepoAccess::None);
-        assert_eq!(repo.access_of(&ui), RepoAccess::None);
+        assert_eq!(repo.chosen_access(&ui), Some(RepoAccess::None));
         assert_eq!(repo.readers(), &[] as &[RoleName]);
+        repo.clear_access(&ui);
+        assert_eq!(repo.chosen_access(&ui), None);
     }
 
     #[test]

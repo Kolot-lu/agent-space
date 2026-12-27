@@ -4,7 +4,7 @@ use super::ProjectService;
 use super::naming::{RepoNameSeed, unique_repo_name};
 use crate::AppResult;
 use crate::ports::FolderScan;
-use kas_domain::{ProjectId, Repo, RepoId, RoleName, plain_path};
+use kas_domain::{ProjectId, Repo, RepoAccess, RepoId, RoleName, plain_path};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -12,6 +12,8 @@ use std::path::PathBuf;
 pub(super) struct KeptRepo {
     pub id: RepoId,
     pub roles: Vec<RoleName>,
+    pub readers: Vec<RoleName>,
+    pub denied: Vec<RoleName>,
     pub primary: bool,
 }
 
@@ -59,6 +61,14 @@ impl ProjectService {
                 detected.remote.clone(),
                 kept.map_or_else(Vec::new, |item| item.roles.clone()),
             )?;
+            if let Some(item) = kept {
+                for role in &item.readers {
+                    repo.set_access(role, RepoAccess::Read);
+                }
+                for role in &item.denied {
+                    repo.set_access(role, RepoAccess::None);
+                }
+            }
             if kept.is_some_and(|item| item.primary) {
                 repo.set_primary(true);
             }

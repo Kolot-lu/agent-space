@@ -154,6 +154,11 @@ pub(crate) fn project_repo(repo: &domain::Repo, primary: Option<domain::RepoId>)
             .iter()
             .map(|role| role.as_str().to_owned())
             .collect(),
+        denied: repo
+            .denied()
+            .iter()
+            .map(|role| role.as_str().to_owned())
+            .collect(),
         remote: repo.remote().map(str::to_owned),
         merge_checks: repo
             .merge_checks()

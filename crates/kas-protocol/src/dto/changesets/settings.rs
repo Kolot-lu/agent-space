@@ -93,6 +93,11 @@ pub struct RepoSettingsViewDto {
     #[ts(as = "Option<Vec<String>>")]
     #[ts(optional)]
     pub readers: Vec<String>,
+    /// Roles explicitly refused access.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub denied: Vec<String>,
     /// Optional remote URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

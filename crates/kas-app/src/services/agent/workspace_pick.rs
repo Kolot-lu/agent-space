@@ -1,7 +1,7 @@
 //! Repo selection and workspace updates for checkout request, release and sync.
 
 use crate::{AppError, AppResult};
-use kas_domain::{Agent, AgentWorkspace, Project, Repo, RepoCheckout, RepoId};
+use kas_domain::{Agent, AgentWorkspace, Project, Repo, RepoAccess, RepoCheckout, RepoId};
 use std::path::{Path, PathBuf};
 
 use super::workspace_ops::ReleasedCheckout;
@@ -11,12 +11,35 @@ pub(super) fn resolve_agent_repo<'a>(
     agent: &Agent,
     repo: Option<RepoId>,
 ) -> AppResult<&'a Repo> {
-    match repo {
+    let role = agent.role();
+    let held = match agent.workspace() {
+        Some(AgentWorkspace::Worktree { repo, .. }) => Some(*repo),
+        _ => None,
+    };
+    match repo.or_else(|| project.agent_primary_repo(role).map(Repo::id).or(held)) {
         Some(id) => resolve_repo(project, Some(id)),
-        None => project.agent_primary_repo(agent.role()).ok_or_else(|| {
-            AppError::Validation("project has no repository for a workspace".into())
-        }),
+        None if project.repos().is_empty() => Err(AppError::Validation(
+            "project has no repository for a workspace".into(),
+        )),
+        None => Err(AppError::Validation(format!(
+            "role {role} may not write to any repository: set Write for it under Project \
+             settings → Repositories"
+        ))),
     }
+}
+
+/// Refuses a new writable checkout of a repo the settings set to Read or None for this role.
+/// A repo nobody chose anything for may still be requested.
+pub(super) fn require_write(agent: &Agent, repo: &Repo) -> AppResult<()> {
+    let role = agent.role();
+    if matches!(repo.chosen_access(role), None | Some(RepoAccess::Write)) {
+        return Ok(());
+    }
+    Err(AppError::Validation(format!(
+        "role {role} may not write to {}: set Write for it under Project settings → \
+         Repositories",
+        repo.name()
+    )))
 }
 
 pub(super) fn resolve_repo(project: &Project, repo: Option<RepoId>) -> AppResult<&Repo> {
@@ -56,11 +79,16 @@ pub(super) fn attach_checkout(
                 read_only: read_only.clone(),
             }
         }
-        _ => AgentWorkspace::Worktree {
+        other => AgentWorkspace::Worktree {
             cwd: path,
             repo,
             others: Vec::new(),
-            read_only: Vec::new(),
+            read_only: other
+                .map_or(&[][..], AgentWorkspace::read_only_checkouts)
+                .iter()
+                .filter(|snapshot| snapshot.repo != repo)
+                .cloned()
+                .collect(),
         },
     }
 }

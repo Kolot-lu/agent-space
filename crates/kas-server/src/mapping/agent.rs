@@ -98,6 +98,10 @@ fn agent_workspace(workspace: &domain::AgentWorkspace) -> AgentWorkspace {
             others: others.iter().map(checkout_dto).collect(),
             read_only: read_only.iter().map(checkout_dto).collect(),
         },
+        domain::AgentWorkspace::ReadOnly { cwd, read_only } => AgentWorkspace::ReadOnly {
+            cwd: cwd.to_string_lossy().into_owned(),
+            read_only: read_only.iter().map(checkout_dto).collect(),
+        },
     }
 }
 

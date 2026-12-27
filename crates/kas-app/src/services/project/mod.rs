@@ -106,6 +106,8 @@ impl ProjectService {
                     KeptRepo {
                         id: repo.id(),
                         roles: repo.roles().to_vec(),
+                        readers: repo.readers().to_vec(),
+                        denied: repo.denied().to_vec(),
                         primary: repo.is_primary(),
                     },
                 )

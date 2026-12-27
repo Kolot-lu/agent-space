@@ -2,8 +2,8 @@
 
 use super::AgentService;
 use super::workspace_pick::{
-    attach_checkout, released_checkouts, resolve_agent_repo, resolve_repo, sync_targets,
-    workspace_after_release,
+    attach_checkout, released_checkouts, require_write, resolve_agent_repo, resolve_repo,
+    sync_targets, workspace_after_release,
 };
 use crate::{AppError, AppResult, SyncOutcome};
 use kas_domain::{Agent, AgentId, AgentWorkspace, ProjectId, Repo, RepoId};
@@ -56,6 +56,7 @@ impl AgentService {
         {
             return Ok(path.to_path_buf());
         }
+        require_write(&entity, repo_entity)?;
         self.refuse_if_disk_paused(&project)?;
         let zone = self.zone_for(&project).await?;
         let path = self
@@ -87,7 +88,12 @@ impl AgentService {
         let Some(workspace) = entity.workspace().cloned() else {
             return Ok(Vec::new());
         };
-        if matches!(workspace, AgentWorkspace::InPlace { .. }) {
+        // A read-only agent holds nothing to release; moving it to the project folder would
+        // give it more access than it has.
+        if matches!(
+            workspace,
+            AgentWorkspace::InPlace { .. } | AgentWorkspace::ReadOnly { .. }
+        ) {
             return Ok(Vec::new());
         }
         let project = self.load_project(entity.project_id()).await?;
@@ -118,7 +124,7 @@ impl AgentService {
         let Some(workspace) = entity.workspace() else {
             return Err(AppError::Validation("agent has no worktree to sync".into()));
         };
-        if matches!(workspace, AgentWorkspace::InPlace { .. }) {
+        if workspace.checkouts().is_empty() {
             return Err(AppError::Validation("agent has no worktree to sync".into()));
         }
         let project = self.load_project(entity.project_id()).await?;

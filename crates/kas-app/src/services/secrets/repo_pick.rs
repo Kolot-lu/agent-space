@@ -29,6 +29,7 @@ pub(super) fn resolve_repo(
     }
     Ok(workspace.and_then(|item| match item {
         AgentWorkspace::Worktree { repo, .. } => Some(*repo),
+        AgentWorkspace::ReadOnly { read_only, .. } => read_only.first().map(|item| item.repo),
         AgentWorkspace::InPlace { .. } => None,
     }))
 }

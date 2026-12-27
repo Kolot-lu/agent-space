@@ -129,7 +129,58 @@ fn read_repos_exclude_assigned_and_primary_fallback() {
         .map(|repo| repo.name().as_str().to_owned())
         .collect();
     assert_eq!(names, ["backend", "shared"]);
-    // Read never counts as assigned: a role with only Read still falls back to primary.
+    // A role nobody configured still gets the primary repo.
     let docs = role("docs");
     assert_eq!(project.repos_for_role(&docs).len(), 1);
+}
+
+fn names(repos: &[&Repo]) -> Vec<String> {
+    repos
+        .iter()
+        .map(|repo| repo.name().as_str().to_owned())
+        .collect()
+}
+
+#[test]
+fn one_repo_gives_each_choice_what_it_says() {
+    let ui = role("ui");
+    for (choice, written, read) in [
+        (None, 1, 0),
+        (Some(RepoAccess::Write), 1, 0),
+        (Some(RepoAccess::Read), 0, 1),
+        (Some(RepoAccess::None), 0, 0),
+    ] {
+        let mut project = blank_project();
+        let mut repo = named_repo(project.id(), 1, "app", Vec::new());
+        if let Some(access) = choice {
+            repo.set_access(&ui, access);
+        }
+        project.set_repos(vec![repo]).unwrap();
+        assert_eq!(project.repos_for_role(&ui).len(), written, "{choice:?}");
+        assert_eq!(project.read_repos_for_role(&ui).len(), read, "{choice:?}");
+    }
+}
+
+#[test]
+fn read_on_the_primary_stays_read_next_to_a_written_repo() {
+    let mut project = blank_project();
+    let ui = role("ui");
+    let mut backend = named_repo(project.id(), 1, "backend", Vec::new());
+    backend.set_access(&ui, RepoAccess::Read);
+    let frontend = named_repo(project.id(), 2, "frontend", vec![ui.clone()]);
+    project.set_repos(vec![backend, frontend]).unwrap();
+    assert_eq!(names(&project.repos_for_role(&ui)), ["frontend"]);
+    assert_eq!(names(&project.read_repos_for_role(&ui)), ["backend"]);
+}
+
+#[test]
+fn a_project_stored_without_refusals_has_no_choice_made() {
+    let mut project = blank_project();
+    let repo = named_repo(project.id(), 1, "app", vec![role("core")]);
+    let mut stored = serde_json::to_value(repo).unwrap();
+    stored.as_object_mut().unwrap().remove("denied");
+    let loaded: Repo = serde_json::from_value(stored).unwrap();
+    assert_eq!(loaded.chosen_access(&role("ui")), None);
+    project.set_repos(vec![loaded]).unwrap();
+    assert_eq!(project.repos_for_role(&role("ui")).len(), 1);
 }

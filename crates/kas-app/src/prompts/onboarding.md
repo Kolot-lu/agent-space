@@ -16,7 +16,8 @@ A usable PNG/JPEG logo may already be set as the project icon. Finish with this 
    workers will need a credential, ask the user to add it (`page:secrets`); never ask for values.
 5. Repository access: right after proposing roles, give every role access to every repo with one
    `set_repo_access` item each (`repo`, `role`, `access`): implementers `write` to the repos they work
-   in, planners, reviewers and gates `read`, others `none`. A role without access gets no worktree.
+   in, planners, reviewers and gates `read`, others `none`. `read` means a snapshot and no branch; a
+   role with `none` everywhere cannot start. A role you set nothing for writes to the primary repo.
 6. Icon: a usable PNG/JPEG logo found in the repos is already the project icon; keep it, do not set an
    emoji over it. Only when the note says none was usable, propose `set_project_icon` or pick one.
 7. Propose missing project rules as `propose_rule` items: build and test commands, the dependency rule

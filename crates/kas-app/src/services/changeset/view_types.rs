@@ -81,6 +81,8 @@ pub struct RepoView {
     pub primary: bool,
     /// Roles with read-only access.
     pub readers: Vec<String>,
+    /// Roles explicitly refused access.
+    pub denied: Vec<String>,
     /// Optional remote URL.
     pub remote: Option<String>,
 }

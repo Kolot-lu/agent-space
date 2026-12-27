@@ -24,4 +24,12 @@ others: Array<RepoCheckout>,
 /**
  * Read-only snapshots. Missing on older payloads and loaded empty; omitted when empty.
  */
-read_only?: Array<RepoCheckout>, };
+read_only?: Array<RepoCheckout>, } | { "kind": "read_only", 
+/**
+ * Snapshot used as the working directory.
+ */
+cwd: string, 
+/**
+ * Every snapshot, the cwd one first.
+ */
+read_only: Array<RepoCheckout>, };

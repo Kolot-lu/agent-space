@@ -117,6 +117,7 @@ fn project_includes_repos() {
             roles: vec!["core".into()],
             primary: true,
             readers: Vec::new(),
+            denied: Vec::new(),
             remote: Some("https://example.test/demo.git".into()),
             merge_checks: Vec::new(),
         }],

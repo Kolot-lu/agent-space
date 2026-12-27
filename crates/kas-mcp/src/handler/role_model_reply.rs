@@ -2,7 +2,7 @@
 
 use crate::format::bad_args;
 use crate::resolve::parse_role_name;
-use kas_domain::{ModelChoice, Project, ProjectId, RepoAccess, RoleName};
+use kas_domain::{ModelChoice, Project, ProjectId, RoleName};
 use rmcp::ErrorData as McpError;
 use std::fmt::Write as _;
 
@@ -56,12 +56,12 @@ pub(super) fn access_hint(project: &Project, role: &RoleName) -> Option<String> 
     let has_access = project
         .repos()
         .iter()
-        .any(|repo| repo.access_of(role) != RepoAccess::None);
+        .any(|repo| repo.chosen_access(role).is_some());
     if coordinator || has_access || project.repos().is_empty() {
         return None;
     }
     Some(format!(
-        "note: role {role} has no repository access yet: propose `set_repo_access` for it with `propose_settings_change`"
+        "note: no repository access was chosen for role {role}, so it writes to the primary repo by default: propose `set_repo_access` for it with `propose_settings_change`"
     ))
 }
 

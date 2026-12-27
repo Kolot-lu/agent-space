@@ -195,7 +195,7 @@ fn format_review_target(review: &TaskReview) -> String {
             review.task.title()
         ),
         ReviewTarget::InPlace => format!(
-            "{}: in-place agent (approve marks done only)",
+            "{}: no writable checkout (approve marks done only)",
             review.task.title()
         ),
         ReviewTarget::Worktrees { repos } if repos.len() == 1 => {

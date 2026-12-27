@@ -116,6 +116,10 @@ pub enum UndoData {
         role: RoleName,
         /// Access before the change.
         previous: RepoAccess,
+        /// Nobody had chosen an access: undo goes back to the default. Missing on stored
+        /// items, where a previous `None` meant exactly that.
+        #[serde(default)]
+        was_default: Option<bool>,
     },
     /// Restore the icon the project had before this item set an image icon.
     ProjectIcon {

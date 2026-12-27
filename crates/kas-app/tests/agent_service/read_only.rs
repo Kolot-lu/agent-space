@@ -228,3 +228,74 @@ async fn mode_switch_keeps_pending_edit_when_agent_has_snapshot() {
     let edit = fx.deps.permissions.get(edit_id).await.unwrap().unwrap();
     assert!(matches!(edit.status(), PermissionStatus::Pending));
 }
+
+/// Sets `core`'s access to both repos of a two-repo project.
+async fn choose(fx: &mut Fixture, backend: RepoAccess, frontend: RepoAccess) -> TwoRepos {
+    let repos = two_repo_project(fx, true).await;
+    let projects = ProjectService::new(fx.deps.clone());
+    for (repo, access) in [(repos.backend, backend), (repos.frontend, frontend)] {
+        projects
+            .set_repo_access(repos.project.id(), repo, &core(), access)
+            .await
+            .unwrap();
+    }
+    repos
+}
+
+#[tokio::test]
+async fn a_role_that_only_reads_starts_in_the_snapshot_without_a_branch() {
+    let mut fx = fixture();
+    let repos = choose(&mut fx, RepoAccess::Read, RepoAccess::None).await;
+    let (service, agent) = spawn_worker(&fx, repos.project.id(), PermissionMode::Manual).await;
+    let workspace = agent.workspace().unwrap();
+    assert!(matches!(workspace, AgentWorkspace::ReadOnly { .. }));
+    assert_eq!(workspace.checkouts(), []);
+    let snapshot = &workspace.read_only_checkouts()[0];
+    assert_eq!(snapshot.repo, repos.backend);
+    assert_eq!(workspace.cwd(), snapshot.path);
+    assert_eq!(fx.workspace.created(), []);
+
+    let refused = service
+        .request_workspace(agent.id(), Some(repos.backend), None)
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("may not write"), "{refused}");
+    let released = service.release_workspace(agent.id(), None).await.unwrap();
+    assert_eq!(released, []);
+}
+
+#[tokio::test]
+async fn a_role_with_no_access_cannot_start() {
+    let mut fx = fixture();
+    let repos = choose(&mut fx, RepoAccess::None, RepoAccess::None).await;
+    let service = agents(&fx);
+    let error = service
+        .spawn(
+            repos.project.id(),
+            AgentName::new("worker").unwrap(),
+            core(),
+            AgentKind::Worker,
+            sample_model(),
+            PermissionMode::Manual,
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("role core"), "{error}");
+    assert!(error.contains("Repositories"), "{error}");
+    assert_eq!(fx.workspace.created(), []);
+}
+
+#[tokio::test]
+async fn a_repo_set_to_read_or_none_cannot_be_requested_for_writing() {
+    for access in [RepoAccess::Read, RepoAccess::None] {
+        let mut fx = fixture();
+        let repos = choose(&mut fx, RepoAccess::Write, access).await;
+        let (service, agent) = spawn_worker(&fx, repos.project.id(), PermissionMode::Manual).await;
+        let refused = service
+            .request_workspace(agent.id(), Some(repos.frontend), None)
+            .await
+            .unwrap_err();
+        assert!(refused.to_string().contains("may not write"), "{refused}");
+    }
+}

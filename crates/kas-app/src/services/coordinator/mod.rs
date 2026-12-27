@@ -150,7 +150,9 @@ impl CoordinatorService {
             }
         }
         for agent in &agents {
-            let Some(AgentWorkspace::Worktree { cwd, .. }) = agent.workspace() else {
+            let Some(AgentWorkspace::Worktree { cwd, .. } | AgentWorkspace::ReadOnly { cwd, .. }) =
+                agent.workspace()
+            else {
                 continue;
             };
             match self.deps.workspace.remove_worktree(&zone, cwd).await {

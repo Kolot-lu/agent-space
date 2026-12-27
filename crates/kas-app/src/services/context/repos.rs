@@ -40,10 +40,13 @@ impl ContextService {
         let Some(agent) = self.deps.agents.get(assignee).await? else {
             return Ok(None);
         };
-        let Some(AgentWorkspace::Worktree { repo, .. }) = agent.workspace() else {
-            return Ok(None);
-        };
-        Ok(Some(*repo))
+        Ok(match agent.workspace() {
+            Some(AgentWorkspace::Worktree { repo, .. }) => Some(*repo),
+            Some(AgentWorkspace::ReadOnly { read_only, .. }) => {
+                read_only.first().map(|item| item.repo)
+            }
+            _ => None,
+        })
     }
 }
 

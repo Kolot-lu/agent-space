@@ -87,7 +87,9 @@ pub(crate) async fn resolve_agent_checkouts(
         deps.agents.get(agent_id).await?,
     )?;
     match agent.workspace() {
-        None | Some(AgentWorkspace::InPlace { .. }) => Ok(CheckoutResolution::InPlace { agent_id }),
+        None | Some(AgentWorkspace::InPlace { .. } | AgentWorkspace::ReadOnly { .. }) => {
+            Ok(CheckoutResolution::InPlace { agent_id })
+        }
         Some(workspace @ AgentWorkspace::Worktree { .. }) => {
             let checkouts = workspace.checkouts();
             let mut resolved = Vec::with_capacity(checkouts.len());

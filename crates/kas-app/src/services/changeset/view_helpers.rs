@@ -33,6 +33,11 @@ pub(super) fn section_repos(project: &Project, section: SettingsSection) -> Opti
                     .iter()
                     .map(|role| role.as_str().to_owned())
                     .collect(),
+                denied: repo
+                    .denied()
+                    .iter()
+                    .map(|role| role.as_str().to_owned())
+                    .collect(),
                 remote: repo.remote().map(str::to_owned),
             })
             .collect()
@@ -53,13 +58,15 @@ pub(super) fn collect_roles(
 }
 
 pub(super) fn agent_repo(agent: &Agent, project: &Project) -> Option<RepoId> {
-    if let Some(AgentWorkspace::Worktree { repo, .. }) = agent.workspace() {
-        return Some(*repo);
+    match agent.workspace() {
+        Some(AgentWorkspace::Worktree { repo, .. }) => return Some(*repo),
+        Some(AgentWorkspace::ReadOnly { read_only, .. }) => {
+            return read_only.first().map(|item| item.repo);
+        }
+        _ => {}
     }
     project
-        .repos()
-        .iter()
-        .find(|repo| repo.roles().iter().any(|role| role == agent.role()))
+        .agent_primary_repo(agent.role())
         .or_else(|| project.primary_repo())
         .map(Repo::id)
 }

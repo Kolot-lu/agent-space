@@ -29,6 +29,12 @@ impl AgentService {
     ) -> AppResult<(AgentWorkspace, PathBuf, Option<String>)> {
         let scan = self.deps.folder_scanner.scan(project.root()).await?;
         let assigned = project.repos_for_role(role);
+        if assigned.is_empty() && !project.repos().is_empty() {
+            if project.read_repos_for_role(role).is_empty() {
+                return Err(no_access(role));
+            }
+            return self.spawn_read_only(project, agent_name, role, &scan).await;
+        }
         let (committed, skipped) = split_committed(&assigned, &scan);
         if committed.is_empty() {
             return Err(AppError::Validation("repository has no commits yet".into()));
@@ -57,6 +63,32 @@ impl AgentService {
             },
             cwd,
             warning,
+        ))
+    }
+
+    /// A role that writes nowhere starts inside its first snapshot.
+    async fn spawn_read_only(
+        &self,
+        project: &Project,
+        agent_name: &AgentName,
+        role: &RoleName,
+        scan: &crate::ports::FolderScan,
+    ) -> AppResult<(AgentWorkspace, PathBuf, Option<String>)> {
+        self.refuse_if_disk_paused(project)?;
+        let zone = self.zone_for(project).await?;
+        let (read_only, dirty) = self
+            .create_read_snapshots(project, &zone, agent_name, role, scan)
+            .await?;
+        let Some(cwd) = read_only.first().map(|snapshot| snapshot.path.clone()) else {
+            return Err(AppError::Validation("repository has no commits yet".into()));
+        };
+        Ok((
+            AgentWorkspace::ReadOnly {
+                cwd: cwd.clone(),
+                read_only,
+            },
+            cwd,
+            dirty_warning(&dirty),
         ))
     }
 
@@ -141,6 +173,13 @@ impl AgentService {
             map.remove(&agent);
         }
     }
+}
+
+fn no_access(role: &RoleName) -> AppError {
+    AppError::Validation(format!(
+        "role {role} has no access to any repository: set Write or Read for it under \
+         Project settings → Repositories"
+    ))
 }
 
 fn split_committed<'a>(

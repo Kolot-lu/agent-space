@@ -9,6 +9,7 @@ macro_rules! coord_writer {
     };
 }
 
+mod access_note;
 mod agents;
 mod autonomy;
 mod checkpoints;

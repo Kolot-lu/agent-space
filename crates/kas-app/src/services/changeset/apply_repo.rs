@@ -42,10 +42,15 @@ pub(super) async fn undo_repo(deps: &Deps, project: ProjectId, undo: &UndoData) 
             repo,
             role,
             previous,
+            was_default,
         } => {
-            projects
-                .set_repo_access(project, *repo, role, *previous)
-                .await?;
+            if was_default.unwrap_or(*previous == RepoAccess::None) {
+                projects.reset_repo_access(project, *repo, role).await?;
+            } else {
+                projects
+                    .set_repo_access(project, *repo, role, *previous)
+                    .await?;
+            }
             Ok(true)
         }
         UndoData::PrimaryRepo {
@@ -89,8 +94,12 @@ async fn apply_access(
     access: RepoAccess,
 ) -> AppResult<Option<UndoData>> {
     let loaded = load_project(deps, project).await?;
-    let previous = find_repo(&loaded, repo)?.access_of(role);
-    if previous != from {
+    let found = find_repo(&loaded, repo)?;
+    let previous = loaded.access_for(found, role);
+    let was_default = found.chosen_access(role).is_none();
+    // Items proposed before effective access was stored carry `None` for "not listed".
+    let unchosen = was_default && from == RepoAccess::None;
+    if previous != from && !unchosen {
         return Err(AppError::Validation(
             "stored repo access no longer matches `from`".into(),
         ));
@@ -102,6 +111,7 @@ async fn apply_access(
         repo,
         role: role.clone(),
         previous,
+        was_default: Some(was_default),
     }))
 }
 

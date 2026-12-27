@@ -90,7 +90,7 @@ async fn normalize_one(
             Ok(ChangeKind::SetRepoAccess {
                 repo,
                 name: found.name().as_str().to_owned(),
-                from: found.access_of(&role),
+                from: loaded.access_for(found, &role),
                 role,
                 access,
             })

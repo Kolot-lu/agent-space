@@ -34,6 +34,20 @@ impl ProjectService {
             .await
     }
 
+    /// Forgets the access chosen for one role, so the default applies again.
+    ///
+    /// # Errors
+    /// As [`Self::set_repo_access`].
+    pub async fn reset_repo_access(
+        &self,
+        project: ProjectId,
+        repo: RepoId,
+        role: &RoleName,
+    ) -> AppResult<Project> {
+        self.update_repo(project, repo, |target| target.clear_access(role))
+            .await
+    }
+
     /// Makes `repo` the project's primary repository.
     ///
     /// # Errors

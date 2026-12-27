@@ -117,6 +117,7 @@ fn workspace_kind_column(workspace: Option<&AgentWorkspace>) -> Option<&'static 
     match workspace {
         Some(AgentWorkspace::InPlace { .. }) => Some("in_place"),
         Some(AgentWorkspace::Worktree { .. }) => Some("worktree"),
+        Some(AgentWorkspace::ReadOnly { .. }) => Some("read_only"),
         None => None,
     }
 }

@@ -35,6 +35,13 @@ pub enum AgentWorkspace {
         #[serde(default)]
         read_only: Vec<RepoCheckout>,
     },
+    /// Agent may only read: it works inside a detached snapshot and has no branch.
+    ReadOnly {
+        /// Snapshot path used as the process working directory.
+        cwd: PathBuf,
+        /// Every snapshot, the cwd one first.
+        read_only: Vec<RepoCheckout>,
+    },
 }
 
 impl AgentWorkspace {
@@ -42,15 +49,15 @@ impl AgentWorkspace {
     #[must_use]
     pub fn cwd(&self) -> &Path {
         match self {
-            Self::InPlace { cwd } | Self::Worktree { cwd, .. } => cwd,
+            Self::InPlace { cwd } | Self::Worktree { cwd, .. } | Self::ReadOnly { cwd, .. } => cwd,
         }
     }
 
-    /// Every checkout of this workspace, cwd first. Empty for [`Self::InPlace`].
+    /// Every writable checkout of this workspace, cwd first.
     #[must_use]
     pub fn checkouts(&self) -> Vec<RepoCheckout> {
         match self {
-            Self::InPlace { .. } => Vec::new(),
+            Self::InPlace { .. } | Self::ReadOnly { .. } => Vec::new(),
             Self::Worktree {
                 cwd, repo, others, ..
             } => {
@@ -65,12 +72,12 @@ impl AgentWorkspace {
         }
     }
 
-    /// Read-only snapshots (never listed by [`Self::checkouts`]). Empty for [`Self::InPlace`].
+    /// Read-only snapshots (never listed by [`Self::checkouts`]).
     #[must_use]
     pub fn read_only_checkouts(&self) -> &[RepoCheckout] {
         match self {
             Self::InPlace { .. } => &[],
-            Self::Worktree { read_only, .. } => read_only,
+            Self::Worktree { read_only, .. } | Self::ReadOnly { read_only, .. } => read_only,
         }
     }
 
@@ -78,7 +85,7 @@ impl AgentWorkspace {
     #[must_use]
     pub fn checkout_of(&self, repo: RepoId) -> Option<&Path> {
         match self {
-            Self::InPlace { .. } => None,
+            Self::InPlace { .. } | Self::ReadOnly { .. } => None,
             Self::Worktree {
                 cwd,
                 repo: held,

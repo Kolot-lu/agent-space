@@ -42,6 +42,12 @@ pub struct ProjectRepo {
     #[ts(as = "Option<Vec<String>>")]
     #[ts(optional)]
     pub readers: Vec<String>,
+    /// Roles explicitly refused access. A role in none of `roles`, `readers` and `denied`
+    /// gets the default: Write on the primary repo when it writes nowhere, else None.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>")]
+    #[ts(optional)]
+    pub denied: Vec<String>,
     /// Optional remote URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

@@ -168,4 +168,11 @@ pub enum AgentWorkspace {
         #[ts(optional)]
         read_only: Vec<RepoCheckout>,
     },
+    /// Agent works inside a read-only snapshot and has no branch.
+    ReadOnly {
+        /// Snapshot used as the working directory.
+        cwd: String,
+        /// Every snapshot, the cwd one first.
+        read_only: Vec<RepoCheckout>,
+    },
 }

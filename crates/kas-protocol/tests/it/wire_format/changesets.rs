@@ -197,6 +197,7 @@ fn repo_settings_view_wire_shape() {
         roles: vec!["core".into()],
         primary: true,
         readers: vec!["docs".into()],
+        denied: Vec::new(),
         remote: None,
     };
     assert_wire(

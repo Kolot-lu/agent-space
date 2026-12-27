@@ -35,6 +35,11 @@ primary?: boolean,
  */
 readers?: Array<string>, 
 /**
+ * Roles explicitly refused access. A role in none of `roles`, `readers` and `denied`
+ * gets the default: Write on the primary repo when it writes nowhere, else None.
+ */
+denied?: Array<string>, 
+/**
  * Optional remote URL.
  */
 remote?: string, 

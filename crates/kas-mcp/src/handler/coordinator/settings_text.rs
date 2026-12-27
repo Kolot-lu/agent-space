@@ -165,9 +165,13 @@ fn roles_phrase(roles: &RoleFilter) -> String {
 fn format_repo_settings(repo: &kas_app::RepoView) -> String {
     let roles = repo.roles.join(",");
     let primary = if repo.primary { " (primary)" } else { "" };
-    let read = super::super::project_identity::read_suffix(repo.readers.iter().map(String::as_str));
+    let access = super::super::project_identity::access_suffix(
+        repo.readers.iter().map(String::as_str),
+        repo.denied.iter().map(String::as_str),
+        repo.primary,
+    );
     format!(
-        "repo {}: {} roles={roles}{read}{primary} id={}",
+        "repo {}: {} roles={roles}{access}{primary} id={}",
         repo.name,
         repo.path.display(),
         repo.id

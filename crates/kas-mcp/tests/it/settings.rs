@@ -42,15 +42,15 @@ async fn a_new_role_without_repository_access_gets_a_hint() {
     let args = r#"{"role":"docs,lead","provider":"fake","model":"role-model"}"#;
     let reply = call_coord_tool(&fx, "set_role_model", args).await;
     assert!(
-        reply.contains("role docs has no repository access"),
+        reply.contains("no repository access was chosen for role docs"),
         "{reply}"
     );
-    assert!(
-        !reply.contains("role lead has no repository access"),
-        "{reply}"
-    );
+    assert!(!reply.contains("chosen for role lead"), "{reply}");
     let removed = call_coord_tool(&fx, "set_role_model", r#"{"role":"docs","remove":true}"#).await;
-    assert!(!removed.contains("no repository access"), "{removed}");
+    assert!(
+        !removed.contains("no repository access was chosen"),
+        "{removed}"
+    );
 }
 
 #[tokio::test]

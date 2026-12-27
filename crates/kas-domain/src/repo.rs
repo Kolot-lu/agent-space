@@ -27,6 +27,9 @@ pub struct Repo {
     /// Roles with read-only access. Old JSON rows omit this field and load empty.
     #[serde(default)]
     readers: Vec<RoleName>,
+    /// Roles explicitly refused. A role in none of the three lists never had a choice made.
+    #[serde(default)]
+    denied: Vec<RoleName>,
 }
 
 impl Repo {
@@ -58,6 +61,7 @@ impl Repo {
             primary: false,
             merge_checks: Vec::new(),
             readers: Vec::new(),
+            denied: Vec::new(),
         })
     }
 
@@ -106,6 +110,9 @@ impl Repo {
     /// Replaces roles, deduplicating while keeping first-seen order.
     pub fn set_roles(&mut self, roles: Vec<RoleName>) {
         self.roles = dedupe_roles(roles);
+        let writers = &self.roles;
+        self.readers.retain(|role| !writers.contains(role));
+        self.denied.retain(|role| !writers.contains(role));
     }
 
     /// Whether this repository is the project's primary repo.

@@ -30,17 +30,41 @@ impl Project {
         Ok(())
     }
 
-    /// Repos whose roles contain `role`. None match → `[primary]`. Primary is first when present.
+    /// What `role` gets in `repo`: the choice made for it, else the default, which is Write
+    /// on the primary repo for a role that writes nowhere and None everywhere else.
+    #[must_use]
+    pub fn access_for(&self, repo: &Repo, role: &RoleName) -> RepoAccess {
+        repo.chosen_access(role).unwrap_or_else(|| {
+            let primary = self
+                .primary_repo()
+                .is_some_and(|item| item.id() == repo.id());
+            let writes_somewhere = self.repos().iter().any(|item| item.roles().contains(role));
+            if primary && !writes_somewhere {
+                RepoAccess::Write
+            } else {
+                RepoAccess::None
+            }
+        })
+    }
+
+    /// Repos `role` gets a writable checkout of. Primary is first when present.
     #[must_use]
     pub fn repos_for_role(&self, role: &RoleName) -> Vec<&Repo> {
+        self.repos_with(role, RepoAccess::Write)
+    }
+
+    /// Repos `role` may only read. Primary is first when present.
+    #[must_use]
+    pub fn read_repos_for_role(&self, role: &RoleName) -> Vec<&Repo> {
+        self.repos_with(role, RepoAccess::Read)
+    }
+
+    fn repos_with(&self, role: &RoleName, access: RepoAccess) -> Vec<&Repo> {
         let mut matched: Vec<&Repo> = self
             .repos()
             .iter()
-            .filter(|repo| repo.roles().iter().any(|item| item == role))
+            .filter(|repo| self.access_for(repo, role) == access)
             .collect();
-        if matched.is_empty() {
-            return self.primary_repo().into_iter().collect();
-        }
         if let Some(primary) = self.primary_repo()
             && let Some(index) = matched.iter().position(|repo| repo.id() == primary.id())
         {
@@ -48,17 +72,6 @@ impl Project {
             matched.insert(0, flagged);
         }
         matched
-    }
-
-    /// Repos `role` may only read: its Read repos minus those it already gets via [`Self::repos_for_role`].
-    #[must_use]
-    pub fn read_repos_for_role(&self, role: &RoleName) -> Vec<&Repo> {
-        let assigned = self.repos_for_role(role);
-        self.repos()
-            .iter()
-            .filter(|repo| repo.access_of(role) == RepoAccess::Read)
-            .filter(|repo| assigned.iter().all(|item| item.id() != repo.id()))
-            .collect()
     }
 
     /// First repo of [`Self::repos_for_role`].

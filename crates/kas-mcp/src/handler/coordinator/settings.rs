@@ -1,5 +1,6 @@
 //! Coordinator settings, onboarding and changeset MCP tools.
 
+use super::access_note::open_agents_note;
 use super::onboarding_text::{format_findings, onboard_counts};
 use super::settings_text::{format_changeset, format_item_results, format_settings, parse_section};
 use crate::format::{app_err, map_app_result, text_err, text_ok};
@@ -163,16 +164,21 @@ impl McpHandler {
         let Some(changesets) = self.app.changesets() else {
             return Ok(text_err(SETTINGS_UNAVAILABLE));
         };
+        let note = match self.app.agents().list(project).await {
+            Ok(agents) => open_agents_note(&kinds, &agents),
+            Err(err) => return Ok(app_err(&err)),
+        };
         Ok(map_app_result(
             changesets
                 .propose(project, ChangeAuthor::Agent { agent }, reason, kinds)
                 .await,
             |sheet| {
-                text_ok(format!(
-                    "changeset {}\n{}",
-                    sheet.id(),
-                    format_item_results(&sheet)
-                ))
+                let mut text = format!("changeset {}\n{}", sheet.id(), format_item_results(&sheet));
+                if let Some(note) = note {
+                    text.push('\n');
+                    text.push_str(&note);
+                }
+                text_ok(text)
             },
         ))
     }

@@ -30,6 +30,10 @@ primary?: boolean,
  */
 readers?: Array<string>, 
 /**
+ * Roles explicitly refused access.
+ */
+denied?: Array<string>, 
+/**
  * Optional remote URL.
  */
 remote?: string, };

@@ -9,6 +9,7 @@ use kas_domain::{
     ProjectDescription, ProjectIcon, ProjectName, ProjectPatch,
 };
 use rmcp::model::CallToolResult;
+use std::fmt::Write as _;
 
 /// Authenticates the coordinator and formats `load(project_id)` as project detail.
 pub(super) async fn coord_project_view<F, Fut>(
@@ -132,20 +133,38 @@ fn format_repo_line(project: &Project, repo: &kas_domain::Repo, has_commits: boo
     } else {
         ""
     };
-    let read = read_suffix(repo.readers().iter().map(kas_domain::RoleName::as_str));
+    let access = access_suffix(
+        repo.readers().iter().map(kas_domain::RoleName::as_str),
+        repo.denied().iter().map(kas_domain::RoleName::as_str),
+        !primary.is_empty(),
+    );
     format!(
-        "{} path={} has_commits={has_commits} roles={roles}{read}{primary}",
+        "{} path={} has_commits={has_commits} roles={roles}{access}{primary}",
         repo.name(),
         repo.path().display()
     )
 }
 
-/// ` read: a, b` for roles with read-only access, empty when there are none.
-pub(super) fn read_suffix<'a>(readers: impl Iterator<Item = &'a str>) -> String {
-    let names: Vec<&str> = readers.collect();
-    if names.is_empty() {
-        String::new()
-    } else {
-        format!(" read: {}", names.join(", "))
+/// ` read: a, b none: c` for the chosen read-only and refused roles, then what a role
+/// without a choice gets.
+pub(super) fn access_suffix<'a>(
+    readers: impl Iterator<Item = &'a str>,
+    denied: impl Iterator<Item = &'a str>,
+    primary: bool,
+) -> String {
+    let mut text = String::new();
+    for (label, names) in [
+        ("read", readers.collect::<Vec<_>>()),
+        ("none", denied.collect()),
+    ] {
+        if !names.is_empty() {
+            let _ = write!(text, " {label}: {}", names.join(", "));
+        }
     }
+    text.push_str(if primary {
+        " other roles: Default (Write; None if they write elsewhere)"
+    } else {
+        " other roles: Default (None)"
+    });
+    text
 }
