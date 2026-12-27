@@ -139,6 +139,7 @@ async fn worker_sees_read_tools_and_upsert_is_refused() {
 
 /// The id in an `upsert_*` reply.
 fn printed_id(reply: &str) -> String {
+    assert!(reply.contains("id="), "no id in {reply}");
     reply
         .split("id=")
         .nth(1)
@@ -162,10 +163,12 @@ fn listed_ids(reply: &str) -> Vec<String> {
 #[tokio::test]
 async fn every_printed_plan_id_resolves_when_items_are_created_together() {
     let fx = fixture("kas-mcp-plan-same-moment").await;
+    let product = r#"{"kind":"product","title":"Product"}"#;
+    let root = printed_id(&call_coord_tool(&fx, "upsert_plan_node", product).await);
     let mut nodes = Vec::new();
     let mut phases = Vec::new();
     for name in ["One", "Two", "Three"] {
-        let node = format!(r#"{{"kind":"area","title":"{name}"}}"#);
+        let node = format!(r#"{{"kind":"area","title":"{name}","parent":"{root}"}}"#);
         nodes.push(printed_id(
             &call_coord_tool(&fx, "upsert_plan_node", &node).await,
         ));
