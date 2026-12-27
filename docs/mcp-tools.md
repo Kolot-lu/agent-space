@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 120 tools. Worker toolset: 45 tools.
+Coordinator toolset: 121 tools. Worker toolset: 45 tools.
 
 ## Areas
 
@@ -210,6 +210,18 @@ Create a task (title, role, description?, phase?, nodes?, estimate?)
 | `phase` | string | no | Optional phase id (full uuid or unique short prefix). |
 | `role` | string | yes | Role that should own the work. |
 | `title` | string | yes | Task title. |
+
+### edit_task
+
+Roles: coordinator.
+
+Change the title and/or description of a task that is not done. A field that is left out stays. The assignee is told what changed.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `description` | string | no | New description; left out, the description stays. |
+| `task` | string | yes | Task id (uuid). |
+| `title` | string | no | New title; left out, the title stays. |
 
 ### get_overlaps
 

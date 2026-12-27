@@ -22,7 +22,7 @@ pub struct ReviewService {
     pub(crate) checkpoints: Option<Arc<CheckpointService>>,
     rules: Option<Arc<RulesService>>,
     pub(crate) autonomy: Option<Arc<AutonomyService>>,
-    reviewer: Arc<Mutex<Option<Weak<crate::ReviewerService>>>>,
+    pub(super) reviewer: Arc<Mutex<Option<Weak<crate::ReviewerService>>>>,
     pub(crate) merge_queue: Arc<Mutex<Option<Arc<crate::MergeQueueService>>>>,
     pub(crate) forge: Arc<Mutex<Option<Arc<crate::ForgeService>>>>,
 }

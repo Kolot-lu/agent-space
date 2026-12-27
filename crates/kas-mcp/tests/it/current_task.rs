@@ -79,3 +79,27 @@ async fn the_coordinator_closes_a_task_without_a_merge() {
     assert_eq!(closed, "approved");
     assert_eq!(status(&fx, task).await, TaskStatus::Done);
 }
+
+#[tokio::test]
+async fn the_coordinator_edits_a_task_and_is_warned_about_work_in_review() {
+    let fx = fixture("kas-mcp-edit-task").await;
+    let task = seed_task(&fx, "Draft", None).await;
+    let step = |name: &str| format!(r#"{{"task":"{task}","command":"{name}"}}"#);
+    let retitle = format!(r#"{{"task":"{task}","title":"Final"}}"#);
+
+    let edited = call_coord_tool(&fx, "edit_task", &retitle).await;
+    assert!(edited.starts_with("edited"), "{edited}");
+    assert!(edited.contains("Final"), "{edited}");
+    assert!(!edited.contains("old text"), "{edited}");
+    let again = call_coord_tool(&fx, "edit_task", &retitle).await;
+    assert!(again.starts_with("unchanged"), "{again}");
+
+    call_coord_tool(&fx, "update_task", &step("start")).await;
+    call_coord_tool(&fx, "update_task", &step("submit_for_review")).await;
+    let late = format!(r#"{{"task":"{task}","description":"More."}}"#);
+    let warned = call_coord_tool(&fx, "edit_task", &late).await;
+    assert!(warned.contains("made for the old text"), "{warned}");
+    let id = format!(r#"{{"task":"{task}"}}"#);
+    let review = call_coord_tool(&fx, "get_task_review", &id).await;
+    assert!(review.contains("changed after the hand-in"), "{review}");
+}

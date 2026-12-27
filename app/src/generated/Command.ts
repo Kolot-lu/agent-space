@@ -494,7 +494,19 @@ task: TaskId,
 /**
  * Review comment (1..=4000 characters after trim).
  */
-comment: string, } | { "type": "get_task_timeline", 
+comment: string, } | { "type": "edit_task", 
+/**
+ * Task to change.
+ */
+task: TaskId, 
+/**
+ * New title.
+ */
+title?: string, 
+/**
+ * New description.
+ */
+description?: string, } | { "type": "get_task_timeline", 
 /**
  * Task whose timeline to load.
  */

@@ -1,6 +1,7 @@
 //! Task-related DTOs on the wire.
 
-use crate::ids::{AgentId, PhaseId, ProjectId, RepoId, TaskId};
+use crate::dto::Sender;
+use crate::ids::{AgentId, PhaseId, ProjectId, RepoId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -79,6 +80,31 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub summary: Option<String>,
+    /// Changes of the title and description, oldest first; absent when never changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub edits: Option<Vec<TaskEdit>>,
+    /// Present and true when the text changed after the work in review was handed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub text_changed_after_hand_in: Option<bool>,
+}
+
+/// One change of a task's text: who made it and what it replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskEdit {
+    /// When it was changed.
+    pub at: UnixMillis,
+    /// Who changed it.
+    pub by: Sender,
+    /// The replaced title, when the title changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub old_title: Option<String>,
+    /// The replaced description, when the description changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub old_description: Option<String>,
 }
 
 /// One path changed on the agent branch.

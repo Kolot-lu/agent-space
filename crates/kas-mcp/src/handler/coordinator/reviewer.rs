@@ -1,10 +1,11 @@
 //! Coordinator `get_review` MCP tool.
 
+use super::review_text::TEXT_CHANGED;
 use super::reviewer_text::format_review;
 use crate::format::{app_err, bad_args, text_err};
 use crate::handler::McpHandler;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{parse_task_id, require_coord_caller};
+use crate::resolve::{parse_task_id, project_scope, require_coord_caller};
 use crate::tools::args::GetReviewArgs;
 
 #[tool_router(router = coord_reviewer_router, vis = "pub(crate)")]
@@ -23,7 +24,15 @@ impl McpHandler {
         let task = parse_task_id(&args.task).map_err(|_| bad_args("invalid task id"))?;
         match reviewer.latest_for_task(task).await {
             Ok(Some(record)) if record.project() == caller.project_id => {
-                Ok(crate::format::text_ok(format_review(&record)))
+                let mut text = format_review(&record);
+                let scope = project_scope(&caller);
+                if let Ok(task) = self.app.tasks().get(scope, task).await
+                    && task.text_changed_after_hand_in()
+                {
+                    text.push('\n');
+                    text.push_str(TEXT_CHANGED);
+                }
+                Ok(crate::format::text_ok(text))
             }
             Ok(_) => Ok(text_err("no review for this task")),
             Err(err) => Ok(app_err(&err)),

@@ -1,12 +1,14 @@
 //! Task aggregate and task specification.
 
 mod current;
+mod edit;
 mod estimate;
 mod hand_in;
 mod links;
 mod status;
 
 pub use current::{ambiguous_tasks, current_task};
+pub use edit::TaskEdit;
 pub use estimate::{Estimate, TaskSize};
 pub use hand_in::HandIn;
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
@@ -57,6 +59,10 @@ pub struct Task {
     import_source: Option<SourceRef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     hand_ins: Vec<HandIn>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    edits: Vec<TaskEdit>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    text_changed: bool,
 }
 
 impl Task {
@@ -87,6 +93,8 @@ impl Task {
             finished_at: None,
             import_source: None,
             hand_ins: Vec::new(),
+            edits: Vec::new(),
+            text_changed: false,
         }
     }
 
@@ -180,6 +188,9 @@ impl Task {
     /// Returns [`DomainError::InvalidTransition`] when the command is not allowed.
     pub fn apply(&mut self, command: TaskCommand) -> Result<(), DomainError> {
         self.status = self.status.transition(command)?;
+        if command == TaskCommand::SubmitForReview {
+            self.text_changed = false;
+        }
         Ok(())
     }
 
@@ -199,6 +210,7 @@ impl Task {
     /// Replaces the handed-in commits.
     pub fn set_hand_ins(&mut self, hand_ins: Vec<HandIn>) {
         self.hand_ins = hand_ins;
+        self.text_changed = false;
     }
 
     /// Sets or clears the phase.

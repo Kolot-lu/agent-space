@@ -3,6 +3,7 @@
 use super::Handler;
 use crate::mapping;
 use kas_app::ProjectScope;
+use kas_domain::{Sender, TaskTitle};
 use kas_protocol::{CommandOutput, Outcome};
 
 impl Handler {
@@ -41,6 +42,29 @@ impl Handler {
                     .await,
                 |task| CommandOutput::Task {
                     task: mapping::task(&task),
+                },
+            )
+        })
+        .await
+    }
+
+    pub(super) async fn edit_task(
+        &self,
+        task: kas_protocol::TaskId,
+        title: Option<String>,
+        description: Option<String>,
+    ) -> Outcome {
+        self.with_task(task, |id| async move {
+            let title = match title.map(TaskTitle::new).transpose() {
+                Ok(title) => title,
+                Err(err) => return super::domain_failure(err),
+            };
+            super::mapped(
+                self.review
+                    .edit_task(ProjectScope::Owner, id, title, description, Sender::User)
+                    .await,
+                |edited| CommandOutput::Task {
+                    task: mapping::task(&edited.task),
                 },
             )
         })

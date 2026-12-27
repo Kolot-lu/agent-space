@@ -39,6 +39,19 @@ pub(crate) struct UpdateTaskArgs {
     pub close_without_merge: bool,
 }
 
+/// `edit_task` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct EditTaskArgs {
+    /// Task id (uuid).
+    pub task: String,
+    /// New title; left out, the title stays.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// New description; left out, the description stays.
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
 /// `get_task_review` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetTaskReviewArgs {

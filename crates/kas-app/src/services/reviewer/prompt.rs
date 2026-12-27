@@ -17,6 +17,11 @@ impl ReviewerService {
         body.push_str(task.title().as_str());
         body.push('\n');
         body.push_str(&spec_text(task));
+        if task.text_changed_after_hand_in() {
+            body.push_str(
+                "\nThe task text changed after the hand-in: the work was made for the old text.\n",
+            );
+        }
         body.push_str("\n## Report\n");
         if let Some(summary) = task.summary() {
             body.push_str(summary);

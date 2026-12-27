@@ -521,6 +521,20 @@ pub enum Command {
         /// Review comment (1..=4000 characters after trim).
         comment: String,
     },
+    /// Changes a task's title, description or both. A field that is left out stays.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    EditTask {
+        /// Task to change.
+        task: TaskId,
+        /// New title.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        title: Option<String>,
+        /// New description.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        description: Option<String>,
+    },
     /// Loads the assembled timeline of one task.
     /// Returns [`CommandOutput::TaskTimeline`](crate::CommandOutput::TaskTimeline).
     GetTaskTimeline {

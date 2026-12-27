@@ -158,6 +158,7 @@ classify!(
         SyncForgeNow { .. },
         ApproveTask { .. },
         SendBackTask { .. },
+        EditTask { .. },
         CreateCheckpoint { .. },
         RollbackCheckpoint { .. },
         AnswerPermission { .. },

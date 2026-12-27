@@ -365,6 +365,7 @@ export * from "./TaskBrief";
 export * from "./TaskCheckpoints";
 export * from "./TaskContextKind";
 export * from "./TaskContextView";
+export * from "./TaskEdit";
 export * from "./TaskId";
 export * from "./TaskReview";
 export * from "./TaskReviewRecordDto";

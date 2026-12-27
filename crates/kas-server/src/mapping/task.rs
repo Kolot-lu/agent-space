@@ -1,7 +1,8 @@
 //! Task DTOs.
 
+use super::time::unix_millis;
 use kas_domain::{self as domain};
-use kas_protocol::{self as wire, ResumeStatus, Task, TaskSpec, TaskStatus};
+use kas_protocol::{self as wire, ResumeStatus, Task, TaskEdit, TaskSpec, TaskStatus};
 
 /// Maps a domain task to the wire DTO.
 #[must_use]
@@ -22,6 +23,17 @@ pub(crate) fn task(task: &domain::Task) -> Task {
             .collect(),
         active_ms: u64::try_from(task.time_active().as_millis()).unwrap_or(u64::MAX),
         summary: task.summary().map(str::to_owned),
+        edits: (!task.edits().is_empty()).then(|| task.edits().iter().map(task_edit).collect()),
+        text_changed_after_hand_in: task.text_changed_after_hand_in().then_some(true),
+    }
+}
+
+fn task_edit(edit: &domain::TaskEdit) -> TaskEdit {
+    TaskEdit {
+        at: unix_millis(edit.at),
+        by: super::message::sender(&edit.by),
+        old_title: edit.old_title.clone(),
+        old_description: edit.old_description.clone(),
     }
 }
 

@@ -158,7 +158,7 @@ pub use storage::{
 pub use task::{
     BranchReview, Checkpoint, CheckpointList, CheckpointTarget, FileChange, RepoCheckpoints,
     RepoFiles, RepoMerge, RepoReview, ResumeStatus, ReviewTarget, RollbackOutcome, Task,
-    TaskCheckpoints, TaskReview, TaskSpec, TaskStatus,
+    TaskCheckpoints, TaskEdit, TaskReview, TaskSpec, TaskStatus,
 };
 pub use task_pr::{ApproveOutcome, OpenedPrDto};
 pub use task_queued::QueuedRepoDto;

@@ -160,6 +160,8 @@ fn sample_task() -> Task {
         depends_on: Vec::new(),
         active_ms: 0,
         summary: None,
+        edits: None,
+        text_changed_after_hand_in: None,
     }
 }
 

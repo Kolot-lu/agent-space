@@ -193,11 +193,18 @@ pub(super) fn format_rollback_outcome(outcome: &RollbackOutcome) -> String {
     text
 }
 
+/// Said wherever handed-in work is looked at.
+pub(super) const TEXT_CHANGED: &str = "The task text changed after the hand-in.";
+
 pub(super) fn format_task_review(review: &TaskReview) -> String {
     let mut text = format_review_target(review);
     if !review.may_include.is_empty() {
         text.push_str("\nThe diff may also contain work of these unapproved tasks: ");
         text.push_str(&review.may_include.join(", "));
+    }
+    if review.task.text_changed_after_hand_in() {
+        text.push('\n');
+        text.push_str(TEXT_CHANGED);
     }
     text
 }

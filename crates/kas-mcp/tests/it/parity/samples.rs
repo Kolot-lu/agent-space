@@ -257,6 +257,11 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::ApproveTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
         },
+        Command::EditTask {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            title: None,
+            description: None,
+        },
         Command::SendBackTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             comment: "please fix".into(),

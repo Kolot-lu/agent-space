@@ -2,6 +2,7 @@
 import type { AgentId } from "./AgentId";
 import type { PhaseId } from "./PhaseId";
 import type { ProjectId } from "./ProjectId";
+import type { TaskEdit } from "./TaskEdit";
 import type { TaskId } from "./TaskId";
 import type { TaskSpec } from "./TaskSpec";
 import type { TaskStatus } from "./TaskStatus";
@@ -53,4 +54,12 @@ active_ms: number,
 /**
  * Optional completion summary.
  */
-summary?: string, };
+summary?: string, 
+/**
+ * Changes of the title and description, oldest first; absent when never changed.
+ */
+edits?: Array<TaskEdit>, 
+/**
+ * Present and true when the text changed after the work in review was handed in.
+ */
+text_changed_after_hand_in?: boolean, };

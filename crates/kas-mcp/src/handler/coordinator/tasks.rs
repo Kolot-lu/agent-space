@@ -9,8 +9,11 @@ use crate::resolve::{
     parse_agent_id, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
     project_scope, require_coord_caller,
 };
-use crate::tools::args::{AssignTaskArgs, CreateTaskArgs, GetTaskReviewArgs, UpdateTaskArgs};
-use kas_domain::{TaskCommand, TaskSpec};
+use crate::tools::args::{
+    AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs, UpdateTaskArgs,
+};
+use kas_app::EditedTask;
+use kas_domain::{Sender, TaskCommand, TaskSpec};
 
 #[tool_router(router = coord_tasks_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -94,6 +97,33 @@ impl McpHandler {
         }
     }
 
+    /// Changes a task's title or description.
+    #[tool(
+        description = "Change the title and/or description of a task that is not done. A field that is left out stays. The assignee is told what changed."
+    )]
+    async fn edit_task(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<EditTaskArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        let id = parse_task_id(&args.task)?;
+        let title = args.title.as_deref().map(parse_task_title).transpose()?;
+        if title.is_none() && args.description.is_none() {
+            return Ok(text_err("give a title, a description or both"));
+        }
+        let by = Sender::Agent {
+            id: caller.agent_id,
+        };
+        Ok(map_app_result(
+            self.app
+                .review()
+                .edit_task(project_scope(&caller), id, title, args.description, by)
+                .await,
+            |edited| text_ok(edited_text(&edited)),
+        ))
+    }
+
     /// Short text summary of a task's branch review.
     #[tool(description = "Get a short review summary for a task (branch, files, conflicts)")]
     async fn get_task_review(
@@ -144,6 +174,20 @@ impl McpHandler {
             Err(err) => Ok(app_err(&err)),
         }
     }
+}
+
+fn edited_text(edited: &EditedTask) -> String {
+    let task = crate::format::format_task(&edited.task);
+    if !edited.changed {
+        return format!("unchanged {task}");
+    }
+    let mut text = format!("edited {task}");
+    if edited.task.awaits_approval() {
+        text.push_str(
+            "\nThe handed-in work was made for the old text; send it back if it no longer fits.",
+        );
+    }
+    text
 }
 
 async fn assigned_with_context(

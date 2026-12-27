@@ -2,11 +2,14 @@
 
 pub(crate) mod approve;
 mod close;
+mod edit;
+mod edit_note;
 mod notes;
 mod notify;
 mod service;
 mod types;
 
+pub use edit::EditedTask;
 pub(crate) use notes::parse_send_back_body;
 pub use service::ReviewService;
 pub use types::{

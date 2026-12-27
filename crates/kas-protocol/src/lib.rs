@@ -69,11 +69,12 @@ pub use dto::{
     SkillSourceDto, SkillViewDto, SleepReason, SourceRef, StaleReason, StaleRule, StatsWindowDto,
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
     SystemLoadSnapshot, Task, TaskBrief, TaskCheckpoints, TaskContextKind, TaskContextView,
-    TaskReview, TaskReviewRecordDto, TaskSize, TaskSpec, TaskStatus, TaskTimeline, TimelineEntry,
-    TimelineLane, TimelineRef, TokenBudgetDto, TokenUsage, ToolCallStatus, ToolCheck, ToolKind,
-    UnsavedCheckout, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult, UpdateSettings,
-    UpdateStatus, UsageGroupDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus, UsagePoolDto,
-    UsagePoolState, UsageRowDto, UsageSource, UsageSummaryDto, UsageWindowDto, WaitMode,
+    TaskEdit, TaskReview, TaskReviewRecordDto, TaskSize, TaskSpec, TaskStatus, TaskTimeline,
+    TimelineEntry, TimelineLane, TimelineRef, TokenBudgetDto, TokenUsage, ToolCallStatus,
+    ToolCheck, ToolKind, UnsavedCheckout, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult,
+    UpdateSettings, UpdateStatus, UsageGroupDto, UsageMeterDto, UsageMeterKind, UsageMeterStatus,
+    UsagePoolDto, UsagePoolState, UsageRowDto, UsageSource, UsageSummaryDto, UsageWindowDto,
+    WaitMode,
 };
 pub use dto::{
     ArchiveOptions, ArchiveOrigin, ArchivePreview, EntityCount, ExportReport, ExportedProject,

@@ -7,7 +7,7 @@ use crate::services::{CommandFilter, CommandService};
 use crate::{AppError, AppEvent, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentId, AgentKind, CommandRun, CommandStatus, DomainError, Killer, RepoCheckout,
-    RepoId, ResumeStatus, Task, TaskStatus,
+    RepoId, TaskStatus,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -202,7 +202,7 @@ impl AgentService {
         let tasks = self.deps.tasks.list_by_project(agent.project_id()).await?;
         let waiting: Vec<String> = tasks
             .iter()
-            .filter(|task| task.assignee() == Some(agent.id()) && awaits_approval(task))
+            .filter(|task| task.assignee() == Some(agent.id()) && task.awaits_approval())
             .map(|task| format!("\"{}\" ({})", task.title().as_str(), task.id()))
             .collect();
         if waiting.is_empty() {
@@ -218,7 +218,7 @@ impl AgentService {
     async fn unassign_open_tasks(&self, agent: &Agent) -> AppResult<()> {
         let tasks = self.deps.tasks.list_by_project(agent.project_id()).await?;
         for mut task in tasks {
-            let open = !matches!(task.status(), TaskStatus::Done) && !awaits_approval(&task);
+            let open = !matches!(task.status(), TaskStatus::Done) && !task.awaits_approval();
             if task.assignee() == Some(agent.id()) && open {
                 task.assign(None);
                 crate::services::lookup::save_task(&self.deps, task).await?;
@@ -226,17 +226,6 @@ impl AgentService {
         }
         Ok(())
     }
-}
-
-/// In review (which covers the merge queue), or blocked and going back there.
-fn awaits_approval(task: &Task) -> bool {
-    matches!(
-        task.status(),
-        TaskStatus::Review
-            | TaskStatus::Blocked {
-                resume_to: ResumeStatus::Review
-            }
-    )
 }
 
 /// Says what to do when the agent is working; other refusals are the domain's own words.
