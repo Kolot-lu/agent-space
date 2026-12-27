@@ -232,8 +232,32 @@ async fn a_low_disk_frees_output_within_the_budget() {
     let fx = fx().await;
     budget(&fx, 500 * GIB).await;
     planted(&fx, &[("a", 1), ("b", 2), ("c", 3)]).await;
-    // The line is 100 GiB; freeing stops at 125 GiB.
-    fx.scanner.set_volume_space(80 * GIB, 1000 * GIB);
+    // The line is 30 GiB; freeing stops at 37.5 GiB.
+    fx.scanner.set_volume_space(5 * GIB, 1000 * GIB);
+
+    fx.storage.enforce_build_budget().await;
+
+    assert_eq!(fx.scanner.moved(), vec![target(&fx, "a"), target(&fx, "b")]);
+}
+
+#[tokio::test]
+async fn a_low_disk_takes_compiler_output_of_every_worktree_before_any_dependencies() {
+    let fx = fx().await;
+    budget(&fx, 500 * GIB).await;
+    let nodes = [("a", 1), ("b", 2)].map(|(name, used)| {
+        std::fs::create_dir_all(worktree(&fx, name)).unwrap();
+        let mut planted = node(&fx, name, used);
+        planted.children.push(scanned(
+            StorageItemKind::Cache,
+            &format!("worktrees/{name}/node_modules"),
+            worktree(&fx, name).join("node_modules"),
+            30 * GIB,
+        ));
+        planted
+    });
+    fx.plant(nodes.into());
+    fx.scan().await;
+    fx.scanner.set_volume_space(5 * GIB, 1000 * GIB);
 
     fx.storage.enforce_build_budget().await;
 

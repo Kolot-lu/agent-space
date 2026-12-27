@@ -25,7 +25,7 @@ pub(super) struct Candidate {
     /// Last use of the worktree.
     used_at: OffsetDateTime,
     /// Installed dependencies, which may need the network to come back.
-    dependencies: bool,
+    pub(super) dependencies: bool,
 }
 
 /// Worktrees of a report with each of their cache directories.

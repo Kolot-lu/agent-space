@@ -1,6 +1,7 @@
 //! Keeps build output in agent worktrees within the device budget.
 
 use super::StorageService;
+use super::budget_candidates::Candidate;
 use super::screen::LastAutoCleanup;
 use crate::ports::{ServingAgents, SettingsRepo, WorktreeUse};
 use crate::services::coordinator_note::note_coordinator;
@@ -144,29 +145,50 @@ impl StorageService {
             return 0;
         }
         let mut freed = 0_u64;
+        let mut remaining = Vec::new();
+        // Over budget: in freeing order until the total is back under its target.
         for candidate in self.in_freeing_order(candidates).await {
-            let volume = volumes
-                .iter_mut()
-                .find(|volume| volume.projects.contains(&candidate.project));
-            let for_total = over && total > build_total_target(budget);
-            let for_volume = volume
-                .as_ref()
-                .is_some_and(|volume| volume.low && volume.free < free_target(volume.total));
-            if !(for_total || for_volume) {
-                continue;
+            if over
+                && total > build_total_target(budget)
+                && self.free_on(&candidate, &mut volumes).await
+            {
+                total = total.saturating_sub(candidate.bytes);
+                freed = freed.saturating_add(candidate.bytes);
+            } else {
+                remaining.push(candidate);
             }
-            let volume_path = volume.as_ref().map(|volume| volume.path.clone());
-            if !self.free_candidate(&candidate, volume_path).await {
-                continue;
-            }
-            total = total.saturating_sub(candidate.bytes);
-            freed = freed.saturating_add(candidate.bytes);
-            if let Some(volume) = volume {
-                volume.free = volume.free.saturating_add(candidate.bytes);
+        }
+        // Low disk: dependencies may need the network to come back, so they go only after the
+        // compiler output of every idle worktree.
+        remaining.sort_by_key(|candidate| candidate.dependencies);
+        for candidate in remaining {
+            let needed = volumes.iter().any(|volume| {
+                volume.projects.contains(&candidate.project)
+                    && volume.low
+                    && volume.free < free_target(volume.total)
+            });
+            if needed && self.free_on(&candidate, &mut volumes).await {
+                total = total.saturating_sub(candidate.bytes);
+                freed = freed.saturating_add(candidate.bytes);
             }
         }
         self.report_stuck(&volumes, freed, total).await;
         freed
+    }
+
+    /// Frees one candidate and counts its bytes as free on its volume.
+    async fn free_on(&self, candidate: &Candidate, volumes: &mut [Volume]) -> bool {
+        let volume = volumes
+            .iter_mut()
+            .find(|volume| volume.projects.contains(&candidate.project));
+        let path = volume.as_ref().map(|volume| volume.path.clone());
+        if !self.free_candidate(candidate, path).await {
+            return false;
+        }
+        if let Some(volume) = volume {
+            volume.free = volume.free.saturating_add(candidate.bytes);
+        }
+        true
     }
 
     async fn volumes(&self, projects: &[kas_domain::Project]) -> Vec<Volume> {

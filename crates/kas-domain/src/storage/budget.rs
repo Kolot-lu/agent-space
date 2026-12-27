@@ -4,6 +4,7 @@ const GIB: u64 = 1 << 30;
 const MIN_BUDGET: u64 = 20 * GIB;
 const MAX_BUDGET: u64 = 100 * GIB;
 const LOW_FREE_FLOOR: u64 = 15 * GIB;
+const LOW_FREE_CEILING: u64 = 30 * GIB;
 
 /// Default budget on a volume of `volume_total` bytes: 20 %, at least 20 GB, at most 100 GB.
 #[must_use]
@@ -11,10 +12,11 @@ pub fn default_build_budget(volume_total: u64) -> u64 {
     (volume_total / 5).clamp(MIN_BUDGET, MAX_BUDGET)
 }
 
-/// Free bytes under which a volume counts as over budget: 10 % of it or 15 GB.
+/// Free bytes under which a volume counts as over budget: 10 % of it, at least 15 GB and at
+/// most 30 GB.
 #[must_use]
 pub fn low_free_line(volume_total: u64) -> u64 {
-    (volume_total / 10).max(LOW_FREE_FLOOR)
+    (volume_total / 10).clamp(LOW_FREE_FLOOR, LOW_FREE_CEILING)
 }
 
 /// Total build output to get down to once over `budget`: 80 % of it.
@@ -42,9 +44,10 @@ mod tests {
     }
 
     #[test]
-    fn low_line_is_the_larger_of_the_percent_and_the_floor() {
+    fn low_line_is_a_tenth_within_bounds() {
         assert_eq!(low_free_line(100 * GIB), 15 * GIB);
-        assert_eq!(low_free_line(500 * GIB), 50 * GIB);
-        assert_eq!(free_target(500 * GIB), 50 * GIB + 50 * GIB / 4);
+        assert_eq!(low_free_line(200 * GIB), 20 * GIB);
+        assert_eq!(low_free_line(1000 * GIB), 30 * GIB);
+        assert_eq!(free_target(1000 * GIB), 30 * GIB + 30 * GIB / 4);
     }
 }
