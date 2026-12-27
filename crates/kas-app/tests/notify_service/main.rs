@@ -20,9 +20,11 @@ async fn escalated_question_notifies_without_its_text() {
         .escalated_question(&format!("Use {SECRET} from {PATH}? ```rm -rf /```"))
         .await;
     let notice = fx
-        .raise(AppEvent::QuestionChanged {
+        .raise(AppEvent::QuestionsForUser {
             project: fx.project,
-            question,
+            agent: fx.agent,
+            first: question,
+            count: 1,
         })
         .await
         .expect("notice");
@@ -38,14 +40,31 @@ async fn escalated_question_notifies_without_its_text() {
 }
 
 #[tokio::test]
-async fn open_questions_do_not_notify() {
+async fn a_changed_question_alone_does_not_notify() {
     let fx = fixture().await;
-    let question = fx.open_question("What next?").await;
+    let question = fx.escalated_question("What next?").await;
     let event = AppEvent::QuestionChanged {
         project: fx.project,
         question,
     };
     assert!(fx.raise(event).await.is_none());
+}
+
+#[tokio::test]
+async fn one_call_with_several_questions_is_one_notice() {
+    let fx = fixture().await;
+    let first = fx.escalated_question("Which store?").await;
+    let notice = fx
+        .raise(AppEvent::QuestionsForUser {
+            project: fx.project,
+            agent: fx.agent,
+            first,
+            count: 3,
+        })
+        .await
+        .expect("notice");
+    assert_eq!(notice.title, "builder has 3 questions for you");
+    assert_eq!(notice.question, Some(first));
 }
 
 #[tokio::test]

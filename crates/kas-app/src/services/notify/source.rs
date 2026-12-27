@@ -6,8 +6,8 @@ use crate::ports::{AutonomyRepo, QuestionRepo};
 use crate::{AppEvent, Deps};
 use kas_domain::autonomy::StopReason;
 use kas_domain::{
-    AgentId, AutonomyState, BudgetLevel, PermissionStatus, ProjectId, QuestionId, QuestionStatus,
-    ReportOutcome, TaskId,
+    AgentId, AutonomyState, BudgetLevel, PermissionStatus, ProjectId, QuestionId, ReportOutcome,
+    TaskId,
 };
 use std::sync::Arc;
 
@@ -50,25 +50,36 @@ impl Source {
                     body: cap(&format!("A permission request is waiting in {place}")),
                 })
             }
-            AppEvent::QuestionChanged { project, question } => {
-                let asked = self.questions.get(*question).await.ok().flatten()?;
-                if asked.status() != QuestionStatus::Escalated {
-                    return None;
-                }
-                let name = self.agent(asked.asker()).await.map(|(_, name)| name);
+            AppEvent::QuestionsForUser {
+                project,
+                agent,
+                first,
+                count,
+            } => {
+                let task = self.questions.get(*first).await.ok().flatten()?.task();
+                let name = self.agent(*agent).await.map(|(_, name)| name);
+                let name = name.unwrap_or_else(|| "An agent".to_owned());
                 let place = self.project_name(*project).await;
+                let (title, body) = if *count == 1 {
+                    (
+                        format!("{name} has a question for you"),
+                        format!("Open the question in {place}"),
+                    )
+                } else {
+                    (
+                        format!("{name} has {count} questions for you"),
+                        format!("Open the questions in {place}"),
+                    )
+                };
                 Some(Draft {
                     kind: NoticeKind::NeedsInput,
-                    item: question.to_string(),
+                    item: first.to_string(),
                     project: *project,
-                    agent: Some(asked.asker()),
-                    task: asked.task(),
-                    question: Some(*question),
-                    title: cap(&format!(
-                        "{} has a question for you",
-                        name.unwrap_or_else(|| "An agent".to_owned())
-                    )),
-                    body: cap(&format!("Open the question in {place}")),
+                    agent: Some(*agent),
+                    task,
+                    question: Some(*first),
+                    title: cap(&title),
+                    body: cap(&body),
                 })
             }
             AppEvent::ReportCreated { report } => self.report_draft(report).await,
