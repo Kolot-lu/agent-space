@@ -23,14 +23,15 @@ pub use event_log::SqliteEventLog;
 pub use migrations::{LATEST, SCHEMA_VERSION, version_sql};
 pub use repos::{
     SqliteAccountUsageRepo, SqliteAgentRepo, SqliteAttachmentRepo, SqliteAutonomyRepo,
-    SqliteChangesetRepo, SqliteCodeMapRepo, SqliteContextSnapshotRepo, SqliteFeedRepo,
-    SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo, SqliteMemoryRepo,
-    SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo, SqliteOnboardingRepo,
-    SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo, SqlitePlanRepo,
-    SqlitePreviewRepo, SqliteProjectRepo, SqlitePromptQueueRepo, SqliteQuestionRepo,
-    SqliteRemoteAuditRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo, SqliteSearchIndex,
-    SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo, SqliteTaskRepo,
-    SqliteTemplateRepo, SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo, SqliteUsageRepo,
+    SqliteChangesetRepo, SqliteCodeMapRepo, SqliteCommandJournalRepo, SqliteContextSnapshotRepo,
+    SqliteFeedRepo, SqliteForgeLinkRepo, SqliteIdentityUndoRepo, SqliteLimitTimerRepo,
+    SqliteMemoryRepo, SqliteMergeQueueRepo, SqliteMessageRepo, SqliteModelCatalogRepo,
+    SqliteOnboardingRepo, SqliteOutputBytesRepo, SqlitePairedClientRepo, SqlitePermissionRepo,
+    SqlitePlanRepo, SqlitePreviewRepo, SqliteProjectRepo, SqlitePromptQueueRepo,
+    SqliteQuestionRepo, SqliteRemoteAuditRepo, SqliteReportRepo, SqliteReviewRepo, SqliteRuleRepo,
+    SqliteSearchIndex, SqliteSecretRepo, SqliteSettingsRepo, SqliteStorageMarks, SqliteSummaryRepo,
+    SqliteTaskRepo, SqliteTemplateRepo, SqliteToolingRepo, SqliteUpdateSettings, SqliteUploadRepo,
+    SqliteUsageRepo,
 };
 pub use restore::apply_pending_restore;
 
@@ -249,6 +250,12 @@ impl Store {
     #[must_use]
     pub fn usage(&self) -> SqliteUsageRepo {
         SqliteUsageRepo::new(self.db.clone())
+    }
+
+    /// Command runs without a result.
+    #[must_use]
+    pub fn command_journal(&self) -> SqliteCommandJournalRepo {
+        SqliteCommandJournalRepo::new(self.db.clone())
     }
 
     /// Command-output byte counters.

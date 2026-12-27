@@ -258,6 +258,7 @@ mod tests {
         "context_snapshots",
         "storage_marks",
         "command_output_bytes",
+        "command_journal",
         "secret_uses",
         "account_usage",
         "settings_provider_binary",

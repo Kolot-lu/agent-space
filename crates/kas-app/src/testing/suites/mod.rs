@@ -8,6 +8,7 @@ pub mod attachments;
 pub mod autonomy_repo;
 pub mod changeset_repo;
 pub mod code_map_repo;
+pub mod command_journal_repo;
 pub mod context_snapshot_repo;
 pub mod event_log;
 pub mod feed_repo;

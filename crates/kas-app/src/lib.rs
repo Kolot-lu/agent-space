@@ -19,6 +19,7 @@ mod unix_secs;
 pub use deps::Deps;
 pub use error::{AppError, AppResult, provider_not_supported_yet};
 pub use events::{AppEvent, BroadcastEventBus, EventBus, EventStream};
+pub use ports::CommandJournalRepo;
 pub use ports::RepoGitStatus;
 pub use ports::{
     ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveManifest, ArchiveOptions, ArchiveOrigin,

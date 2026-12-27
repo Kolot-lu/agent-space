@@ -378,3 +378,9 @@ async fn preview_repo_suite() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn command_journal_repo_suite() {
+    let store = memory_store();
+    suites::command_journal_repo::run(&store.projects(), &store.command_journal()).await;
+}

@@ -11,6 +11,7 @@ mod backup_store;
 mod changesets;
 mod code_indexer;
 mod code_map;
+mod command_journal;
 mod commands;
 mod context_snapshots;
 mod delivery;
@@ -91,6 +92,7 @@ pub use backup_store::{BackupInfo, BackupList, BackupReason, BackupStore, Restor
 pub use changesets::ChangesetRepo;
 pub use code_indexer::CodeIndexer;
 pub use code_map::CodeMapRepo;
+pub use command_journal::CommandJournalRepo;
 pub use commands::{
     CommandLimits, CommandRunner, MemoryPolicy, ProgressParser, ProgressParsers, RunningProcess,
     SystemLoad, SystemMonitor,

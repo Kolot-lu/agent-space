@@ -179,6 +179,7 @@ const REPLACED_TABLES: &[&str] = &[
 const REMOVED_ONLY_TABLES: &[&str] = &[
     "rule_review_batches",
     "command_output_bytes",
+    "command_journal",
     "code_symbols",
     "project_identity_undo",
     "attachments",
