@@ -16,8 +16,10 @@ test("pause enabled only for running and waiting statuses", () => {
   expect(agentActionFlags({ type: "stopped" }).canPause).toBe(false);
 });
 
-test("resume enabled only when paused", () => {
+test("resume enabled for paused, stopped and failed agents", () => {
   expect(agentActionFlags({ type: "paused" }).canResume).toBe(true);
+  expect(agentActionFlags({ type: "stopped" }).canResume).toBe(true);
+  expect(agentActionFlags({ type: "failed", reason: "x" }).canResume).toBe(true);
   expect(agentActionFlags({ type: "running" }).canResume).toBe(false);
   expect(agentActionFlags({ type: "pausing" }).canResume).toBe(false);
 });

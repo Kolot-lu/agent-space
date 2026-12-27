@@ -92,14 +92,19 @@ async fn pause_all_still_works_while_draining() {
 }
 
 #[tokio::test]
-async fn resume_after_update_prompts_stopped_agents_and_lists_the_rest() {
+async fn resume_after_update_prompts_sleeping_agents_and_lists_the_rest() {
     let fx = fixture();
-    let (_git, service, stopped) = spawn_manual_worker(&fx).await;
+    let (_git, service, asleep) = spawn_manual_worker(&fx).await;
+    service
+        .sleep(ProjectScope::Owner, asleep.id())
+        .await
+        .unwrap();
+    let stopped =
+        kas_app::testing::spawn_sample_worker(&service, asleep.project_id(), "stopped").await;
     service
         .stop(ProjectScope::Owner, stopped.id())
         .await
         .unwrap();
-    let idle = kas_app::testing::spawn_sample_worker(&service, stopped.project_id(), "idle").await;
     let entry = |agent: &Agent| kas_app::ResumeEntry {
         agent_id: agent.id(),
         session_id: agent.session_id().cloned().unwrap(),
@@ -109,11 +114,11 @@ async fn resume_after_update_prompts_stopped_agents_and_lists_the_rest() {
         session_id: SessionId::new("gone").unwrap(),
     };
     let outcome = service
-        .resume_after_update(&[entry(&stopped), entry(&idle), missing.clone()])
+        .resume_after_update(&[entry(&asleep), entry(&stopped), missing.clone()])
         .await;
-    assert_eq!(outcome.resumed, vec![stopped.id()]);
-    assert_eq!(outcome.not_resumed, vec![idle.id(), missing.agent_id]);
-    let prompts = fx.connector.session(stopped.id()).unwrap().record().prompts;
+    assert_eq!(outcome.resumed, vec![asleep.id()]);
+    assert_eq!(outcome.not_resumed, vec![stopped.id(), missing.agent_id]);
+    let prompts = fx.connector.session(asleep.id()).unwrap().record().prompts;
     assert_eq!(
         prompts.last().map(String::as_str),
         Some(UPDATE_RESUME_PROMPT)

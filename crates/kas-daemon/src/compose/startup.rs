@@ -131,7 +131,7 @@ pub(super) fn spawn_checkpoint_prune(checkpoints: Arc<CheckpointService>) {
     });
 }
 
-/// Transitions in-flight agents to Stopped before settings, provider setup and memory are built.
+/// Puts agents the daemon cut off to sleep before settings, provider setup and memory are built.
 ///
 /// # Errors
 /// Returns crash-recovery failures from [`AgentService::recover_after_crash`].
@@ -142,7 +142,7 @@ pub(super) async fn recover_agents(agents: &AgentService) -> anyhow::Result<()> 
         .map_err(|err| anyhow::anyhow!("crash recovery: {err}"))?;
     tracing::info!(
         count = recovered.len(),
-        "crash recovery: transitioned in-flight agents to Stopped"
+        "crash recovery: agents the daemon cut off now sleep"
     );
     Ok(())
 }

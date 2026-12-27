@@ -472,7 +472,7 @@ Pause an agent
 
 Roles: coordinator.
 
-Resume a paused agent
+Resume a paused agent, or start a stopped or failed one again (it keeps its session and gets its waiting mail)
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -38,13 +38,25 @@ impl AgentService {
         self.save_agent(agent).await
     }
 
-    /// Resumes a paused agent to [`AgentStatus::Running`] without prompting.
+    /// Resumes a paused agent to [`AgentStatus::Running`] without prompting, or starts a
+    /// stopped or failed one again like a sleeping agent: it reloads its session when it can
+    /// and gets its waiting mail. With the session cap full it is queued.
     ///
     /// # Errors
-    /// Returns [`AppError::NotFound`] or [`AppError::Domain`].
+    /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures of the
+    /// start.
     pub async fn resume(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
         self.refuse_while_draining(Some(id))?;
         let mut agent = self.load_scoped_agent(scope, id).await?;
+        if matches!(
+            agent.status(),
+            AgentStatus::Stopped | AgentStatus::Failed { .. }
+        ) && agent.workspace().is_some()
+        {
+            agent.apply(AgentCommand::Suspend)?;
+            self.save_agent(agent).await?;
+            return self.wake(scope, id).await;
+        }
         agent.apply(AgentCommand::Resume)?;
         self.save_agent(agent).await
     }

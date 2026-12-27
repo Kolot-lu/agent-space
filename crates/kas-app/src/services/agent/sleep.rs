@@ -70,20 +70,6 @@ impl AgentService {
         Ok(true)
     }
 
-    /// Crash-recovery step for an `Idle` row: no session survived the restart, so it sleeps.
-    pub(super) async fn sleep_after_restart(&self, mut agent: Agent) -> AppResult<Agent> {
-        agent.apply(AgentCommand::Sleep)?;
-        let saved = self.save_agent(agent).await?;
-        self.append_event(
-            saved.id(),
-            AgentEventKind::SessionClosed {
-                reason: SleepReason::DaemonRestart,
-            },
-        )
-        .await;
-        Ok(saved)
-    }
-
     /// Appends a timeline event and publishes it; failures are logged.
     pub(super) async fn append_event(&self, agent: AgentId, kind: AgentEventKind) {
         let at = self.deps.clock.now();

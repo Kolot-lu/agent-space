@@ -81,6 +81,9 @@ pub enum AgentCommand {
     },
     /// Close the session of an idle agent (Idle → Asleep).
     Sleep,
+    /// The session is gone but the agent was not stopped: it sleeps until the next message.
+    /// Used when the daemon stops, and to start a stopped or failed agent again.
+    Suspend,
 }
 
 impl AgentStatus {
@@ -96,7 +99,17 @@ impl AgentStatus {
                 Self::Created | Self::Stopped | Self::Asleep | Self::Failed { .. },
                 AgentCommand::Start,
             ) => Ok(Self::Starting),
-            (Self::Idle, AgentCommand::Sleep) => Ok(Self::Asleep),
+            (Self::Idle, AgentCommand::Sleep)
+            | (
+                Self::Starting
+                | Self::Idle
+                | Self::Running
+                | Self::WaitingPermission
+                | Self::Pausing
+                | Self::Stopped
+                | Self::Failed { .. },
+                AgentCommand::Suspend,
+            ) => Ok(Self::Asleep),
             (Self::Starting, AgentCommand::SessionReady)
             | (Self::Running, AgentCommand::TurnFinished) => Ok(Self::Idle),
             (Self::Starting | Self::Idle, AgentCommand::TurnStarted)
@@ -181,6 +194,7 @@ impl AgentCommand {
             Self::Stop => "stop",
             Self::Fail { .. } => "fail",
             Self::Sleep => "sleep",
+            Self::Suspend => "suspend",
         }
     }
 }

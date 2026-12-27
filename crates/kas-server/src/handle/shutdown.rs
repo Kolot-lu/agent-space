@@ -4,7 +4,6 @@
 use super::{Handler, done, failure};
 use crate::mapping;
 use crate::pending_work::WorkProbe;
-use kas_app::ProjectScope;
 use kas_protocol::{ApiError, CommandOutput, ErrorCode, Outcome};
 use std::sync::Arc;
 
@@ -29,12 +28,8 @@ impl Handler {
         }
         // A forced stop during an update drain must stop the daemon, not swap and restart it.
         self.update.cancel_pending_apply();
-        for id in busy {
-            // A stop that fails leaves the agent to the process teardown after shutdown.
-            if let Err(err) = self.agents.stop(ProjectScope::Owner, id).await {
-                tracing::warn!(agent_id = %id, error = %err, "stop before shutdown failed");
-            }
-        }
+        // The agents sleep, not stop: they wake on their next message after the next start.
+        self.agents.suspend_all().await;
         self.shutdown.request();
         done()
     }

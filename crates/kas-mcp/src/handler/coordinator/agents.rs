@@ -85,13 +85,17 @@ impl McpHandler {
         run_agent_control(self, &ctx, &args, AgentControl::Pause).await
     }
 
-    /// Resumes a paused agent.
-    #[tool(description = "Resume a paused agent")]
+    /// Resumes a paused agent or starts a stopped or failed one.
+    #[tool(
+        description = "Resume a paused agent, or start a stopped or failed one again (it keeps its session and gets its waiting mail)"
+    )]
     async fn resume_agent(
         &self,
         ctx: RequestContext<RoleServer>,
         Parameters(AgentRefArgs { agent }): Parameters<AgentRefArgs>,
     ) -> Result<CallToolResult, McpError> {
+        // A start spends budget: refused while autonomy is stopped, like a spawn.
+        coord_writer!(self, ctx);
         let args = AgentRefArgs { agent };
         run_agent_control(self, &ctx, &args, AgentControl::Resume).await
     }

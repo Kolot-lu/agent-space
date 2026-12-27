@@ -38,11 +38,17 @@ pub struct FakeSession {
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
     pub(super) fail_next_set_model: Mutex<bool>,
+    pub(super) hang_close: Mutex<bool>,
     /// `Some`: the session steers and [`AgentSession::steer`] answers with this outcome.
     pub(super) steering: Mutex<Option<SteerOutcome>>,
 }
 
 impl FakeSession {
+    /// Makes [`AgentSession::close`] never return, like a provider that does not answer.
+    pub fn hang_close(&self) {
+        *lock(&self.hang_close) = true;
+    }
+
     /// Snapshot of recorded session calls.
     #[must_use]
     pub fn record(&self) -> FakeSessionRecord {
@@ -166,6 +172,10 @@ impl AgentSession for FakeSession {
 
     async fn close(&self) -> AppResult<()> {
         lock(&self.record).closed = true;
+        let hang = *lock(&self.hang_close);
+        if hang {
+            std::future::pending::<()>().await;
+        }
         Ok(())
     }
 

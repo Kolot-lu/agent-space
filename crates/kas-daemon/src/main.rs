@@ -247,6 +247,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     }
     let shutdown = composed.shutdown.clone();
     let shutdown_state = shutdown.clone();
+    let agents = Arc::clone(&composed.agents);
     let commands = Arc::clone(&composed.commands);
     let forge = Arc::clone(&composed.forge);
     let iroh = composed.iroh.clone();
@@ -273,6 +274,8 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         iroh.shutdown().await;
     }
     forge.shutdown();
+    // Also after Ctrl+C or a signal: before their processes are killed below.
+    agents.suspend_all().await;
     commands.shutdown().await;
     // Agent CLIs and their children; `restart_now` execs without running destructors.
     processes.kill_all().await;

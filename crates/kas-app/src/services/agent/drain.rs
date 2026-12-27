@@ -13,7 +13,7 @@ pub const UPDATE_RESUME_PROMPT: &str = "The app was updated. Continue where you 
 pub struct UpdateResume {
     /// Agents that got the resume prompt.
     pub resumed: Vec<AgentId>,
-    /// Listed agents that stayed stopped.
+    /// Listed agents that were not started.
     pub not_resumed: Vec<AgentId>,
 }
 
@@ -122,8 +122,8 @@ impl AgentService {
     }
 
     /// Startup step after [`Self::recover_after_crash`]: every listed agent that is
-    /// [`AgentStatus::Stopped`], has a session and whose provider is usable is restarted and
-    /// gets [`UPDATE_RESUME_PROMPT`]; the others are reported in
+    /// [`AgentStatus::Asleep`], has a session and whose provider is usable is restarted and
+    /// gets [`UPDATE_RESUME_PROMPT`]; the others (stopped by the user among them) are reported in
     /// [`UpdateResume::not_resumed`]. One failure never stops the rest.
     pub async fn resume_after_update(&self, entries: &[ResumeEntry]) -> UpdateResume {
         let mut out = UpdateResume::default();
@@ -142,7 +142,7 @@ impl AgentService {
 
     async fn resume_one_after_update(&self, id: AgentId) -> Result<(), String> {
         let agent = self.load_agent(id).await.map_err(|err| err.to_string())?;
-        if !matches!(agent.status(), AgentStatus::Stopped) {
+        if !matches!(agent.status(), AgentStatus::Asleep) {
             return Err(format!("status is {}", agent.status().name()));
         }
         let provider = &agent.model().provider;

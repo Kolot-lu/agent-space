@@ -120,13 +120,14 @@ async fn confirm_ignores_non_applying_records() {
 }
 
 #[tokio::test]
-async fn after_restart_resumes_stopped_agents_and_confirm_lists_the_rest() {
+async fn after_restart_resumes_sleeping_agents_and_confirm_lists_the_rest() {
     let fx = fixture().await;
-    let stopped = fx.busy_agent("worker-a").await;
+    let asleep = fx.busy_agent("worker-a").await;
     let idle = fx.busy_agent("worker-b").await;
     fx.finish_turn(&idle).await;
+    fx.finish_turn(&asleep).await;
     fx.agents
-        .stop(ProjectScope::Owner, stopped.id())
+        .sleep(ProjectScope::Owner, asleep.id())
         .await
         .unwrap();
     let entry = |id, agent: &kas_domain::Agent| ResumeEntry {
@@ -137,16 +138,16 @@ async fn after_restart_resumes_stopped_agents_and_confirm_lists_the_rest() {
             .unwrap_or_else(|| SessionId::new("s").unwrap()),
     };
     let mut rec = record(RecordPhase::Applying, 1);
-    rec.resume = vec![entry(stopped.id(), &stopped), entry(idle.id(), &idle)];
+    rec.resume = vec![entry(asleep.id(), &asleep), entry(idle.id(), &idle)];
     fx.state.put(Some(rec));
 
     fx.service.after_restart().await.unwrap();
     let row = fx
         .agents
-        .get(ProjectScope::Owner, stopped.id())
+        .get(ProjectScope::Owner, asleep.id())
         .await
         .unwrap();
-    assert_ne!(row.status(), &AgentStatus::Stopped, "resumed");
+    assert_ne!(row.status(), &AgentStatus::Asleep, "resumed");
     assert!(
         fx.state.current().unwrap().resume.is_empty(),
         "list consumed"

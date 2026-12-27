@@ -19,7 +19,7 @@ export function isTerminalAgentStatus(status: AgentStatus): boolean {
 
 /**
  * Derives Pause / Resume / Stop / Send enablement from {@link AgentStatus}.
- * Mirrors domain transitions: pause from running/waiting_*, resume from paused,
+ * Mirrors the daemon: pause from running/waiting_*, resume from paused, stopped or failed,
  * stop from any non-terminal status.
  */
 export function agentActionFlags(status: AgentStatus): AgentActionFlags {
@@ -30,7 +30,8 @@ export function agentActionFlags(status: AgentStatus): AgentActionFlags {
       type === "running" ||
       type === "waiting_permission" ||
       type === "waiting_limit",
-    canResume: type === "paused",
+    // A stopped or failed agent starts again with its session.
+    canResume: type === "paused" || terminal,
     canStop: !terminal,
     canSend: !terminal && type !== "created",
   };

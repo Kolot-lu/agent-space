@@ -140,3 +140,124 @@ async fn wait_for_delivery(
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
 }
+
+#[tokio::test]
+async fn a_daemon_stop_puts_working_agents_to_sleep_and_a_message_wakes_them() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, working) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let stopped = kas_app::testing::spawn_sample_worker(&service, project.id(), "stopped").await;
+    service
+        .stop(ProjectScope::Owner, stopped.id())
+        .await
+        .unwrap();
+    service
+        .send_input(ProjectScope::Owner, working.id(), "work".into())
+        .await
+        .unwrap();
+
+    service.suspend_all().await;
+
+    let slept = service
+        .get(ProjectScope::Owner, working.id())
+        .await
+        .unwrap();
+    assert_eq!(slept.status(), &AgentStatus::Asleep);
+    assert!(slept.session_id().is_some());
+    assert!(!service.has_live_session(working.id()));
+
+    let restarted = agents(&fx);
+    restarted.recover_after_crash().await.unwrap();
+    assert_eq!(
+        agent_row(&restarted, stopped.id()).await.status(),
+        &AgentStatus::Stopped
+    );
+    restarted
+        .send_input(ProjectScope::Owner, working.id(), "go on".into())
+        .await
+        .unwrap();
+    assert_eq!(
+        agent_row(&restarted, working.id()).await.status(),
+        &AgentStatus::Running
+    );
+}
+
+#[tokio::test]
+async fn recover_after_a_crash_puts_a_working_agent_with_a_workspace_to_sleep() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, working) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service
+        .send_input(ProjectScope::Owner, working.id(), "work".into())
+        .await
+        .unwrap();
+
+    let restarted = agents(&fx);
+    let recovered = restarted.recover_after_crash().await.unwrap();
+
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].status(), &AgentStatus::Asleep);
+    assert_eq!(recovered[0].session_id(), working.session_id());
+}
+
+#[tokio::test]
+async fn resume_starts_a_stopped_agent_again() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, worker) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    service
+        .stop(ProjectScope::Owner, worker.id())
+        .await
+        .unwrap();
+
+    let resumed = service
+        .resume(ProjectScope::Owner, worker.id())
+        .await
+        .unwrap();
+
+    assert_eq!(resumed.status(), &AgentStatus::Idle);
+    assert!(service.has_live_session(worker.id()));
+}
+
+#[tokio::test]
+async fn resume_starts_a_failed_agent_again_with_its_session() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, worker) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let mut failed = agent_row(&service, worker.id()).await;
+    failed
+        .apply(kas_domain::AgentCommand::Fail {
+            reason: "process exited".into(),
+        })
+        .unwrap();
+    fx.deps.agents.save(&failed).await.unwrap();
+
+    let restarted = agents(&fx);
+    let resumed = restarted
+        .resume(ProjectScope::Owner, worker.id())
+        .await
+        .unwrap();
+
+    assert_eq!(resumed.status(), &AgentStatus::Idle);
+    assert!(restarted.has_live_session(worker.id()));
+}
+
+#[tokio::test]
+async fn a_session_that_does_not_close_keeps_no_other_agent_from_being_saved() {
+    let fx = fixture();
+    let (_git, project) = create_project(&fx).await.unwrap();
+    let (service, first) = spawn_worker(&fx, project.id(), PermissionMode::Manual).await;
+    let second = kas_app::testing::spawn_sample_worker(&service, project.id(), "second").await;
+    for id in [first.id(), second.id()] {
+        fx.connector.session(id).unwrap().hang_close();
+    }
+
+    let limit = std::time::Duration::from_millis(500);
+    let stopped = tokio::time::timeout(limit, service.suspend_all()).await;
+
+    assert!(stopped.is_err(), "the sessions hang");
+    for id in [first.id(), second.id()] {
+        assert_eq!(agent_row(&service, id).await.status(), &AgentStatus::Asleep);
+        assert!(fx.connector.session(id).unwrap().record().closed);
+    }
+}
