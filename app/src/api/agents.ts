@@ -112,8 +112,8 @@ export async function tailEvents(
 }
 
 /**
- * Loads the full agent timeline by paging `tail_events` until a page is
- * shorter than `limit` (oldest first, newest last).
+ * Loads the full agent timeline by paging `tail_events` until a page is empty (oldest first,
+ * newest last). A short page is no end: the daemon also cuts pages by size.
  */
 export async function tailAllEvents(
   client: DaemonClient,
@@ -124,17 +124,12 @@ export async function tailAllEvents(
   let afterSeq = 0;
   for (;;) {
     const page = await tailEvents(client, agent, afterSeq, limit);
-    if (page.length === 0) {
+    const last = page[page.length - 1];
+    // A page that brings nothing newer would repeat forever.
+    if (last == null || last.seq <= afterSeq) {
       return all;
     }
     all.push(...page);
-    if (page.length < limit) {
-      return all;
-    }
-    const last = page[page.length - 1];
-    if (last == null) {
-      return all;
-    }
     afterSeq = last.seq;
   }
 }

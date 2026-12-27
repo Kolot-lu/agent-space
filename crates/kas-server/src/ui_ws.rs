@@ -3,6 +3,7 @@
 mod auth_device;
 mod auth_token;
 mod authenticate;
+mod fit;
 mod forward;
 mod frames;
 mod live;

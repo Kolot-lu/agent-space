@@ -29,6 +29,7 @@ function buildTimeline(total: number): AgentEvent[] {
 function installTailResponder(
   socket: FakeWebSocket,
   timeline: readonly AgentEvent[],
+  maxPage: number = Number.MAX_SAFE_INTEGER,
 ): void {
   const originalSend = socket.send.bind(socket);
   socket.send = (data: string) => {
@@ -45,7 +46,7 @@ function installTailResponder(
     const { id, command } = message;
     const events = timeline
       .filter((event) => event.seq > command.after_seq)
-      .slice(0, command.limit);
+      .slice(0, Math.min(command.limit, maxPage));
     queueMicrotask(() => {
       socket.simulateMessage(
         JSON.stringify({
@@ -77,7 +78,7 @@ test("a single first page drops events past the default limit", async () => {
   client.dispose();
 });
 
-test("tailAllEvents pages until a short page and keeps the newest", async () => {
+test("tailAllEvents pages to the end and keeps the newest", async () => {
   const total = DEFAULT_TAIL_EVENTS_LIMIT + 25;
   const timeline = buildTimeline(total);
   const { client, socket } = await openedClient();
@@ -94,5 +95,14 @@ test("tailAllEvents stops on an empty first page", async () => {
   installTailResponder(socket, []);
   const loaded = await tailAllEvents(client, AGENT);
   expect(loaded).toEqual([]);
+  client.dispose();
+});
+
+test("tailAllEvents reads on after a page the daemon cut short", async () => {
+  const timeline = buildTimeline(25);
+  const { client, socket } = await openedClient();
+  installTailResponder(socket, timeline, 10);
+  const loaded = await tailAllEvents(client, AGENT);
+  expect(loaded.map((event) => event.seq)).toEqual(timeline.map((event) => event.seq));
   client.dispose();
 });

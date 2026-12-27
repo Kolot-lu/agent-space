@@ -1,7 +1,8 @@
 //! The authenticated `/ui` loop: requests in, responses and server pushes (bus events, update
 //! status) out. Local and bridged (iroh) connections both run through it.
 
-use super::frames::{Sender, send_json};
+use super::fit::{MAX_FRAME_BYTES, frame};
+use super::frames::{Sender, send_text};
 use crate::handle::{Handler, Session};
 use crate::mapping;
 use axum::extract::ws::{Message, WebSocket};
@@ -49,7 +50,10 @@ pub(super) async fn serve(
                 let Some(message) = outgoing else {
                     break;
                 };
-                if send_json(sender, &message).await.is_err() {
+                let Some(payload) = frame(&message, MAX_FRAME_BYTES) else {
+                    continue;
+                };
+                if send_text(sender, &payload).await.is_err() {
                     break;
                 }
             }

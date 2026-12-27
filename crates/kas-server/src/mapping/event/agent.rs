@@ -120,8 +120,23 @@ fn tool_result(
     AgentEventKind::ToolResult {
         call_id: call_id.to_owned(),
         status: tool_call_status(status),
-        output: output.map(ToOwned::to_owned),
+        output: output.map(clip_output),
     }
+}
+
+/// Longest tool output the app gets. The event log keeps the whole text.
+const MAX_OUTPUT_BYTES: usize = 256 * 1024;
+
+fn clip_output(output: &str) -> String {
+    if output.len() <= MAX_OUTPUT_BYTES {
+        return output.to_owned();
+    }
+    let shown = &output[..output.floor_char_boundary(MAX_OUTPUT_BYTES)];
+    format!(
+        "{shown}\n[shortened: {} KiB of {} KiB shown]",
+        shown.len() >> 10,
+        output.len() >> 10
+    )
 }
 
 fn plan_kind(entries: &[domain::PlanEntry]) -> AgentEventKind {
@@ -184,5 +199,23 @@ fn tool_call_status(status: domain::ToolCallStatus) -> ToolCallStatus {
         domain::ToolCallStatus::InProgress => ToolCallStatus::InProgress,
         domain::ToolCallStatus::Completed => ToolCallStatus::Completed,
         domain::ToolCallStatus::Failed => ToolCallStatus::Failed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_OUTPUT_BYTES, clip_output};
+
+    #[test]
+    fn long_output_is_shortened_on_a_character_boundary() {
+        assert_eq!(clip_output("short"), "short");
+        let long = "я".repeat(MAX_OUTPUT_BYTES);
+        let clipped = clip_output(&format!("a{long}"));
+        assert!(clipped.len() < MAX_OUTPUT_BYTES + 100);
+        assert!(
+            clipped.ends_with("[shortened: 255 KiB of 512 KiB shown]"),
+            "{}",
+            &clipped[clipped.len() - 60..]
+        );
     }
 }

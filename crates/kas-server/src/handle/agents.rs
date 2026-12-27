@@ -4,7 +4,25 @@ use super::{Handler, agent_ok, capped_limit, done, failure};
 use crate::mapping;
 use kas_app::ProjectScope;
 use kas_domain::Answerer;
-use kas_protocol::{CommandOutput, NewAgent, Outcome, PermissionMode};
+use kas_protocol::{AgentEvent, CommandOutput, NewAgent, Outcome, PermissionMode};
+
+/// Largest page of timeline events, in bytes of JSON. The app reads on from the last event.
+const PAGE_BYTES: usize = 2 * 1024 * 1024;
+
+/// The first `events` that fit in `max` bytes, and always at least one, so a reader that pages
+/// by the last event moves on.
+fn event_page(events: impl Iterator<Item = AgentEvent>, max: usize) -> Vec<AgentEvent> {
+    let mut page = Vec::new();
+    let mut bytes = 0;
+    for event in events {
+        bytes += serde_json::to_string(&event).map_or(0, |json| json.len());
+        if bytes > max && !page.is_empty() {
+            break;
+        }
+        page.push(event);
+    }
+    page
+}
 
 impl Handler {
     pub(super) async fn list_agents(&self, project: kas_protocol::ProjectId) -> Outcome {
@@ -162,7 +180,7 @@ impl Handler {
             match self.agents.tail_events(id, after_seq, capped).await {
                 Ok(events) => Outcome::Success {
                     output: CommandOutput::AgentEvents {
-                        events: events.iter().map(mapping::agent_event).collect(),
+                        events: event_page(events.iter().map(mapping::agent_event), PAGE_BYTES),
                     },
                 },
                 Err(err) => failure(err),
@@ -186,5 +204,37 @@ impl Handler {
             }
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::event_page;
+    use kas_protocol::{AgentEvent, AgentEventKind, AgentId, UnixMillis};
+
+    fn events(count: u64, bytes: usize) -> impl Iterator<Item = AgentEvent> {
+        (1..=count).map(move |seq| AgentEvent {
+            agent_id: AgentId::new("agent".to_owned()),
+            seq,
+            at: UnixMillis(0),
+            kind: AgentEventKind::AssistantText {
+                text: "x".repeat(bytes),
+            },
+        })
+    }
+
+    fn seqs(page: &[AgentEvent]) -> Vec<u64> {
+        page.iter().map(|event| event.seq).collect()
+    }
+
+    #[test]
+    fn a_page_ends_before_it_grows_over_the_limit() {
+        assert_eq!(seqs(&event_page(events(5, 1000), 3500)), [1, 2, 3]);
+        assert_eq!(seqs(&event_page(events(5, 10), 3500)), [1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn an_event_over_the_limit_still_makes_a_page() {
+        assert_eq!(seqs(&event_page(events(3, 5000), 3500)), [1]);
     }
 }
