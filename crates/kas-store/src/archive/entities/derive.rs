@@ -3,6 +3,7 @@
 
 use crate::codec::{time_to_nanos, to_json};
 use crate::error::StoreError;
+use crate::repos::asks_json;
 use kas_domain::{
     FeedEntry, PermissionRequest, PermissionStatus, Question, Report, Secret, SecretScope,
     TaskReviewRecord,
@@ -77,6 +78,15 @@ pub(in crate::archive) fn question(data: &Value) -> Result<Vec<Sql>, StoreError>
         nanos(row.created_at())?,
         row.answered_at().map_or(Ok(Sql::Null), nanos)?,
         Sql::Text(to_json(&row)?),
+    ])
+}
+
+pub(in crate::archive) fn question_asks(data: &Value) -> Result<Vec<Sql>, StoreError> {
+    let row: Question = typed(data)?;
+    Ok(vec![
+        text(&row.id()),
+        text(&row.project()),
+        Sql::Text(asks_json(&row).map_err(|err| StoreError::Internal(err.to_string()))?),
     ])
 }
 

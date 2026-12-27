@@ -55,6 +55,10 @@ define_id!(
     ProjectId
 );
 define_id!(
+    /// Identifies the questions one agent asked in one call.
+    QuestionGroupId
+);
+define_id!(
     /// Identifies an [`Agent`](crate::Agent).
     AgentId
 );

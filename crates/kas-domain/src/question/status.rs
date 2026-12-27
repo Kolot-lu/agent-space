@@ -68,16 +68,32 @@ pub enum AnswerSource {
 /// Stored answer of a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuestionAnswer {
-    text: String,
-    source: AnswerSource,
-    at: OffsetDateTime,
+    pub(super) text: String,
+    pub(super) source: AnswerSource,
+    pub(super) at: OffsetDateTime,
+    #[serde(default)]
+    pub(super) chosen: Vec<u32>,
+    #[serde(default)]
+    pub(super) own_text: Option<String>,
 }
 
 impl QuestionAnswer {
-    /// Answer text (trimmed, 1..=4000 characters).
+    /// The answer as one text: the chosen labels and the own words.
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// Indices of the options the user chose.
+    #[must_use]
+    pub fn chosen(&self) -> &[u32] {
+        &self.chosen
+    }
+
+    /// What the user wrote in their own words.
+    #[must_use]
+    pub fn own_text(&self) -> Option<&str> {
+        self.own_text.as_deref()
     }
 
     /// Who produced the answer.
@@ -104,6 +120,12 @@ impl QuestionAnswer {
     ) -> Result<Self, crate::DomainError> {
         let text =
             super::validate::normalize_required(text, "answer", super::validate::ANSWER_MAX_CHARS)?;
-        Ok(Self { text, source, at })
+        Ok(Self {
+            text,
+            source,
+            at,
+            chosen: Vec::new(),
+            own_text: None,
+        })
     }
 }

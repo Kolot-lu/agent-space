@@ -1,11 +1,15 @@
-//! Worker questions to the project coordinator.
+//! Questions of agents: to the coordinator, or to the user.
 
+mod choices;
 mod status;
 mod validate;
+mod waiting;
 
+pub use choices::{QUESTION_MAX_OPTIONS, QuestionOption, check_options};
 pub use status::{AnswerSource, QuestionAnswer, QuestionStatus};
+pub use waiting::QuestionAsk;
 
-use crate::{AgentId, DomainError, MessageId, ProjectId, QuestionId, TaskId};
+use crate::{AgentId, DomainError, MessageId, ProjectId, QuestionGroupId, QuestionId, TaskId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use validate::{
@@ -40,7 +44,7 @@ pub struct NewQuestion {
     pub blocking: bool,
 }
 
-/// A worker's question to the coordinator.
+/// A question of one or more agents, waiting for the coordinator or the user.
 ///
 /// Reload from storage with serde; there are no public setters besides the
 /// transition methods.
@@ -62,6 +66,12 @@ pub struct Question {
     updated_at: OffsetDateTime,
     answered_at: Option<OffsetDateTime>,
     escalated_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    options: Vec<QuestionOption>,
+    #[serde(default)]
+    multiple: bool,
+    #[serde(default)]
+    asks: Option<Vec<QuestionAsk>>,
 }
 
 impl Question {
@@ -96,6 +106,15 @@ impl Question {
             updated_at: at,
             answered_at: None,
             escalated_at: None,
+            options: Vec::new(),
+            multiple: false,
+            asks: Some(vec![QuestionAsk {
+                agent: input.asker,
+                task: input.task,
+                group: QuestionGroupId::from_uuid(id.as_uuid()),
+                position: 0,
+                delivered_at: None,
+            }]),
         })
     }
 
@@ -216,6 +235,7 @@ impl Question {
         at: OffsetDateTime,
     ) -> Result<(), DomainError> {
         self.require_open("answer")?;
+        self.keep_asks();
         self.status = QuestionStatus::Answered;
         self.answer = Some(answer);
         self.answered_at = Some(at);
@@ -274,6 +294,7 @@ impl Question {
         at: OffsetDateTime,
     ) -> Result<(), DomainError> {
         self.require_open(command)?;
+        self.keep_asks();
         self.status = status;
         self.updated_at = at;
         Ok(())

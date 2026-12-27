@@ -452,8 +452,11 @@ pub(crate) const V43: &str = include_str!("migrations/v43.sql");
 /// Schema V44: command runs without a result, kept over a daemon restart.
 pub(crate) const V44: &str = include_str!("migrations/v44.sql");
 
+/// Schema V45: the agents waiting for each question.
+pub(crate) const V45: &str = include_str!("migrations/v45.sql");
+
 /// Latest schema version supported by this build.
-pub const LATEST: u32 = 44;
+pub const LATEST: u32 = 45;
 
 /// Alias of [`LATEST`] for daemon / backup naming.
 pub const SCHEMA_VERSION: u32 = LATEST;
@@ -506,6 +509,7 @@ pub fn version_sql() -> &'static [(&'static str, &'static str)] {
         ("V42", V42),
         ("V43", V43),
         ("V44", V44),
+        ("V45", V45),
     ]
 }
 
@@ -573,6 +577,7 @@ pub(crate) fn to_version(conn: &mut Connection, target: u32) -> Result<(), Store
         (42, V42),
         (43, V43),
         (44, V44),
+        (45, V45),
     ];
     for &(version, sql) in steps {
         if version > target {

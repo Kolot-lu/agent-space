@@ -67,12 +67,15 @@ pub(super) static HISTORY: &[Spec] = &[
         "history/questions.jsonl",
         History,
         "SELECT payload FROM questions WHERE project_id = ?1 ORDER BY created_at, id",
-        &[typed(
-            "INSERT INTO questions (id, project_id, asker_id, task_id, status, fingerprint,
-                                    created_at, answered_at, payload)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            derive::question,
-        )],
+        &[
+            typed(
+                "INSERT INTO questions (id, project_id, asker_id, task_id, status, fingerprint,
+                                        created_at, answered_at, payload)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                derive::question,
+            ),
+            typed(crate::repos::INSERT_ASKS, derive::question_asks),
+        ],
     ),
     payload(
         "history/permission_requests.jsonl",

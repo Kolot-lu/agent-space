@@ -3,7 +3,9 @@
 use crate::AppResult;
 use crate::ports::QuestionRepo;
 use crate::testing::util::{lock, sort_by_created_then_id};
-use kas_domain::{AgentId, ProjectId, Question, QuestionId, QuestionStatus, TaskId};
+use kas_domain::{
+    AgentId, ProjectId, Question, QuestionGroupId, QuestionId, QuestionStatus, TaskId,
+};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use time::OffsetDateTime;
@@ -71,7 +73,8 @@ impl QuestionRepo for FakeQuestionRepo {
     }
 
     async fn list_open_by_asker(&self, asker: AgentId) -> AppResult<Vec<Question>> {
-        let mut items = self.matching(|question| question.asker() == asker && question.is_open());
+        let mut items =
+            self.matching(|question| question.is_open() && question.ask_of(asker).is_some());
         oldest_first(&mut items);
         Ok(items)
     }
@@ -101,5 +104,41 @@ impl QuestionRepo for FakeQuestionRepo {
                 .then_with(|| right.id().cmp(&left.id()))
         });
         Ok(items.into_iter().next())
+    }
+
+    async fn find_open_by_fingerprint(
+        &self,
+        project: ProjectId,
+        fingerprint: &str,
+    ) -> AppResult<Option<Question>> {
+        let mut items = self.matching(|question| {
+            question.project() == project
+                && question.is_open()
+                && question.fingerprint() == fingerprint
+        });
+        oldest_first(&mut items);
+        Ok(items.into_iter().next())
+    }
+
+    async fn list_by_group(&self, group: QuestionGroupId) -> AppResult<Vec<Question>> {
+        let mut items =
+            self.matching(|question| question.asks().iter().any(|ask| ask.group == group));
+        oldest_first(&mut items);
+        items.sort_by_key(|question| {
+            question
+                .asks()
+                .iter()
+                .find(|ask| ask.group == group)
+                .map(|ask| ask.position)
+        });
+        Ok(items)
+    }
+
+    async fn list_undelivered(&self) -> AppResult<Vec<Question>> {
+        let mut items = self.matching(|question| {
+            !question.is_open() && question.asks().iter().any(|ask| ask.delivered_at.is_none())
+        });
+        oldest_first(&mut items);
+        Ok(items)
     }
 }

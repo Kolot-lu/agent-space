@@ -88,8 +88,8 @@ pub use forge::{
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
     McpServerId, MemoryRecordId, MergeEntryId, MessageId, PendingSecretId, PermissionRequestId,
-    PhaseId, PlanNodeId, ProjectId, QuestionId, QueuedPromptId, RepoId, ReportId, ReviewId,
-    SecretId, SecretUseId, SkillId, TaskId, UploadId,
+    PhaseId, PlanNodeId, ProjectId, QuestionGroupId, QuestionId, QueuedPromptId, RepoId, ReportId,
+    ReviewId, SecretId, SecretUseId, SkillId, TaskId, UploadId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -134,7 +134,8 @@ pub use project::{
     ProjectIcon, ProjectIdentity, ProjectPatch,
 };
 pub use question::{
-    AnswerSource, NewQuestion, Question, QuestionAnswer, QuestionStatus, question_fingerprint,
+    AnswerSource, NewQuestion, QUESTION_MAX_OPTIONS, Question, QuestionAnswer, QuestionAsk,
+    QuestionOption, QuestionStatus, check_options, question_fingerprint,
 };
 pub use queued_prompt::QueuedPrompt;
 pub use remote::{

@@ -61,6 +61,7 @@ pub use project::SqliteProjectRepo;
 pub(crate) use project::{ProjectDelete, delete_project_data};
 pub use prompt_queue::SqlitePromptQueueRepo;
 pub use questions::SqliteQuestionRepo;
+pub(crate) use questions::{INSERT_ASKS, asks_json};
 pub use remote::{SqlitePairedClientRepo, SqliteRemoteAuditRepo};
 pub use reports::{SqliteFeedRepo, SqliteReportRepo};
 pub use reviews::SqliteReviewRepo;

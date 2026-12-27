@@ -168,6 +168,7 @@ const REPLACED_TABLES: &[&str] = &[
     "secrets",
     "changesets",
     "onboarding_findings",
+    "question_asks",
     "questions",
     "usage_entries",
     "token_budgets",

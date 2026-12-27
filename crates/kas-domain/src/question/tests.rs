@@ -218,3 +218,85 @@ fn serde_round_trip_each_answer_source() {
         assert_eq!(decoded, question);
     }
 }
+
+fn option(label: &str, recommended: bool) -> super::QuestionOption {
+    super::QuestionOption {
+        label: label.into(),
+        description: None,
+        recommended,
+    }
+}
+
+#[test]
+fn options_are_bounded_and_distinct() {
+    let invalid = |options: Vec<super::QuestionOption>| {
+        assert!(open_question().offer(options, false, later()).is_err());
+    };
+    invalid((0..6).map(|n| option(&n.to_string(), false)).collect());
+    invalid(vec![option("Yes", false), option(" yes ", false)]);
+    invalid(vec![option("Yes", true), option("No", true)]);
+    invalid(vec![option(&"a".repeat(81), false)]);
+    invalid(vec![super::QuestionOption {
+        description: Some("d".repeat(201)),
+        ..option("Yes", false)
+    }]);
+}
+
+#[test]
+fn offered_options_are_kept() {
+    let mut question = open_question();
+    question
+        .offer(vec![option(" Push ", true)], false, later())
+        .expect("options");
+    question
+        .offer(vec![option("Other", false)], true, later())
+        .expect("ignored");
+    assert_eq!(question.options()[0].label, "Push");
+    assert!(!question.multiple());
+}
+
+#[test]
+fn a_user_answer_names_the_choice_and_the_own_words() {
+    let mut question = open_question();
+    question
+        .offer(vec![option("A", false), option("B", false)], true, later())
+        .expect("options");
+    let answer = question
+        .user_answer(vec![1, 0], " but later ", later())
+        .expect("answer");
+    assert_eq!(answer.text(), "B, A; but later");
+    assert_eq!(answer.chosen(), [1, 0]);
+    assert_eq!(answer.own_text(), Some("but later"));
+    assert!(question.user_answer(vec![], "  ", later()).is_err());
+    assert!(question.user_answer(vec![2], "", later()).is_err());
+    assert!(question.user_answer(vec![0, 0], "", later()).is_err());
+}
+
+#[test]
+fn askers_join_and_leave() {
+    let mut question = open_question();
+    let (_, _, first) = ids();
+    let second = AgentId::from_uuid(Uuid::from_u128(9));
+    let mut ask = question.asks()[0].clone();
+    ask.agent = second;
+    question.join(ask, later()).expect("join");
+    assert_eq!(question.asks().len(), 2);
+    assert!(question.leave(first, later()).is_some());
+    assert!(question.leave(first, later()).is_none());
+    assert!(!question.unwanted());
+    assert!(question.leave(second, later()).is_some());
+    assert!(question.unwanted());
+}
+
+#[test]
+fn a_question_stored_without_askers_is_waited_for_by_its_asker() {
+    let mut stored = serde_json::to_value(open_question()).expect("json");
+    for field in ["asks", "options", "multiple"] {
+        stored.as_object_mut().expect("object").remove(field);
+    }
+    let loaded: Question = serde_json::from_value(stored).expect("question");
+    let asks = loaded.asks();
+    assert_eq!(asks.len(), 1);
+    assert_eq!(asks[0].agent, loaded.asker());
+    assert_eq!(asks[0].group.to_string(), loaded.id().to_string());
+}
