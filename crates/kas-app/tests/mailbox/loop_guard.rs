@@ -195,6 +195,36 @@ async fn work_by_either_agent_releases_the_pair() {
 }
 
 #[tokio::test]
+async fn work_during_the_exchange_starts_the_count_again() {
+    let guard = guarded().await;
+    guard.ping_pong(LIMIT - 1).await;
+    guard
+        .tool_call(guard.worker, "Edit lib.rs", ToolKind::Edit)
+        .await;
+    guard.ping_pong(2).await;
+    assert_eq!(guard.delivered(), LIMIT as usize + 1);
+}
+
+#[tokio::test]
+async fn work_after_a_long_stream_of_text_is_found() {
+    let guard = guarded().await;
+    guard.ping_pong(LIMIT).await;
+    for _ in 0..1200 {
+        let text = AgentEventKind::AssistantText {
+            text: "word".into(),
+        };
+        let at = guard.fx.deps.clock.now();
+        let log = &guard.fx.deps.event_log;
+        log.append(guard.worker, at, text).await.unwrap();
+    }
+    guard
+        .tool_call(guard.worker, "Edit lib.rs", ToolKind::Edit)
+        .await;
+    guard.ping_pong(1).await;
+    assert_eq!(guard.delivered(), LIMIT as usize + 1);
+}
+
+#[tokio::test]
 async fn a_sleeping_agent_with_held_mail_wakes_when_the_window_allows() {
     let guard = guarded().await;
     guard.ping_pong(LIMIT + 1).await;

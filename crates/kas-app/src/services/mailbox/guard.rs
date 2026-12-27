@@ -48,7 +48,7 @@ pub(super) fn pair(one: AgentId, other: AgentId) -> Pair {
 #[derive(Clone, Default)]
 pub(super) struct Exchanges {
     at: Vec<OffsetDateTime>,
-    /// Each agent's last event sequence number at the latest delivery.
+    /// How far each agent's events have been checked for work.
     pub(super) seen: [u64; 2],
 }
 
@@ -103,11 +103,13 @@ impl LoopGuard {
         lock(&self.noticed).remove(&pair);
     }
 
-    pub(super) fn record(&self, pair: Pair, at: OffsetDateTime, seen: [u64; 2]) {
-        let mut pairs = lock(&self.pairs);
-        let entry = pairs.entry(pair).or_default();
-        entry.at.push(at);
-        entry.seen = seen;
+    pub(super) fn record(&self, pair: Pair, at: OffsetDateTime) {
+        lock(&self.pairs).entry(pair).or_default().at.push(at);
+    }
+
+    /// Moves the point up to which the events of `pair` are known to hold no work.
+    pub(super) fn checked(&self, pair: Pair, seen: [u64; 2]) {
+        lock(&self.pairs).entry(pair).or_default().seen = seen;
     }
 
     /// Notes that `agent` has held mail. `true` when the hold starts now.
@@ -132,6 +134,10 @@ impl LoopGuard {
 }
 
 impl Exchanges {
+    pub(super) fn is_empty(&self) -> bool {
+        self.at.is_empty()
+    }
+
     /// When the pair is at `max`, the time the window has room again.
     pub(super) fn full_until(&self, max: u32) -> Option<OffsetDateTime> {
         let max = max as usize;

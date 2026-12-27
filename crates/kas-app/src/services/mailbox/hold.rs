@@ -1,7 +1,7 @@
 //! Applies the loop guard to one delivery: what goes out, what stays, and who is told.
 
 use super::MailboxService;
-use super::guard::{is_work, pair};
+use super::guard::{Pair, is_work, pair};
 use crate::ports::FeedRepo;
 use crate::services::feed::append_feed_line;
 use crate::{AppError, AppResult};
@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use time::OffsetDateTime;
 
-/// Events read per agent when looking for work since the last exchange.
-const WORK_LOOKBACK: usize = 500;
+/// Events read at a time when looking for work. Streamed text makes hundreds per turn.
+const EVENT_PAGE: usize = 500;
 
 impl MailboxService {
     /// Sets the feed that tells the user once when agent mail starts being held.
@@ -124,11 +124,16 @@ impl MailboxService {
         let now = self.deps.clock.now();
         for sender in self.senders(batch) {
             let pair = pair(sender, agent);
-            let mut seen = [0; 2];
-            for (slot, id) in seen.iter_mut().zip(pair) {
-                *slot = self.deps.event_log.last_seq(id).await?.unwrap_or(0);
+            // Work since the last delivery starts the count again before this one joins it.
+            let counting = !self.guard.exchanges(pair, now).is_empty();
+            if !counting || self.reset_if_worked(pair, now).await? {
+                let mut seen = [0; 2];
+                for (slot, id) in seen.iter_mut().zip(pair) {
+                    *slot = self.deps.event_log.last_seq(id).await?.unwrap_or(0);
+                }
+                self.guard.checked(pair, seen);
             }
-            self.guard.record(pair, now, seen);
+            self.guard.record(pair, now);
         }
         for message in batch {
             self.guard.delivered(message.id());
@@ -157,14 +162,31 @@ impl MailboxService {
             self.guard.forget_notice(pair);
             return Ok(None);
         };
-        for (id, seen) in pair.into_iter().zip(exchanges.seen) {
-            let events = self.deps.event_log.tail(id, seen, WORK_LOOKBACK).await?;
-            if events.iter().any(|event| is_work(&event.kind)) {
-                self.guard.reset(pair);
-                return Ok(None);
-            }
+        if self.reset_if_worked(pair, now).await? {
+            return Ok(None);
         }
         Ok(Some(until))
+    }
+
+    /// Starts the count of `pair` again if either has worked since the last check, and
+    /// otherwise remembers how far their events were read, so they are read only once.
+    async fn reset_if_worked(&self, pair: Pair, now: OffsetDateTime) -> AppResult<bool> {
+        let mut seen = self.guard.exchanges(pair, now).seen;
+        for (cursor, id) in seen.iter_mut().zip(pair) {
+            loop {
+                let events = self.deps.event_log.tail(id, *cursor, EVENT_PAGE).await?;
+                if events.iter().any(|event| is_work(&event.kind)) {
+                    self.guard.reset(pair);
+                    return Ok(true);
+                }
+                let Some(last) = events.last() else {
+                    break;
+                };
+                *cursor = last.seq;
+            }
+        }
+        self.guard.checked(pair, seen);
+        Ok(false)
     }
 
     async fn held_notice(&self, agent: AgentId, senders: &BTreeSet<AgentId>) -> AppResult<String> {
