@@ -2,12 +2,14 @@ import type {
   BackgroundGate,
   EmbedderState,
   PauseReason,
+  ProjectId,
 } from "../../generated";
 
 export type SemanticCardKind =
   | "off"
   | "downloading"
   | "indexing"
+  | "waiting"
   | "paused"
   | "ready"
   | "failed";
@@ -18,7 +20,35 @@ export type SemanticStateInput = {
   readonly vectorsEmbedded: number;
   readonly vectorsTotal: number;
   readonly gate: BackgroundGate | null;
+  /** Another project has the model's turn. */
+  readonly waiting?: boolean;
 };
+
+/** Longer than a round of other projects' turns usually takes, so the card does not flicker. */
+export const WAITING_AFTER_MS = 10_000;
+
+/** When the shown project last made progress, and whether others have embedded since. */
+export type EmbedTurn = {
+  readonly project: ProjectId;
+  readonly ownAt: number;
+  readonly waiting: boolean;
+};
+
+/**
+ * Folds one progress event of any project into the shown project's turn. Projects embed one
+ * after another, so events of others for {@link WAITING_AFTER_MS} mean this one waits.
+ */
+export function nextEmbedTurn(
+  previous: EmbedTurn | null,
+  shown: ProjectId,
+  event: ProjectId,
+  nowMs: number,
+): EmbedTurn {
+  if (event === shown || previous?.project !== shown) {
+    return { project: shown, ownAt: nowMs, waiting: false };
+  }
+  return { ...previous, waiting: nowMs - previous.ownAt >= WAITING_AFTER_MS };
+}
 
 /**
  * Maps switch, embedder, coverage and the background gate to a card state.
@@ -37,7 +67,10 @@ export function semanticCardKind(input: SemanticStateInput): SemanticCardKind {
     return "downloading";
   }
   if (isIndexing(input.vectorsEmbedded, input.vectorsTotal)) {
-    return input.gate?.state === "paused" ? "paused" : "indexing";
+    if (input.gate?.state === "paused") {
+      return "paused";
+    }
+    return input.waiting === true ? "waiting" : "indexing";
   }
   return "ready";
 }
@@ -47,7 +80,7 @@ export function searchModeLabel(kind: SemanticCardKind): string {
   if (kind === "ready") {
     return "Meaning + keyword";
   }
-  if (kind === "indexing" || kind === "paused") {
+  if (kind === "indexing" || kind === "waiting" || kind === "paused") {
     return "Keyword (meaning partly ready)";
   }
   return "Keyword only";

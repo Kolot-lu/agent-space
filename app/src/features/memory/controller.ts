@@ -22,9 +22,11 @@ import type {
 } from "../../generated";
 import { formatPercent } from "./format";
 import {
+  nextEmbedTurn,
   pauseChipLabel,
   pauseReasonCopy,
   semanticCardKind,
+  type EmbedTurn,
   type SemanticCardKind,
 } from "./semantic-state";
 
@@ -54,6 +56,7 @@ export function createSemanticSearchController(
   const actionError = signal<string | null>(null);
   const confirmOpen = signal(false);
   const keptNote = signal(false);
+  const turn = signal<EmbedTurn | null>(null);
   let alive = true;
   const sync = createSemanticSync({
     getProjectId: () => options.getProjectId(),
@@ -63,6 +66,7 @@ export function createSemanticSearchController(
     setPace: (next) => pace.set(next),
     applySnapshot,
     reload,
+    noteProgress,
   });
 
   cleanup(() => {
@@ -98,6 +102,18 @@ export function createSemanticSearchController(
     };
   }
 
+  function noteProgress(project: ProjectId): void {
+    const shown = options.getProjectId();
+    if (shown != null) {
+      turn.set(nextEmbedTurn(turn(), shown, project, nowMs()));
+    }
+  }
+
+  function waiting(): boolean {
+    const current = turn();
+    return current != null && current.waiting && current.project === options.getProjectId();
+  }
+
   function kind(): SemanticCardKind {
     const coverage = vectors();
     return semanticCardKind({
@@ -106,6 +122,7 @@ export function createSemanticSearchController(
       vectorsEmbedded: coverage.embedded,
       vectorsTotal: coverage.total,
       gate: gate(),
+      waiting: waiting(),
     });
   }
 
@@ -154,6 +171,10 @@ export function createSemanticSearchController(
       return;
     }
     loading.set(true);
+    // Another project starts its own waiting clock.
+    if (turn()?.project !== options.getProjectId()) {
+      turn.set(null);
+    }
     actionError.set(null);
     loadError.set(null);
     try {
@@ -217,7 +238,7 @@ export function createSemanticSearchController(
   }
 
   async function turnOff(): Promise<void> {
-    const wasReady = kind() === "ready" || kind() === "indexing" || kind() === "paused";
+    const wasReady = kind() !== "off" && kind() !== "failed" && kind() !== "downloading";
     await setEnabled(false);
     keptNote.set(wasReady);
   }

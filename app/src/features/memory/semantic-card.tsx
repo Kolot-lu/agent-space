@@ -3,6 +3,7 @@ import { Badge, Button, Icon, Panel, ProgressBar, formatByteSize } from "../../u
 import type { SemanticSearchController } from "./controller";
 import { formatCount, formatRelativeTime } from "./format";
 import { semanticCardCopy } from "./semantic-copy";
+import type { SemanticCardKind } from "./semantic-state";
 
 export type SemanticCardProps = {
   readonly controller: SemanticSearchController;
@@ -10,7 +11,7 @@ export type SemanticCardProps = {
 };
 
 /**
- * Semantic-search card: off, downloading, indexing, paused, ready, failed.
+ * Semantic-search card: off, downloading, indexing, waiting, paused, ready, failed.
  */
 export function SemanticCard(props: SemanticCardProps) {
   const controller = props.controller;
@@ -73,7 +74,7 @@ export function SemanticCard(props: SemanticCardProps) {
         </View>
         <CardActions controller={controller} />
       </View>
-      <If when={controller.kind() === "downloading" || controller.kind() === "indexing" || controller.kind() === "paused"}>
+      <If when={hasProgress(controller.kind())}>
         <ProgressRow controller={controller} />
       </If>
       <If when={controller.kind() === "off" && controller.keptNote()}>
@@ -134,6 +135,10 @@ function CardActions(props: { readonly controller: SemanticSearchController }) {
   );
 }
 
+function hasProgress(kind: SemanticCardKind): boolean {
+  return kind === "downloading" || kind === "indexing" || kind === "waiting" || kind === "paused";
+}
+
 function ProgressRow(props: { readonly controller: SemanticSearchController }) {
   const downloading = () => props.controller.kind() === "downloading";
   const percent = () => {
@@ -155,7 +160,8 @@ function ProgressRow(props: { readonly controller: SemanticSearchController }) {
       return `${formatByteSize(bytes.done)} of ${formatByteSize(bytes.total)}`;
     }
     const coverage = props.controller.vectors();
-    return `Embedding ${formatCount(coverage.embedded)} of ${formatCount(coverage.total)} chunks`;
+    const counts = `${formatCount(coverage.embedded)} of ${formatCount(coverage.total)} chunks`;
+    return props.controller.kind() === "waiting" ? counts : `Embedding ${counts}`;
   };
   return (
     <View

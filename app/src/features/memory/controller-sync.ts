@@ -36,6 +36,8 @@ export function createSemanticSync(options: {
   readonly setPace: (pace: IndexPace) => void;
   readonly applySnapshot: (next: SemanticSearchStatus) => void;
   readonly reload: () => Promise<void>;
+  /** Every progress event, also of other projects. */
+  readonly noteProgress: (project: ProjectId) => void;
 }): SemanticSync {
   let unsubs: Array<() => void> = [];
   let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -46,6 +48,7 @@ export function createSemanticSync(options: {
     }
     unsubs = [
       onMemoryIndexProgress(client, (progress) => {
+        options.noteProgress(progress.project);
         const projectId = options.getProjectId();
         if (projectId == null || progress.project !== projectId) {
           return;

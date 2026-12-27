@@ -1,5 +1,11 @@
 import { expect, test } from "nsh/test";
-import { searchModeLabel, semanticCardKind } from "./semantic-state";
+import type { ProjectId } from "../../generated";
+import {
+  WAITING_AFTER_MS,
+  nextEmbedTurn,
+  searchModeLabel,
+  semanticCardKind,
+} from "./semantic-state";
 
 const RUN = { state: "run" as const, threads: 2 };
 const PAUSED = {
@@ -68,4 +74,35 @@ test("search mode copy matches the design stats line", () => {
   expect(searchModeLabel("ready")).toBe("Meaning + keyword");
   expect(searchModeLabel("indexing")).toBe("Keyword (meaning partly ready)");
   expect(searchModeLabel("off")).toBe("Keyword only");
+});
+
+test("a project waits once only others have made progress for a while", () => {
+  const mine = "a" as ProjectId;
+  const other = "b" as ProjectId;
+  let turn = nextEmbedTurn(null, mine, other, 1_000);
+  expect(turn.waiting).toBe(false);
+  turn = nextEmbedTurn(turn, mine, other, 999 + WAITING_AFTER_MS);
+  expect(turn.waiting).toBe(false);
+  turn = nextEmbedTurn(turn, mine, other, 1_000 + WAITING_AFTER_MS);
+  expect(turn.waiting).toBe(true);
+  turn = nextEmbedTurn(turn, mine, mine, 2_000 + WAITING_AFTER_MS);
+  expect(turn.waiting).toBe(false);
+  // Another shown project starts its own clock.
+  expect(nextEmbedTurn(turn, other, mine, 90_000).waiting).toBe(false);
+});
+
+test("waiting yields to every other state", () => {
+  const base = {
+    enabled: true,
+    embedder: { state: "ready" as const },
+    vectorsEmbedded: 10,
+    vectorsTotal: 20,
+    gate: RUN,
+    waiting: true,
+  };
+  expect(semanticCardKind(base)).toBe("waiting");
+  expect(semanticCardKind({ ...base, gate: PAUSED })).toBe("paused");
+  expect(semanticCardKind({ ...base, enabled: false })).toBe("off");
+  expect(semanticCardKind({ ...base, vectorsEmbedded: 20 })).toBe("ready");
+  expect(searchModeLabel("waiting")).toBe("Keyword (meaning partly ready)");
 });

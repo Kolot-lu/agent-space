@@ -43,6 +43,13 @@ export function semanticCardCopy(input: {
         title: `Model ready · indexing ${input.projectName}`,
         text: "Agents can already search the parts that are done.",
       };
+    case "waiting":
+      return {
+        icon: "clock",
+        iconColor: "s-wait",
+        title: "Model ready · waiting for its turn",
+        text: "Agents can already search the parts that are done.",
+      };
     case "paused":
       return {
         icon: "pause",
