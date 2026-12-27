@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { Agent } from "../../generated";
+import type { Agent, AgentWorkspace } from "../../generated";
 import { displayProjectPath } from "../../ui";
 import { ReadOnlyCheckouts, readOnlyCheckouts } from "./read-only-checkouts";
 import { formatTokenUsageDetail } from "./token-format";
@@ -10,6 +10,12 @@ export type AgentDetailsCardProps = {
   readonly modelLabel: string;
   /** Remote device name; paths from it are shown as given. */
   readonly remoteDevice?: string;
+};
+
+const WORKSPACE_LABEL: Record<AgentWorkspace["kind"], string> = {
+  worktree: "Worktree",
+  in_place: "Folder",
+  read_only: "Read-only copy",
 };
 
 type Fact = readonly [label: string, value: string, mono: boolean];
@@ -23,8 +29,7 @@ function factsOf(props: AgentDetailsCardProps): Fact[] {
     ["Model", props.modelLabel, false],
   ];
   if (agent.workspace != null) {
-    const label = agent.workspace.kind === "worktree" ? "Worktree" : "Folder";
-    facts.push([label, displayProjectPath(agent.workspace.cwd, props.remoteDevice), true]);
+    facts.push([WORKSPACE_LABEL[agent.workspace.kind], displayProjectPath(agent.workspace.cwd, props.remoteDevice), true]);
   }
   facts.push(["Tokens", formatTokenUsageDetail(agent.token_usage) || "none yet", false]);
   return facts;
@@ -40,7 +45,7 @@ export function AgentDetailsCard(props: AgentDetailsCardProps) {
           <View class="flex-row gap-3 items-start">
             <Text class="w-[72px] flex-none text-[12px] leading-[18px] text-fg-3">{fact()[0]}</Text>
             <Text
-              testID={`agent-details-${fact()[0].toLowerCase()}`}
+              testID={`agent-details-${fact()[0].toLowerCase().replaceAll(" ", "-")}`}
               class={`flex-1 min-w-0 leading-[18px] text-foreground ${fact()[2] ? "font-mono text-[11.5px]" : "text-[13px]"}`}
             >
               {fact()[1]}

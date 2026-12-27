@@ -11,6 +11,14 @@ test("read-only snapshots are listed with an eye and the read-only marker", asyn
   expect(text).toContain("read-only");
 });
 
+test("a read-only workspace is named as a copy and lists its snapshot", async () => {
+  const app = await open("./read-only-copy-harness.tsx", { platform: "macos", width: 400, height: 500 });
+  await app.waitFor("id:agent-read-only-backend");
+  expect(app.shows("id:agent-details-read-only-copy")).toBe(true);
+  expect(app.shows("id:agent-details-folder")).toBe(false);
+  expect(app.texts().join("\n")).toContain("Read-only copy");
+});
+
 /** Set `KAS_SCREENSHOT_DIR` to save PNGs. */
 test("screenshots of read-only snapshots", async () => {
   const dir = (process.env.KAS_SCREENSHOT_DIR ?? "").trim();

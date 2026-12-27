@@ -56,6 +56,7 @@ export const SHOP_ROLES: RoleModelViewDto[] = [
   "backend",
   "frontend",
   "tests",
+  "reviewer",
 ].map((role) => ({
   role,
   choice: { provider: "claude", model: "sonnet" },

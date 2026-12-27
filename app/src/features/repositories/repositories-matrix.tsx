@@ -1,6 +1,11 @@
 import { Text, View } from "nsh";
 import { SelectField } from "../../ui";
-import { ACCESS_LABEL, ACCESS_OPTIONS, accessOf } from "./repo-access";
+import {
+  ACCESS_OPTIONS,
+  accessText,
+  effectiveAccess,
+  type EffectiveAccess,
+} from "./repo-access";
 import type { RepoAccess } from "../../generated";
 import type { RepositoriesController } from "./repositories-controller";
 
@@ -44,7 +49,7 @@ export function RepositoriesMatrix(props: {
                     role={role()}
                     repoId={repo().id}
                     repoName={repo().name}
-                    access={accessOf(repo(), role())}
+                    access={effectiveAccess(controller.repos(), repo(), role())}
                     controller={controller}
                   />
                 )}
@@ -53,12 +58,11 @@ export function RepositoriesMatrix(props: {
           )}
         </Each>
       </View>
-      <Text
-        testID="repositories-matrix-note"
-        class="text-[12px] text-muted-foreground"
-      >
-        Changes apply to agents started after the change.
-      </Text>
+      <If when={controller.restartRole() != null}>
+        <Text testID="repositories-matrix-note" class="text-[12px] text-muted-foreground">
+          {`Open ${controller.restartRole()} agents get the change the next time they start.`}
+        </Text>
+      </If>
     </View>
   );
 }
@@ -67,20 +71,26 @@ function MatrixCell(props: {
   readonly role: string;
   readonly repoId: string;
   readonly repoName: string;
-  readonly access: RepoAccess;
+  readonly access: EffectiveAccess;
   readonly controller: RepositoriesController;
 }) {
-  const label = () => `${props.role} access to ${props.repoName}: ${ACCESS_LABEL[props.access]}`;
+  const label = () => `${props.role} access to ${props.repoName}: ${accessText(props.access)}`;
+  const value = () => (props.access.chosen ? props.access.access : "default");
+  // The default is listed only while it applies: there is no command to reset to it.
+  const options = () =>
+    props.access.chosen
+      ? ACCESS_OPTIONS
+      : [{ value: "default", label: accessText(props.access) }, ...ACCESS_OPTIONS];
   return (
     <View class="flex-1 min-w-0 pr-2">
       <SelectField
         label={label()}
         hideLabel
-        value={props.access}
-        options={ACCESS_OPTIONS}
+        value={value()}
+        options={options()}
         testID={`repositories-cell-${props.role}-${props.repoName}`}
         onChange={(next) => {
-          if (next !== props.access) {
+          if (next !== value() && next !== "default") {
             void props.controller.setAccess(props.repoId, props.role, next as RepoAccess);
           }
         }}

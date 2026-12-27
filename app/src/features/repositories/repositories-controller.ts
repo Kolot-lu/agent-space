@@ -6,6 +6,7 @@ import {
   getProjectSettings,
   loadPrModeRepos,
   getRepoStatus,
+  listAgents,
   listProjects,
   removeRepo,
   setMergeChecks,
@@ -22,6 +23,7 @@ import type {
   RepoStatusDto,
 } from "../../generated";
 
+import { isTerminalAgentStatus } from "../workspace/agent-actions";
 import { checksToDto, type MergeCheckDraft } from "./merge-checks";
 import { runGuardedLoad } from "../settings/guarded-load";
 
@@ -43,7 +45,9 @@ export type RepositoriesController = {
   readonly askRemove: (repo: RepoId) => void;
   readonly cancelRemove: () => void;
   readonly confirmRemove: () => Promise<void>;
-  /** Moves the role's cell to the next of Write → Read → None. */
+  /** Role of the last access change that agents already open do not have yet. */
+  readonly restartRole: () => string | null;
+  /** Sets what the role gets on the repository. */
   readonly setAccess: (repo: RepoId, role: string, access: RepoAccess) => Promise<void>;
   readonly makePrimary: (repo: RepoId) => Promise<void>;
   readonly saveChecks: (
@@ -69,7 +73,16 @@ export function createRepositoriesController(
   const error = signal<string | null>(null);
   const actionError = signal<string | null>(null);
   const removeId = signal<RepoId | null>(null);
+  const restartRole = signal<string | null>(null);
   let alive = true;
+
+  const hasStartedAgents = async (role: string): Promise<boolean> =>
+    (await listAgents(client, initial.id)).some(
+      (agent) =>
+        agent.role === role &&
+        agent.status.type !== "created" &&
+        !isTerminalAgentStatus(agent.status),
+    );
 
   const reload = (): Promise<void> =>
     runGuardedLoad({ alive: () => alive, loading, error }, async () => {
@@ -122,6 +135,7 @@ export function createRepositoriesController(
     error,
     actionError,
     removeId,
+    restartRole,
     reload,
     add: async () => {
       const path = await pick("Add repository");
@@ -156,6 +170,7 @@ export function createRepositoriesController(
     setAccess: async (repoId, role, access) => {
       try {
         applyProject(await setRepoAccess(client, initial.id, repoId, role, access));
+        restartRole.set((await hasStartedAgents(role)) ? role : null);
       } catch (caught) {
         actionError.set(errorMessage(caught));
       }

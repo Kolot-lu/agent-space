@@ -78,9 +78,7 @@ test("matrix cells show Write, Read and None from roles and readers", async () =
   const app = await openRepos("./shop-harness-repositories.tsx");
   await app.waitFor("id:repositories-cell-coordinator-backend");
   expect(app.texts().join("\n")).toContain("Pick Write, Read or None for each role");
-  expect(app.texts().join("\n")).toContain(
-    "Changes apply to agents started after the change.",
-  );
+  expect(app.shows("id:repositories-matrix-note")).toBe(false);
   expect(app.shows("id:repositories-reader-backend-coordinator")).toBe(true);
 });
 
@@ -157,4 +155,39 @@ test("without a forge connection there is no PR mode note", async () => {
   const app = await openRepos("./shop-harness-repositories.tsx");
   await app.waitFor("id:repositories-checks-backend");
   expect(app.shows("id:repositories-pr-mode-backend")).toBe(false);
+});
+
+test("cells with no choice show the default the role gets", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  await app.waitFor("id:repositories-cell-reviewer-backend");
+  const texts = app.texts().join("\n");
+  expect(texts).toContain("Default (Write)");
+  expect(texts).toContain("Default (None)");
+});
+
+test("choosing Write over the default is a real choice", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  const cell = "id:repositories-cell-reviewer-backend";
+  await app.waitFor(cell);
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-write`);
+  await app.press(`${cell}-option-write`);
+  await app.waitUntil(() => commandLog(app).includes('"type":"set_repo_access"'));
+  await app.waitUntil(() => !app.texts().join("\n").includes("Default (Write)"));
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-none`);
+  expect(app.shows(`${cell}-option-default`)).toBe(false);
+});
+
+test("a change for a role with open agents says when it applies", async () => {
+  const app = await openRepos("./shop-harness-repositories.tsx");
+  const cell = "id:repositories-cell-backend-backend";
+  await app.waitFor(cell);
+  await app.press(cell);
+  await app.waitFor(`${cell}-option-read`);
+  await app.press(`${cell}-option-read`);
+  await app.waitFor("id:repositories-matrix-note");
+  expect(app.texts().join("\n")).toContain(
+    "Open backend agents get the change the next time they start.",
+  );
 });

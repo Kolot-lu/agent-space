@@ -187,7 +187,7 @@ function inPlaceReviewText(target: ReviewTarget): string | null {
     return "Approving only marks the task done.";
   }
   if (target.type === "in_place") {
-    return "This agent works in the project folder; approving only marks the task done.";
+    return "Nothing to merge: this agent has no branch of its own. Approving only marks the task done.";
   }
   return null;
 }

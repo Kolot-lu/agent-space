@@ -103,7 +103,7 @@ test("in-place review shows mark-done copy", async () => {
   await pressTaskCard(app, REVIEW_TASK_INPLACE);
   await app.waitFor("id:review-inplace");
   expect(screenTexts(app)).toContain(
-    "This agent works in the project folder; approving only marks the task done.",
+    "Nothing to merge: this agent has no branch of its own. Approving only marks the task done.",
   );
   await app.press("id:review-approve");
   await app.waitFor("id:review-outcome-done");

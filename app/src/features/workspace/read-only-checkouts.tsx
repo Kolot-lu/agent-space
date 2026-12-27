@@ -5,7 +5,9 @@ import { Icon, displayProjectPath } from "../../ui";
 /** Read-only snapshots of an agent; none for in-place agents or older payloads. */
 export function readOnlyCheckouts(agent: Agent): readonly RepoCheckout[] {
   const workspace = agent.workspace;
-  return workspace?.kind === "worktree" ? (workspace.read_only ?? []) : [];
+  return workspace?.kind === "worktree" || workspace?.kind === "read_only"
+    ? (workspace.read_only ?? [])
+    : [];
 }
 
 /** Snapshot folders end in `.ro`; the rest is the repo's directory name. */

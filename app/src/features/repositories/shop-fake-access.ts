@@ -6,7 +6,7 @@ import type { FakeReply } from "../tooling/tooling-fake";
 export function patchRepo(
   project: Signal<Project>,
   repo: string,
-  patch: Partial<Pick<ProjectRepo, "roles" | "readers">>,
+  patch: Partial<Pick<ProjectRepo, "roles" | "readers" | "denied">>,
 ): FakeReply {
   const next = {
     ...project(),
@@ -18,7 +18,7 @@ export function patchRepo(
   return { type: "project", project: next };
 }
 
-/** `set_repo_access`: moves the role between roles / readers, or fails. */
+/** `set_repo_access`: moves the role between roles / readers / denied, or fails. */
 export function setAccess(
   project: Signal<Project>,
   error: string | undefined,
@@ -35,5 +35,6 @@ export function setAccess(
   return patchRepo(project, command.repo, {
     roles: add(command.access === "write", repo?.roles),
     readers: add(command.access === "read", repo?.readers),
+    denied: add(command.access === "none", repo?.denied),
   });
 }
