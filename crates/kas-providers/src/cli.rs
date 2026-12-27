@@ -33,12 +33,26 @@ impl ProviderClis {
     pub fn guard(&self, spawner: Arc<dyn ProcessSpawner>) -> Arc<dyn ProcessSpawner> {
         match self {
             Self::Installed => spawner,
-            Self::Isolated(_) => Arc::new(RefuseInstalled {
-                inner: spawner,
-                installed: SearchRoots::host(),
-            }),
+            Self::Isolated(_) => {
+                let mut installed = SearchRoots::host();
+                if let Ok(own) = std::env::current_exe() {
+                    installed.leave_out(|dir| is_build_dir(dir, &own));
+                }
+                Arc::new(RefuseInstalled {
+                    inner: spawner,
+                    installed,
+                })
+            }
         }
     }
+}
+
+/// Whether `dir` is the cargo output directory of `test_binary`, which lies deeper in it. On
+/// Windows cargo adds that directory to `PATH`, so a test's own fake agent would look installed.
+fn is_build_dir(dir: &Path, test_binary: &Path) -> bool {
+    test_binary
+        .parent()
+        .is_some_and(|parent| parent != dir && parent.starts_with(dir))
 }
 
 struct RefuseInstalled {
@@ -92,4 +106,25 @@ pub(crate) fn log_start(
         ?args,
         "starting provider CLI"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_built_with_the_tests_are_not_installed_clis() {
+        let own = Path::new("/repo/target/debug/build/kas/1a2b/out/it-1a2b");
+        let path = vec!["/repo/target/debug".into(), "/usr/bin".into()];
+        let mut roots = SearchRoots::new("/home/u".into(), path);
+        roots.leave_out(|dir| is_build_dir(dir, own));
+        assert!(!roots.holds(Path::new("/repo/target/debug/fake-acp-agent")));
+        assert!(roots.holds(Path::new("/usr/bin/claude")));
+        assert!(roots.holds(Path::new("claude")));
+        // A program next to the CLIs is installed itself, not a test.
+        assert!(!is_build_dir(
+            Path::new("/usr/bin"),
+            Path::new("/usr/bin/kas")
+        ));
+    }
 }

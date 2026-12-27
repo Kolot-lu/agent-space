@@ -45,6 +45,11 @@ impl SearchRoots {
         }
     }
 
+    /// Drops the `PATH` directories that `own` names.
+    pub(crate) fn leave_out(&mut self, own: impl Fn(&Path) -> bool) {
+        self.path_dirs.retain(|dir| !own(dir));
+    }
+
     /// Whether `program` is an installed CLI under these roots: a bare name (searched on
     /// `PATH`), a file in a searched directory, or a desktop bundle.
     pub(crate) fn holds(&self, program: &Path) -> bool {
