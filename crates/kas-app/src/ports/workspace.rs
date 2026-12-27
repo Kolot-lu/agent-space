@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub use super::workspace_types::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
     HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
-    WorktreeRemoval,
+    UnsavedWork, WorktreeRemoval,
 };
 
 /// Creates and removes agent worktrees outside the user's repository.
@@ -79,6 +79,19 @@ pub trait Workspace: Send + Sync {
     /// # Errors
     /// Returns [`crate::AppError::Runtime`] when git operations fail.
     async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome>;
+
+    /// Uncommitted files and own commits of `checkout`. A commit whose change is already in
+    /// `default_branch` under another id does not count. An unknown branch or a failed
+    /// comparison counts every commit; `None` (a detached snapshot) counts commits that no
+    /// branch holds. A missing or empty directory holds nothing.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when the directory is not a readable checkout.
+    async fn unsaved_work(
+        &self,
+        checkout: &Path,
+        default_branch: Option<&str>,
+    ) -> AppResult<UnsavedWork>;
 
     /// Removes a previously created worktree without `--force`.
     ///

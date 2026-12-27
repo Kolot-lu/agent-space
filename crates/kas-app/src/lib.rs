@@ -52,8 +52,9 @@ pub use ports::{
     SkillFiles, SkillText, SnapshotCheckout, StorageMarks, StorageScanner, StoredFile,
     StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome, SystemLoad, SystemMonitor,
     TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo, Timestamp, ToolHealth, Unpack,
-    UnpackSummary, UrlOpener, UsageFilter, UsageRepo, UserPresence, UserPresenceOutcome, Verify,
-    Workspace, WorktreeRemoval, WorktreeUse, search_numbered_lines, validate_version,
+    UnpackSummary, UnsavedWork, UrlOpener, UsageFilter, UsageRepo, UserPresence,
+    UserPresenceOutcome, Verify, Workspace, WorktreeRemoval, WorktreeUse, search_numbered_lines,
+    validate_version,
 };
 pub use ports::{AdvanceOutcome, CandidateOutcome};
 pub use ports::{AgentRoot, AgentRoots, ListeningPorts, ListeningSocket, ProcessInfo};

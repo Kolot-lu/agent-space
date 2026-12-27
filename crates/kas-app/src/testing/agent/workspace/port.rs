@@ -60,6 +60,18 @@ impl Workspace for FakeWorkspace {
         Ok(SnapshotCheckout { path, kept_dirty })
     }
 
+    async fn unsaved_work(
+        &self,
+        checkout: &Path,
+        _default_branch: Option<&str>,
+    ) -> AppResult<crate::ports::UnsavedWork> {
+        lock(&self.unsaved)
+            .get(checkout)
+            .cloned()
+            .unwrap_or_else(|| Ok(crate::ports::UnsavedWork::default()))
+            .map_err(AppError::Runtime)
+    }
+
     async fn sync_worktree(&self, worktree: &Path, target: &str) -> AppResult<SyncOutcome> {
         lock(&self.synced).push((worktree.to_path_buf(), target.to_owned()));
         Ok(SyncOutcome::UpToDate)

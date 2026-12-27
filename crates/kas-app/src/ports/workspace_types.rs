@@ -207,3 +207,29 @@ pub enum PushOutcome {
         reason: String,
     },
 }
+
+/// Work in one checkout that exists only there: what the default branch does not have.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UnsavedWork {
+    /// Branch of the checkout; `None` when detached.
+    pub branch: Option<String>,
+    /// First changed or untracked paths.
+    pub files: Vec<String>,
+    /// All changed or untracked paths.
+    pub file_count: u32,
+    /// First commits missing from the default branch, `<short id> <subject>`.
+    pub commits: Vec<String>,
+    /// All commits missing from the default branch.
+    pub commit_count: u32,
+}
+
+impl UnsavedWork {
+    /// Entries kept in [`Self::files`] and [`Self::commits`].
+    pub const LISTED: usize = 20;
+
+    /// Nothing would be lost with this checkout.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.file_count == 0 && self.commit_count == 0
+    }
+}

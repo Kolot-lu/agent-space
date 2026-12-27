@@ -145,6 +145,14 @@ impl Workspace for GitWorkspace {
         super::hand_in::commit_exists(repo, commit).await
     }
 
+    async fn unsaved_work(
+        &self,
+        checkout: &Path,
+        default_branch: Option<&str>,
+    ) -> AppResult<kas_app::UnsavedWork> {
+        super::unsaved::unsaved_work(checkout, default_branch).await
+    }
+
     async fn is_ancestor(&self, repo: &Path, commit: &str, rev: &str) -> AppResult<bool> {
         super::helpers::is_ancestor(repo, commit, rev, &[]).await
     }

@@ -83,6 +83,14 @@ impl Workspace for RejectingWorkspace {
         Err(AppError::Runtime("stub".into()))
     }
 
+    async fn unsaved_work(
+        &self,
+        _checkout: &Path,
+        _default_branch: Option<&str>,
+    ) -> AppResult<crate::ports::UnsavedWork> {
+        Err(AppError::Runtime("stub".into()))
+    }
+
     async fn sync_worktree(&self, _worktree: &Path, _target: &str) -> AppResult<SyncOutcome> {
         Err(AppError::Runtime("stub".into()))
     }

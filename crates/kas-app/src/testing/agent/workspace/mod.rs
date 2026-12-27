@@ -59,6 +59,7 @@ pub struct FakeWorkspace {
     pushes: push::PushScript,
     hand_ins: hand_in::HandInScript,
     snapshots: snapshot::SnapshotScript,
+    pub(super) unsaved: Mutex<HashMap<PathBuf, Result<crate::ports::UnsavedWork, String>>>,
 }
 
 impl FakeWorkspace {
@@ -99,6 +100,7 @@ impl FakeWorkspace {
             pushes: push::PushScript::default(),
             hand_ins: hand_in::HandInScript::default(),
             snapshots: snapshot::SnapshotScript::default(),
+            unsaved: Mutex::default(),
         }
     }
 
@@ -292,5 +294,12 @@ async fn wait_gate(slot: &Mutex<Option<Arc<Notify>>>) {
     let notify = lock(slot).clone();
     if let Some(notify) = notify {
         notify.notified().await;
+    }
+}
+
+impl FakeWorkspace {
+    /// What [`crate::ports::Workspace::unsaved_work`] answers for `checkout`; `Err` fails it.
+    pub fn set_unsaved(&self, checkout: PathBuf, work: Result<crate::ports::UnsavedWork, String>) {
+        crate::testing::util::lock(&self.unsaved).insert(checkout, work);
     }
 }

@@ -188,6 +188,6 @@ pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
 pub use user_presence::{UserPresence, UserPresenceOutcome};
 pub use workspace::{
     BranchReview, Checkpoint, CheckpointList, FileChange, HandInHead, MergeOutcome, RepoGitStatus,
-    SnapshotCheckout, SyncOutcome, Workspace, WorktreeRemoval,
+    SnapshotCheckout, SyncOutcome, UnsavedWork, Workspace, WorktreeRemoval,
 };
 pub use workspace_types::{AdvanceOutcome, CandidateOutcome, PushAuth, PushOutcome};

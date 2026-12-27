@@ -18,6 +18,7 @@ mod repo_status;
 mod review;
 mod setup;
 mod setup_install;
+mod unsaved;
 mod workspace;
 
 pub use clone::GitRepoCloner;
