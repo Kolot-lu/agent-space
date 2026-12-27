@@ -51,6 +51,7 @@ function Harness() {
   ]);
   const lastAnswer = signal("");
   const ready = signal(false);
+  let openNeedsYou: (() => void) | null = null;
 
   const client = createDaemonClient({
     token: "test-token",
@@ -194,6 +195,12 @@ function Harness() {
           onPress={pushAnswered}
         />
         <Button
+          label="Top bar count"
+          size="sm"
+          testID="perm-top-bar"
+          onPress={() => openNeedsYou?.()}
+        />
+        <Button
           label="Dup perm-1"
           size="sm"
           testID="perm-push-dup"
@@ -209,6 +216,9 @@ function Harness() {
             project={SAMPLE_WORKSPACE_PROJECT}
             client={client}
             onBack={() => undefined}
+            onBindOpenFirstPending={(handler) => {
+              openNeedsYou = handler;
+            }}
           />
         </View>
       </If>

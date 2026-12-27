@@ -32,3 +32,16 @@ test("PermissionBar shows 1 of N for agent with several requests", async () => {
   await app.waitFor("id:permission-bar-position");
   expect(screenTexts(app)).toContain("1 of 2");
 });
+
+test("in a narrow window the top bar count brings the list back from an agent", async () => {
+  const app = await openHarness("./tests/test-permissions.tsx", {
+    width: 800,
+    height: 500,
+  });
+  await app.waitFor("id:needs-you-list");
+  await app.press("id:workspace-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await app.waitFor("id:needs-you-list", { state: "gone" });
+  await app.press("id:perm-top-bar");
+  await app.waitFor("id:needs-you-list");
+  expect(screenTexts(app).some((t) => /needs you · 2/i.test(t))).toBe(true);
+});

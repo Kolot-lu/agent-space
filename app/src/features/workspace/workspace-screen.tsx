@@ -182,15 +182,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   cleanup(() => unbindPendingCount?.());
 
   effect(() => {
+    // The top bar's count opens the list it counts, on whatever screen the user is.
     const openFirst = (): void => {
-      const first = pending()[0];
-      if (first != null) {
-        nav.selectAgentById(first.agent_id);
+      if (needsYou() === 0) {
         return;
       }
-      const question = questions()[0];
+      const question = pending().length === 0 ? questions()[0] : undefined;
       if (question != null) {
         showQuestion(question.id);
+      } else {
+        nav.clearAndSelect({ type: "feed" });
       }
     };
     props.onBindOpenFirstPending?.(openFirst);

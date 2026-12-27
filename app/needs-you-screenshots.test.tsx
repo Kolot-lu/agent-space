@@ -20,6 +20,14 @@ test("screenshots of the Needs you list light and dark", async () => {
     });
     await app.waitFor("id:needs-you-list");
     await app.screenshot(`${SCREENSHOT_DIR}/needs-you-feed-${scheme}.png`);
+    const narrow = await open("./src/features/workspace/feed/feed-harness-questions.tsx", {
+      platform: "macos",
+      width: 800,
+      height: 600,
+      colorScheme: scheme,
+    });
+    await narrow.waitFor("id:needs-you-list");
+    await narrow.screenshot(`${SCREENSHOT_DIR}/needs-you-narrow-${scheme}.png`);
     const list = await open("./tests/test-needs-you.tsx", {
       platform: "macos",
       width: 300,
