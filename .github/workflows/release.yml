@@ -159,7 +159,8 @@ jobs:
       - name: Merge the files and checksums
         run: |
           mkdir release
-          cp parts/*/* release/
+          # Every part has its own SHA256SUMS: cp refuses to write one name twice, they are merged below.
+          find parts -type f ! -name SHA256SUMS -exec cp -n {} release/ \;
           # The install scripts ship with every release (`.../releases/latest/download/install.sh`);
           # they are not listed in SHA256SUMS: the daemon updater never downloads them.
           cp scripts/install.sh scripts/install.ps1 release/
