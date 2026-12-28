@@ -58,6 +58,8 @@ them); keyword search works.
 - **At least one agent CLI**, installed and signed in: Claude Code or Cursor Agent
   (opencode is supported too). The app can detect an existing install, download a
   supported CLI for you and guide the sign-in; `kas doctor` prints what it finds.
+  Claude Code also needs the `claude-agent-acp` adapter; KAS downloads it for you (in the
+  app, or with `kas provider install claude`). One on your `PATH` is used instead.
 - Linux: the desktop app needs the GTK 4 and WebKitGTK 6 runtime libraries.
 
 Releases are stable-only: pre-releases are not published and the updater never offers
@@ -173,6 +175,15 @@ opencode auth login                      # opencode
 Follow what the command prints; open any link in the browser on your own computer. For
 Claude Code and Cursor Agent you can instead enter an API key in the app after pairing:
 open a project on the server, then **Settings → Providers → Use an API key instead**.
+
+For Claude Code, also download the adapter that KAS starts it with:
+
+```bash
+kas provider install claude
+```
+
+It prints the size before it downloads, and keeps the adapter in the KAS data folder.
+Run it again after `kas update` to get a newer adapter. npm is not needed.
 
 ### 4. Start the service
 
@@ -305,6 +316,7 @@ app still cannot reach it, run `kas doctor` in a terminal.
 | Command | What it does |
 | --- | --- |
 | `kas doctor` | Provider and git health checks. |
+| `kas provider install claude` | Download the adapter for an installed Claude Code. |
 | `kas update` | Check for a newer release and install it. |
 | `kas panic --yes` | Stop all agent commands and pause every agent. |
 | `kas backup` | List or restore database backups (works offline). |

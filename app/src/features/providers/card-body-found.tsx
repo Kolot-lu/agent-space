@@ -1,7 +1,7 @@
 import { Text, View } from "nsh";
 import type { ProviderSetupStatus } from "../../generated";
 import { Button } from "../../ui";
-import { formatAccountLabel } from "./card-state";
+import { adapterSize, formatAccountLabel } from "./card-state";
 
 export type FoundBodyProps = {
   readonly name: string;
@@ -34,6 +34,9 @@ export function foundSentence(name: string, status: ProviderSetupStatus): string
 export function FoundBody(props: FoundBodyProps) {
   const path = props.status.binary?.path ?? props.status.found[0]?.path ?? "";
   const sentence = foundSentence(props.name, props.status);
+  const needsAdapter = props.status.adapter_download != null;
+  const size = adapterSize(props.status);
+  const download = size == null ? "a download" : `a ${size} download`;
   return (
     <View class="flex-1 gap-3 justify-between">
       <View class="gap-1.5">
@@ -41,6 +44,14 @@ export function FoundBody(props: FoundBodyProps) {
           {sentence}
         </Text>
         <Text class="text-[12px] leading-[16px] font-mono text-fg-3">{path}</Text>
+        <If when={needsAdapter}>
+          <Text
+            testID={`${props.testID}-adapter-note`}
+            class="text-[12px] leading-[16px] text-muted-foreground"
+          >
+            {`KAS also needs its adapter: ${download}.`}
+          </Text>
+        </If>
         <If when={props.status.found.length > 1}>
           <View class="gap-1">
             <Each of={props.status.found}>
@@ -61,7 +72,7 @@ export function FoundBody(props: FoundBodyProps) {
       <View class="gap-1.5">
         <If when={props.status.found.length <= 1}>
           <Button
-            label="Use it"
+            label={needsAdapter ? "Use it and download the adapter" : "Use it"}
             variant="primary"
             testID={`${props.testID}-use`}
             onPress={() => {

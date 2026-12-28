@@ -69,6 +69,7 @@ impl SignInPollTask {
             chosen.as_deref(),
             api_key,
             &self.ports.shared.providers_root,
+            self.ports.shared.setup.lacks_adapter(&self.ports.provider),
         ))
     }
 

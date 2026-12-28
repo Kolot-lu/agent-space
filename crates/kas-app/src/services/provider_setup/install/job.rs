@@ -1,6 +1,6 @@
 //! Background install job: fetch into staging, promote, clean up.
 
-use super::ActiveInstall;
+use super::{ADAPTER_ONLY_DIR, ActiveInstall, download_adapter};
 use crate::events::AppEvent;
 use crate::ports::{
     ArtifactFetcher, BinarySource, InstallPlan, InstallProgress, ProviderSetupState,
@@ -8,8 +8,9 @@ use crate::ports::{
 };
 use crate::services::lock;
 use crate::services::provider_setup::busy_job::BusyJobPorts;
+use crate::services::provider_setup::classify::classify_setup;
 use kas_domain::{ProviderId, SecretKey};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,8 @@ pub(super) struct InstallTask {
     pub(super) version_dir: PathBuf,
     pub(super) staging_dir: PathBuf,
     pub(super) fetcher: Arc<dyn ArtifactFetcher>,
+    /// Downloads the adapter alone and leaves the chosen CLI as it is.
+    pub(super) adapter_only: bool,
 }
 
 impl InstallTask {
@@ -31,16 +34,14 @@ impl InstallTask {
     }
 
     async fn execute(&self) -> Result<ProviderSetupStatus, InstallFailure> {
+        if self.adapter_only {
+            return self.execute_adapter_only().await;
+        }
         for artifact in &self.plan.artifacts {
             if self.ports.cancel.is_cancelled() {
                 return Err(InstallFailure::Cancelled);
             }
-            let installs = Arc::clone(&self.ports.shared.installs);
-            let bus = Arc::clone(&self.ports.shared.bus);
-            let provider = self.ports.provider.clone();
-            let on_progress = move |progress: InstallProgress| {
-                emit_progress(&installs, &bus, &provider, progress);
-            };
+            let on_progress = self.progress_sink();
             self.fetcher
                 .fetch(
                     artifact,
@@ -49,13 +50,7 @@ impl InstallTask {
                     &self.ports.cancel,
                 )
                 .await
-                .map_err(|err| {
-                    if self.ports.cancel.is_cancelled() {
-                        InstallFailure::Cancelled
-                    } else {
-                        InstallFailure::Failed(err.to_string())
-                    }
-                })?;
+                .map_err(|err| self.failure(&err))?;
         }
         if self.ports.cancel.is_cancelled() {
             return Err(InstallFailure::Cancelled);
@@ -69,6 +64,11 @@ impl InstallTask {
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
         self.delete_other_versions().await?;
+        // This install brought its own adapter, which a copy downloaded earlier would hide.
+        if self.ports.provider.as_str() == "claude" {
+            let dir = self.ports.shared.providers_root.join(ADAPTER_ONLY_DIR);
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
         let observed = self
             .ports
             .shared
@@ -76,20 +76,72 @@ impl InstallTask {
             .use_binary(&self.ports.provider, entry.clone())
             .await
             .map_err(|err| InstallFailure::Failed(err.to_string()))?;
+        let mut status = self.classify(&observed, Some(entry.as_path()));
+        status.binary = Some((entry, BinarySource::AppManaged));
+        Ok(status)
+    }
+
+    async fn execute_adapter_only(&self) -> Result<ProviderSetupStatus, InstallFailure> {
+        download_adapter(
+            &self.plan,
+            self.fetcher.as_ref(),
+            &self.ports.shared.providers_root,
+            &self.progress_sink(),
+            &self.ports.cancel,
+        )
+        .await
+        .map_err(|err| self.failure(&err))?;
+        let provider = &self.ports.provider;
+        let shared = &self.ports.shared;
+        // A probe shared with callers from before the download would still miss the adapter.
+        shared.changes.note(provider);
+        let observed = shared
+            .setup
+            .status(provider)
+            .await
+            .map_err(|err| self.failure(&err))?;
+        let chosen = shared
+            .settings
+            .provider_binary(provider)
+            .await
+            .map_err(|err| self.failure(&err))?;
+        Ok(self.classify(&observed, chosen.as_deref()))
+    }
+
+    fn progress_sink(&self) -> impl Fn(InstallProgress) + Send + Sync + use<> {
+        let installs = Arc::clone(&self.ports.shared.installs);
+        let bus = Arc::clone(&self.ports.shared.bus);
+        let provider = self.ports.provider.clone();
+        move |progress| emit_progress(&installs, &bus, &provider, progress)
+    }
+
+    fn classify(
+        &self,
+        observed: &ProviderSetupStatus,
+        chosen: Option<&Path>,
+    ) -> ProviderSetupStatus {
+        let provider = &self.ports.provider;
         let api_key = self
             .ports
             .shared
             .secrets
-            .contains(&SecretKey::provider_api_key(&self.ports.provider));
-        let mut status = super::super::classify::classify_setup(
-            self.ports.provider.clone(),
-            &observed,
-            Some(entry.as_path()),
+            .contains(&SecretKey::provider_api_key(provider));
+        classify_setup(
+            provider.clone(),
+            observed,
+            chosen,
             api_key,
             &self.ports.shared.providers_root,
-        );
-        status.binary = Some((entry, BinarySource::AppManaged));
-        Ok(status)
+            self.ports.shared.setup.lacks_adapter(provider),
+        )
+    }
+
+    fn failure(&self, err: &crate::AppError) -> InstallFailure {
+        if self.ports.cancel.is_cancelled() {
+            InstallFailure::Cancelled
+        } else {
+            InstallFailure::Failed(err.to_string())
+        }
     }
 
     async fn promote_staging(&self) -> Result<(), InstallFailure> {

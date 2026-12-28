@@ -21,6 +21,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+/// How long a card waits for the adapter's download size before showing without it.
+const ADAPTER_SIZE_WAIT: Duration = Duration::from_secs(5);
+
 /// Install planner, fetcher and the app-managed providers root.
 pub struct ProviderInstallPorts {
     /// Resolves download plans for a provider.
@@ -48,6 +51,7 @@ pub struct ProviderSetupService {
     pub(super) sign_in_poll: Duration,
     pub(super) sign_in_timeout: Duration,
     pub(super) changes: Arc<ProviderChanges>,
+    adapter_bytes: Mutex<Option<u64>>,
 }
 
 impl ProviderSetupService {
@@ -82,6 +86,7 @@ impl ProviderSetupService {
             sign_in_poll: timing.poll,
             sign_in_timeout: timing.timeout,
             changes,
+            adapter_bytes: Mutex::new(None),
         }
     }
 
@@ -227,13 +232,34 @@ impl ProviderSetupService {
         let api_key = self
             .secrets
             .contains(&SecretKey::provider_api_key(provider));
-        Ok(classify::classify_setup(
+        let mut status = classify::classify_setup(
             provider.clone(),
             &observed,
             chosen.as_deref(),
             api_key,
             &self.providers_root,
-        ))
+            self.setup.lacks_adapter(provider),
+        );
+        self.fill_adapter_size(provider, &mut status).await;
+        Ok(status)
+    }
+
+    /// Reads the download size from the release once, so the card can say it first.
+    async fn fill_adapter_size(&self, provider: &ProviderId, status: &mut ProviderSetupStatus) {
+        let Some(download) = status.adapter_download.as_mut() else {
+            return;
+        };
+        if let Some(bytes) = *lock(&self.adapter_bytes) {
+            download.bytes = Some(bytes);
+            return;
+        }
+        let plan = tokio::time::timeout(ADAPTER_SIZE_WAIT, self.planner.adapter(provider));
+        download.bytes = plan
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .and_then(|plan| plan.artifacts.iter().map(|artifact| artifact.size).sum());
+        *lock(&self.adapter_bytes) = download.bytes;
     }
 
     pub(super) fn ensure_available(&self, provider: &ProviderId) -> AppResult<()> {

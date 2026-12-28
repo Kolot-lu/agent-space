@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run Claude Code, Cursor Agent and opencode through the CLIs and accounts you already have.
 - A coordinator plans the work and starts workers that message each other through the app.
 - Find, install (Claude Code, Cursor Agent) and sign in to a CLI from the app; `kas doctor` checks it.
+- KAS downloads the adapter it starts an installed Claude Code with: from the app, or with `kas provider install claude` on a server.
 
 #### Tasks and review
 

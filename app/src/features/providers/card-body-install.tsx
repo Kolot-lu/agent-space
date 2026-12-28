@@ -120,3 +120,32 @@ export function InstallingBody(props: InstallingBodyProps) {
     </View>
   );
 }
+
+export type NeedsAdapterBodyProps = {
+  readonly message: string;
+  /** Download size, when known. */
+  readonly size?: string;
+  readonly busy: boolean;
+  readonly onInstall?: () => void;
+  readonly testID: string;
+};
+
+/** The CLI is here; KAS still has to download the adapter it starts it with. */
+export function NeedsAdapterBody(props: NeedsAdapterBodyProps) {
+  return (
+    <View class="flex-1 gap-3 justify-between">
+      <Text class="text-[13px] leading-[18px] text-foreground">{props.message}</Text>
+      <Button
+        label={
+          props.size == null ? "Download adapter" : `Download adapter (${props.size})`
+        }
+        variant="primary"
+        testID={`${props.testID}-adapter`}
+        onPress={props.onInstall}
+        disabled={props.busy}
+        busy={props.busy}
+        class="self-stretch"
+      />
+    </View>
+  );
+}

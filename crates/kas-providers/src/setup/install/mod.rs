@@ -37,6 +37,15 @@ impl ProviderInstallPlanner {
 
 #[async_trait::async_trait]
 impl InstallPlanner for ProviderInstallPlanner {
+    async fn adapter(&self, provider: &ProviderId) -> AppResult<InstallPlan> {
+        match provider.as_str() {
+            "claude" => claude::plan_adapter(self.fetcher.as_ref(), self.platform).await,
+            other => Err(AppError::Validation(format!(
+                "no adapter to download for `{other}`"
+            ))),
+        }
+    }
+
     async fn latest(&self, provider: &ProviderId) -> AppResult<InstallPlan> {
         match provider.as_str() {
             "claude" => claude::plan_latest(self.fetcher.as_ref(), self.platform).await,

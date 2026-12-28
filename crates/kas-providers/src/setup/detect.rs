@@ -77,6 +77,12 @@ pub(super) fn detect_installs(
     detect_named(roots, spec.detect_cli, spec.detect_desktop_bundle)
 }
 
+/// The CLI of `provider` under `roots`, as a session would find it.
+#[must_use]
+pub fn find_provider_cli(provider: &ProviderId, roots: &SearchRoots) -> Option<PathBuf> {
+    preferred_install(provider, roots).map(|(path, _)| path)
+}
+
 /// First candidate, if any. Native CLI is preferred over a desktop bundle.
 #[must_use]
 pub(crate) fn preferred_install(

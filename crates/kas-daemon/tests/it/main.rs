@@ -22,6 +22,7 @@ mod panic_cli;
 mod pending_restore;
 mod plan_compose;
 mod project_identity_ws;
+mod provider_cli;
 mod provider_setup_ws;
 mod redaction_e2e;
 mod remote_access;

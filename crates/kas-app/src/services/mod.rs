@@ -119,7 +119,10 @@ pub use preview::{
     WATCHED_INTERVAL,
 };
 pub use project::{EditOrigin, NewProject, ProjectService};
-pub use provider_setup::{ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService};
+pub use provider_setup::{
+    ADAPTER_ONLY_DIR, ProviderAuthPorts, ProviderInstallPorts, ProviderSetupService,
+    download_adapter,
+};
 pub use question::{
     AnswerOutcome, AskResult, AskUserOutcome, AskedUser, OpenQuestion, QuestionPolicy,
     QuestionService, SaveAs, UserQuestion,

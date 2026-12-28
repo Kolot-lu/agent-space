@@ -1,12 +1,10 @@
 //! Finds the `claude-agent-acp` adapter that KAS downloaded itself.
 
 use super::{BINARY_NAME, resolve_claude_acp_binary};
+use kas_app::ADAPTER_ONLY_DIR;
 use std::env::consts::EXE_SUFFIX;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-/// Folder under the providers root for an adapter downloaded without Claude Code.
-pub const ADAPTER_ONLY_DIR: &str = "claude-acp";
 
 /// File name of the adapter on this platform.
 #[must_use]
@@ -43,6 +41,14 @@ impl AdapterLookup {
     pub(crate) fn users_own(mut self, find: fn() -> Option<PathBuf>) -> Self {
         self.users_own = find;
         self
+    }
+
+    /// Whether neither the user nor KAS has an adapter. `false` without a providers root,
+    /// where there would be nowhere to download it to.
+    pub(crate) fn lacks_adapter(&self) -> bool {
+        self.providers_root
+            .as_deref()
+            .is_some_and(|root| (self.users_own)().is_none() && managed_adapter(root).is_none())
     }
 
     /// KAS's copy, when the user has no adapter of their own.

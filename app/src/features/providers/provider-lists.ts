@@ -54,7 +54,13 @@ export function storeCardActions(
     busy: store.busy()[id] != null,
     onInstall: () => void store.install(id),
     onCancelInstall: () => void store.cancelInstall(id),
-    onUseBinary: (path: string) => void store.useBinary(id, path),
+    // "Use it" says it downloads the adapter when one is missing, so it does.
+    onUseBinary: (path: string) =>
+      void store.useBinary(id, path).then((status) => {
+        if (status?.adapter_download != null) {
+          void store.install(id);
+        }
+      }),
     onSignIn: () => void store.signIn(id),
     onApiKey,
     onReopen: () => void store.signInReopen(id),

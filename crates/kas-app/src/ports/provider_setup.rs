@@ -116,6 +116,16 @@ pub struct ProviderSetupStatus {
     /// Whether an API key is stored is not known yet (the vault is still opening), so the
     /// state may change once it opens.
     pub checking: bool,
+    /// The CLI is here but KAS still has to download its adapter. Sessions cannot start
+    /// until then, so the state is never [`ProviderSetupState::Ready`] with a chosen CLI.
+    pub adapter_download: Option<AdapterDownload>,
+}
+
+/// The adapter download a provider still needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdapterDownload {
+    /// Size of the download, when the release could be read.
+    pub bytes: Option<u64>,
 }
 
 impl ProviderSetupStatus {
@@ -134,6 +144,7 @@ impl ProviderSetupStatus {
             install: None,
             sign_in: None,
             checking: false,
+            adapter_download: None,
         }
     }
 }
@@ -160,6 +171,11 @@ pub trait ProviderSetup: Send + Sync {
         provider: &ProviderId,
         path: PathBuf,
     ) -> AppResult<ProviderSetupStatus>;
+
+    /// Whether `provider` runs through an adapter that is not on this computer yet.
+    fn lacks_adapter(&self, _provider: &ProviderId) -> bool {
+        false
+    }
 }
 
 /// OS keychain (or an in-memory fake in tests).

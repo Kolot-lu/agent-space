@@ -1,5 +1,6 @@
 //! App-managed install / update / remove orchestration.
 
+mod adapter;
 mod job;
 mod paths;
 mod reservation;
@@ -13,6 +14,7 @@ use kas_domain::ProviderId;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use adapter::{ADAPTER_ONLY_DIR, download_adapter};
 pub(crate) use paths::is_under_providers_root;
 pub(crate) use reservation::{
     ActiveInstall, BusyKind, BusyReservation, cancel_busy, map_busy_slot, with_busy_slot,
@@ -63,15 +65,17 @@ impl ProviderSetupService {
         {
             self.settings.clear_provider_binary(provider).await?;
         }
-        if provider_dir.exists() {
-            tokio::fs::remove_dir_all(&provider_dir)
-                .await
-                .map_err(|source| {
+        let adapter_dir =
+            (provider.as_str() == "claude").then(|| self.providers_root.join(ADAPTER_ONLY_DIR));
+        for dir in std::iter::once(provider_dir).chain(adapter_dir) {
+            if dir.exists() {
+                tokio::fs::remove_dir_all(&dir).await.map_err(|source| {
                     AppError::Runtime(format!(
                         "remove app-managed provider dir {}: {source}",
-                        provider_dir.display()
+                        dir.display()
                     ))
                 })?;
+            }
         }
         self.clear_last_problem(provider);
         let status = self.assemble(provider, None).await?;
@@ -90,7 +94,14 @@ impl ProviderSetupService {
             return Err(AppError::Validation("install cancelled".into()));
         }
         self.remember_busy_previous(provider, previous.clone());
-        let plan = self.planner.latest(provider).await?;
+        // A CLI the user chose stays chosen: only what it lacks is downloaded.
+        let adapter_only = previous.adapter_download.is_some()
+            && self.settings.provider_binary(provider).await?.is_some();
+        let plan = if adapter_only {
+            self.planner.adapter(provider).await?
+        } else {
+            self.planner.latest(provider).await?
+        };
         if cancel.is_cancelled() {
             return Err(AppError::Validation("install cancelled".into()));
         }
@@ -99,7 +110,7 @@ impl ProviderSetupService {
         let staging_dir = self
             .provider_dir(provider)
             .join(format!(".staging-{}", plan.version));
-        if staging_dir.exists() {
+        if !adapter_only && staging_dir.exists() {
             tokio::fs::remove_dir_all(&staging_dir)
                 .await
                 .map_err(|source| {
@@ -109,14 +120,16 @@ impl ProviderSetupService {
                     ))
                 })?;
         }
-        tokio::fs::create_dir_all(&staging_dir)
-            .await
-            .map_err(|source| {
-                AppError::Runtime(format!(
-                    "create staging dir {}: {source}",
-                    staging_dir.display()
-                ))
-            })?;
+        if !adapter_only {
+            tokio::fs::create_dir_all(&staging_dir)
+                .await
+                .map_err(|source| {
+                    AppError::Runtime(format!(
+                        "create staging dir {}: {source}",
+                        staging_dir.display()
+                    ))
+                })?;
+        }
         if cancel.is_cancelled() {
             let _ = tokio::fs::remove_dir_all(&staging_dir).await;
             return Err(AppError::Validation("install cancelled".into()));
@@ -131,6 +144,7 @@ impl ProviderSetupService {
             version_dir,
             staging_dir,
             fetcher: Arc::clone(&self.fetcher),
+            adapter_only,
         };
         // Slot stays until the background job finishes.
         reservation.disarm();

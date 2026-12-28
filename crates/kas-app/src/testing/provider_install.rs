@@ -17,6 +17,7 @@ use tokio::sync::oneshot;
 pub struct FakeInstallPlanner {
     plan: Mutex<Option<InstallPlan>>,
     error: Mutex<Option<String>>,
+    adapter: Mutex<Option<InstallPlan>>,
     block: Mutex<Option<oneshot::Receiver<()>>>,
 }
 
@@ -31,6 +32,11 @@ impl FakeInstallPlanner {
     pub fn set_plan(&self, plan: InstallPlan) {
         *lock(&self.plan) = Some(plan);
         *lock(&self.error) = None;
+    }
+
+    /// Sets the plan returned by [`InstallPlanner::adapter`].
+    pub fn set_adapter_plan(&self, plan: InstallPlan) {
+        *lock(&self.adapter) = Some(plan);
     }
 
     /// Forces [`InstallPlanner::latest`] to fail.
@@ -48,6 +54,12 @@ impl FakeInstallPlanner {
 
 #[async_trait::async_trait]
 impl InstallPlanner for FakeInstallPlanner {
+    async fn adapter(&self, provider: &ProviderId) -> AppResult<InstallPlan> {
+        lock(&self.adapter)
+            .clone()
+            .ok_or_else(|| crate::AppError::Validation(format!("no adapter for `{provider}`")))
+    }
+
     async fn latest(&self, provider: &ProviderId) -> AppResult<InstallPlan> {
         let blocked = lock(&self.block).take();
         if let Some(receiver) = blocked {

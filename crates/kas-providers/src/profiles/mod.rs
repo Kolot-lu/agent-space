@@ -13,9 +13,7 @@ mod path_util;
 mod specs;
 
 pub(crate) use claude::AdapterLookup;
-pub use claude::{
-    ADAPTER_ONLY_DIR, adapter_file_name, managed_adapter, resolve_claude_acp_binary,
-};
+pub use claude::{adapter_file_name, managed_adapter, resolve_claude_acp_binary};
 pub use cursor::resolve_cursor_agent_binary;
 pub use health::LIVE_PROVIDER_CHECK_ENV;
 pub(crate) use health::{installed_health, missing_binary_health};

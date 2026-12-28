@@ -10,6 +10,7 @@ mod import_cmd;
 mod pair_cmd;
 mod panic_cmd;
 mod port_probe;
+mod provider_cmd;
 mod serve_detach;
 mod serve_token;
 mod service_args;
@@ -25,7 +26,7 @@ mod update_cmd;
 pub use args::{
     BackupArgs, BackupCommands, Cli, Commands, ConnectArgs, DaemonTarget, DevicesArgs,
     DevicesCommands, ExportArgs, ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs,
-    ServeArgs, ServeMode, StartedByArg, StopArgs, UpdateArgs,
+    ProviderArgs, ProviderCommands, ServeArgs, ServeMode, StartedByArg, StopArgs, UpdateArgs,
 };
 pub use backup_cmd::{BackupCliArgs, run_backup_list, run_backup_restore};
 pub use connect_cmd::{ConnectCliArgs, run_connect};
@@ -37,6 +38,7 @@ pub use export_cmd::{
 pub use import_cmd::{ImportCliArgs, run_import, run_import_io};
 pub use pair_cmd::{PairCliArgs, run_pair, run_pair_io};
 pub use panic_cmd::{PanicCliArgs, run_panic_cli, run_panic_cli_io};
+pub use provider_cmd::{ProviderInstallEnv, run_provider_install, run_provider_install_io};
 pub use serve_detach::{background_log, launch as launch_background};
 pub use serve_token::serve_token;
 pub use service_args::{

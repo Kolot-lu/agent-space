@@ -1,7 +1,11 @@
 import type { ProviderSetupStatus } from "../../generated";
-import { formatAccountLabel } from "./card-state";
+import { adapterSize, formatAccountLabel } from "./card-state";
 import { FoundBody } from "./card-body-found";
-import { InstallingBody, NotInstalledBody } from "./card-body-install";
+import {
+  InstallingBody,
+  NeedsAdapterBody,
+  NotInstalledBody,
+} from "./card-body-install";
 import { ProblemBody } from "./card-body-problem";
 import { SettingsReadyBody, type ProviderSettingsActions } from "./card-body-settings";
 import { ReadyBody } from "./card-body-ready";
@@ -50,8 +54,8 @@ export function ProviderCardBody(props: ProviderCardBodyProps) {
       <If when={state === "installing"}>
         <InstallingBody
           progress={status.install}
-          sizeHint={meta.sizeHint}
-          sourceHint={meta.sourceHint}
+          sizeHint={status.adapter_download != null ? adapterSize(status) : meta.sizeHint}
+          sourceHint={status.adapter_download != null ? "github.com" : meta.sourceHint}
           busy={busy}
           onCancel={props.onCancelInstall}
           testID={props.testID}
@@ -104,7 +108,16 @@ export function ProviderCardBody(props: ProviderCardBodyProps) {
           testID={props.testID}
         />
       </If>
-      <If when={state === "problem"}>
+      <If when={state === "problem" && status.adapter_download != null}>
+        <NeedsAdapterBody
+          message={status.problem?.message ?? "KAS still has to download the adapter."}
+          size={adapterSize(status)}
+          busy={busy}
+          onInstall={props.onInstall}
+          testID={props.testID}
+        />
+      </If>
+      <If when={state === "problem" && status.adapter_download == null}>
         <ProblemBody
           name={meta.displayName}
           message={status.problem?.message ?? "Something went wrong."}

@@ -47,11 +47,12 @@ pub use profile::{
     TransportKind, session_additional_directories,
 };
 pub use profiles::{
-    ADAPTER_ONLY_DIR, LIVE_PROVIDER_CHECK_ENV, adapter_file_name, managed_adapter,
-    resolve_claude_acp_binary, resolve_cursor_agent_binary, resolve_opencode_binary,
+    LIVE_PROVIDER_CHECK_ENV, adapter_file_name, managed_adapter, resolve_claude_acp_binary,
+    resolve_cursor_agent_binary, resolve_opencode_binary,
 };
 pub use registry::ProviderRegistry;
 pub use setup::{
     CliProviderAuth, ProfileProviderSetup, ProviderInstallPlanner, ProviderLaunchPrep, SearchRoots,
-    allows_sign_in_url, extract_cursor_agent_url, extract_https_url, host_platform,
+    allows_sign_in_url, extract_cursor_agent_url, extract_https_url, find_provider_cli,
+    host_platform,
 };

@@ -24,7 +24,7 @@ mod adapter;
 mod setup;
 
 pub(crate) use adapter::AdapterLookup;
-pub use adapter::{ADAPTER_ONLY_DIR, adapter_file_name, managed_adapter};
+pub use adapter::{adapter_file_name, managed_adapter};
 
 pub(crate) use setup::CLAUDE_SETUP;
 

@@ -144,8 +144,9 @@ pub use provider_install::{
     validate_version,
 };
 pub use provider_setup::{
-    AccountLabel, AuthMethod, BinarySource, InstallProgress, InstallStep, ProviderSetup,
-    ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem, SignInProgress,
+    AccountLabel, AdapterDownload, AuthMethod, BinarySource, InstallProgress, InstallStep,
+    ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem,
+    SignInProgress,
 };
 pub use questions::QuestionRepo;
 pub use remote::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};

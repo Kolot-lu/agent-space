@@ -66,4 +66,8 @@ impl ProviderSetup for SharedProbe {
     ) -> AppResult<ProviderSetupStatus> {
         self.inner.use_binary(provider, path).await
     }
+
+    fn lacks_adapter(&self, provider: &ProviderId) -> bool {
+        self.inner.lacks_adapter(provider)
+    }
 }

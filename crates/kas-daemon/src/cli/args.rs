@@ -38,6 +38,8 @@ pub enum Commands {
     Devices(DevicesArgs),
     /// Run the laptop sidecar that connects to remote devices.
     Connect(ConnectArgs),
+    /// Download what a provider needs on a computer without the app.
+    Provider(ProviderArgs),
     /// Install the daemon as a service that starts at boot or login.
     Service(ServiceArgs),
     /// Write projects into a `.agentspace` file (works offline).
@@ -237,6 +239,27 @@ pub struct DevicesArgs {
     #[command(flatten)]
     /// Running daemon to talk to.
     pub daemon: DaemonTarget,
+}
+
+/// Arguments of `kas provider`.
+#[derive(Debug, clap::Args)]
+pub struct ProviderArgs {
+    #[command(subcommand)]
+    /// What to do.
+    pub command: ProviderCommands,
+}
+
+/// `kas provider` subcommands.
+#[derive(Debug, clap::Subcommand)]
+pub enum ProviderCommands {
+    /// Download the adapter KAS starts an installed Claude Code with.
+    Install {
+        /// `claude`.
+        provider: String,
+        /// Data directory of the daemon.
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+    },
 }
 
 /// `kas devices` subcommands.

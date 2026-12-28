@@ -54,7 +54,16 @@ export function setupBadge(status: ProviderSetupStatus): { status: StatusKind; l
   if (status.checking === true) {
     return { status: "running", label: "Checking…" };
   }
+  if (status.state === "problem" && status.adapter_download != null) {
+    return { status: "waiting", label: "Needs download" };
+  }
   return { status: setupBadgeStatus(status.state), label: setupBadgeLabel(status.state) };
+}
+
+/** Size of the adapter download, or nothing while the release could not be read. */
+export function adapterSize(status: ProviderSetupStatus): string | undefined {
+  const bytes = status.adapter_download?.bytes;
+  return bytes == null ? undefined : `${Math.ceil(bytes / 1_000_000)} MB`;
 }
 
 /** Border accent class for the card shell. */

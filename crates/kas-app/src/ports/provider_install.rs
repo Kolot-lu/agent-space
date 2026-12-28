@@ -151,6 +151,17 @@ pub trait InstallPlanner: Send + Sync {
     /// # Errors
     /// Returns validation or fetch failures from the planner.
     async fn latest(&self, provider: &ProviderId) -> AppResult<InstallPlan>;
+
+    /// Resolves the latest adapter of `provider` alone, for a CLI the user installed.
+    /// The plan's version is the adapter's own.
+    ///
+    /// # Errors
+    /// Returns validation when the provider has no adapter, or fetch failures.
+    async fn adapter(&self, provider: &ProviderId) -> AppResult<InstallPlan> {
+        Err(crate::AppError::Validation(format!(
+            "no adapter to download for `{provider}`"
+        )))
+    }
 }
 
 /// Downloads and unpacks install artifacts.

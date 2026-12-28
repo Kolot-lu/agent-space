@@ -91,6 +91,31 @@ fn platform_checksum(manifest_text: &str, platform_key: &str) -> AppResult<(Stri
     Ok((checksum, size))
 }
 
+/// The latest adapter on its own, versioned by its release.
+pub(super) async fn plan_adapter(
+    fetcher: &dyn ArtifactFetcher,
+    platform: HostPlatform,
+) -> AppResult<InstallPlan> {
+    let body = fetcher.get_text(ACP_LATEST).await?;
+    let adapter = parse_acp_asset(&body, platform)?;
+    let release: Value = serde_json::from_str(&body)
+        .map_err(|source| AppError::Provider(format!("GitHub release JSON: {source}")))?;
+    let version = release
+        .get("tag_name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AppError::Provider("GitHub release missing tag_name".into()))?
+        .trim_start_matches('v')
+        .to_owned();
+    let plan = InstallPlan {
+        provider: ProviderId::new("claude").map_err(AppError::Domain)?,
+        version,
+        entry: adapter.dest.clone(),
+        artifacts: vec![adapter],
+    };
+    plan.validate()?;
+    Ok(plan)
+}
+
 async fn acp_artifact(
     fetcher: &dyn ArtifactFetcher,
     platform: HostPlatform,

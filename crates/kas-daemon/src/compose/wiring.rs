@@ -12,6 +12,7 @@ use kas_app::{
 };
 use kas_domain::{ModelChoice, ModelDefaults, ProviderId};
 use kas_mcp::{McpApp, McpSurface, TokenMcpAccess, TokenRegistry};
+use kas_providers::ProviderClis;
 use kas_providers::{
     AcpConnector, CliProviderAuth, ProfileProviderSetup, ProviderInstallPlanner,
     ProviderLaunchPrep, ProviderRegistry, SearchRoots,
@@ -31,6 +32,8 @@ pub(super) struct Host {
     pub settings_repo: Arc<dyn SettingsRepo>,
     pub secrets: Arc<dyn SecretStore>,
     pub roots: SearchRoots,
+    /// Only real CLIs: a test's stand-in CLI needs no adapter.
+    pub report_missing_adapter: bool,
     pub fallback: ModelDefaults,
     pub connector: Arc<AcpConnector>,
     /// Starts every provider process; [`ProcessTreeSpawner::kill_all`] runs on shutdown.
@@ -103,6 +106,7 @@ pub(super) fn prepare_host(
         settings_repo,
         secrets,
         roots,
+        report_missing_adapter: matches!(opts.provider_clis, ProviderClis::Installed),
         fallback,
         connector,
         processes,
@@ -184,6 +188,7 @@ pub(super) fn build_provider_setup(
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
     providers_root: std::path::PathBuf,
+    report_missing_adapter: bool,
 ) -> anyhow::Result<Arc<ProviderSetupService>> {
     let fetcher = Arc::new(
         HttpArtifactFetcher::new().map_err(|err| anyhow::anyhow!("artifact fetcher: {err}"))?,
@@ -194,11 +199,15 @@ pub(super) fn build_provider_setup(
     Ok(Arc::new(
         ProviderSetupService::new(
             Arc::clone(&deps.connector),
-            Arc::new(ProfileProviderSetup::new(
-                settings_repo.clone(),
-                roots,
-                Arc::clone(&spawner),
-            )),
+            Arc::new({
+                let setup =
+                    ProfileProviderSetup::new(settings_repo.clone(), roots, Arc::clone(&spawner));
+                if report_missing_adapter {
+                    setup.with_providers_root(providers_root.clone())
+                } else {
+                    setup
+                }
+            }),
             secrets,
             settings_repo,
             Arc::clone(&deps.bus),

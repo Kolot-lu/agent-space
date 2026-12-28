@@ -8,7 +8,7 @@ pub(crate) use kas_app::testing::{
     ScriptedProviderSetup, sample_plan,
 };
 pub(crate) use kas_app::{
-    AccountLabel, AppError, AppEvent, AuthMethod, BinarySource, ProviderAuthPorts,
+    AccountLabel, AppError, AppEvent, AuthMethod, BinarySource, InstallPlan, ProviderAuthPorts,
     ProviderSetupService, ProviderSetupState, SecretStore, SettingsRepo, SignInProgress,
 };
 pub(crate) use kas_domain::{ProviderId, SecretKey, SecretValue};

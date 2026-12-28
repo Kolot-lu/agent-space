@@ -112,6 +112,15 @@ pub struct SetupProblem {
     pub fix_command: Option<String>,
 }
 
+/// The adapter download a provider still needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct AdapterDownload {
+    /// Size of the download, when the release could be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub bytes: Option<u64>,
+}
+
 /// Setup snapshot for one provider.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ProviderSetupStatus {
@@ -155,4 +164,9 @@ pub struct ProviderSetupStatus {
     #[ts(as = "Option<bool>")]
     #[ts(optional)]
     pub checking: bool,
+    /// The CLI is here but KAS still has to download its adapter. With a chosen CLI the
+    /// state is `problem`, so a client that does not read this field never shows ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub adapter_download: Option<AdapterDownload>,
 }

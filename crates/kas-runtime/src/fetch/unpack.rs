@@ -142,11 +142,7 @@ mod tests {
                 .append_data(&mut header, name, name.as_bytes())
                 .expect("append");
         }
-        builder
-            .into_inner()
-            .expect("tar")
-            .finish()
-            .expect("gzip");
+        builder.into_inner().expect("tar").finish().expect("gzip");
     }
 
     #[test]

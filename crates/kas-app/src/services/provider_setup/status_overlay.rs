@@ -51,6 +51,7 @@ fn base_status(
     sign_in: Option<SignInProgress>,
 ) -> ProviderSetupStatus {
     ProviderSetupStatus {
+        adapter_download: previous.and_then(|status| status.adapter_download),
         provider: provider.clone(),
         state,
         version: previous.and_then(|status| status.version.clone()),

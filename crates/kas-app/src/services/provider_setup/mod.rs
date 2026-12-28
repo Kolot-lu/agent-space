@@ -12,6 +12,7 @@ mod vault_open;
 
 use std::path::Path;
 
+pub use install::{ADAPTER_ONLY_DIR, download_adapter};
 pub use service::{ProviderInstallPorts, ProviderSetupService};
 pub use sign_in::ProviderAuthPorts;
 

@@ -18,6 +18,16 @@ struct Script {
     logged_in: bool,
     account: Option<AccountLabel>,
     problem: Option<SetupProblem>,
+    adapter: AdapterPresence,
+}
+
+#[derive(Debug, Clone, Default)]
+enum AdapterPresence {
+    #[default]
+    Present,
+    Lacking,
+    /// Lacking until this file exists.
+    Expected(PathBuf),
 }
 
 /// In-memory provider probe. Tests set the fields; the service maps them to a card state.
@@ -50,6 +60,16 @@ impl ScriptedProviderSetup {
         script.account = account;
     }
 
+    /// Says the adapter is not on this computer.
+    pub fn set_lacks_adapter(&self) {
+        lock(&self.script).adapter = AdapterPresence::Lacking;
+    }
+
+    /// Says the adapter is missing until `file` exists.
+    pub fn set_adapter_file(&self, file: PathBuf) {
+        lock(&self.script).adapter = AdapterPresence::Expected(file);
+    }
+
     /// Sets a probe failure. `None` clears it.
     pub fn set_problem(&self, problem: Option<SetupProblem>) {
         lock(&self.script).problem = problem;
@@ -70,6 +90,14 @@ impl ScriptedProviderSetup {
 
 #[async_trait::async_trait]
 impl ProviderSetup for ScriptedProviderSetup {
+    fn lacks_adapter(&self, _provider: &ProviderId) -> bool {
+        match &lock(&self.script).adapter {
+            AdapterPresence::Present => false,
+            AdapterPresence::Lacking => true,
+            AdapterPresence::Expected(file) => !file.is_file(),
+        }
+    }
+
     async fn status(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         Ok(self.observation(provider))
     }

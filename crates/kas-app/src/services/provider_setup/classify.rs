@@ -4,7 +4,10 @@
 //! stored and marked `checking` where a key would change it.
 
 use super::path_is_app_managed;
-use crate::ports::{AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus};
+use crate::ports::{
+    AdapterDownload, AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus,
+    SetupProblem,
+};
 use kas_domain::ProviderId;
 use std::path::Path;
 
@@ -14,6 +17,7 @@ pub(super) fn classify_setup(
     chosen: Option<&Path>,
     api_key: Option<bool>,
     providers_root: &Path,
+    lacks_adapter: bool,
 ) -> ProviderSetupStatus {
     let mut status = build(
         provider,
@@ -23,7 +27,29 @@ pub(super) fn classify_setup(
         providers_root,
     );
     status.checking = api_key.is_none() && status.state == ProviderSetupState::NeedsSignIn;
+    if lacks_adapter {
+        need_adapter(&mut status);
+    }
     status
+}
+
+/// A found CLI keeps its state, so the card can offer to use it and download in one step.
+/// A chosen one becomes a problem: every app version can show it, and none reads it as ready.
+fn need_adapter(status: &mut ProviderSetupStatus) {
+    match status.state {
+        ProviderSetupState::Found => {}
+        ProviderSetupState::Ready | ProviderSetupState::NeedsSignIn => {
+            status.state = ProviderSetupState::Problem;
+            status.checking = false;
+            status.problem = Some(SetupProblem {
+                message: "KAS still has to download the adapter it starts Claude Code with."
+                    .to_owned(),
+                fix_command: Some("kas provider install claude".to_owned()),
+            });
+        }
+        _ => return,
+    }
+    status.adapter_download = Some(AdapterDownload { bytes: None });
 }
 
 fn build(

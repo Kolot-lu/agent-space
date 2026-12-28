@@ -176,3 +176,87 @@ async fn remove_deletes_app_managed_only() {
     assert_eq!(removed.state, ProviderSetupState::Found);
     assert_eq!(removed.found, vec![(user_path, BinarySource::UserInstall)]);
 }
+
+fn adapter_plan() -> InstallPlan {
+    let mut plan = sample_plan(provider("claude"), "0.9.0", "claude-agent-acp");
+    plan.artifacts[0].size = Some(231_000_000);
+    plan
+}
+
+/// A signed-in Claude Code the user installed, on a computer without the adapter.
+async fn chosen_claude_without_adapter(fixture: &Fixture) -> PathBuf {
+    let cli = PathBuf::from("/usr/local/bin/claude");
+    let adapter = fixture
+        .providers_root
+        .join("claude-acp")
+        .join("0.9.0")
+        .join("claude-agent-acp");
+    fixture.setup.set_adapter_file(adapter);
+    fixture.setup.set_logged_in(true, None);
+    fixture.planner.set_adapter_plan(adapter_plan());
+    let status = fixture
+        .service
+        .use_binary(&provider("claude"), cli.clone())
+        .await
+        .expect("use");
+    assert_eq!(status.state, ProviderSetupState::Problem);
+    assert_eq!(
+        status.adapter_download.and_then(|download| download.bytes),
+        Some(231_000_000)
+    );
+    cli
+}
+
+#[tokio::test]
+async fn install_downloads_only_the_adapter_for_a_chosen_cli() {
+    let fixture = fixture();
+    let claude = provider("claude");
+    let cli = chosen_claude_without_adapter(&fixture).await;
+
+    fixture.service.install(&claude).await.expect("install");
+    let ready = wait_until(&fixture, &claude, |status| {
+        status.state != ProviderSetupState::Installing
+    })
+    .await;
+
+    assert_eq!(ready.state, ProviderSetupState::Ready, "{ready:?}");
+    assert!(ready.adapter_download.is_none());
+    assert_eq!(ready.binary, Some((cli.clone(), BinarySource::UserInstall)));
+    assert_eq!(
+        fixture
+            .settings
+            .provider_binary(&claude)
+            .await
+            .expect("chosen"),
+        Some(cli)
+    );
+    assert!(!fixture.providers_root.join("claude").exists());
+}
+
+#[tokio::test]
+async fn a_failed_adapter_download_leaves_no_version_and_the_card_not_ready() {
+    let fixture = fixture();
+    let claude = provider("claude");
+    chosen_claude_without_adapter(&fixture).await;
+    fixture.fetcher.set_script(FakeFetchScript {
+        fail_message: Some("boom".into()),
+        ..FakeFetchScript::default()
+    });
+
+    fixture.service.install(&claude).await.expect("start");
+    let status = wait_until(&fixture, &claude, |status| {
+        status.state != ProviderSetupState::Installing
+    })
+    .await;
+
+    assert_eq!(status.state, ProviderSetupState::Problem);
+    assert!(status.adapter_download.is_some());
+    assert!(
+        status
+            .problem
+            .is_some_and(|problem| problem.message.contains("boom"))
+    );
+    let left =
+        std::fs::read_dir(fixture.providers_root.join("claude-acp")).map_or(0, Iterator::count);
+    assert_eq!(left, 0);
+}

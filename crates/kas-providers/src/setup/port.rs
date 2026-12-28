@@ -2,6 +2,7 @@
 
 use super::detect::{SearchRoots, detect_installs};
 use super::probe::{ProbeReport, ProcessSetupProbe};
+use crate::profiles::{AdapterLookup, setup_spec_for};
 use kas_app::{
     AppResult, AuthMethod, BinarySource, ProcessSpawner, ProviderSetup, ProviderSetupState,
     ProviderSetupStatus, SettingsRepo, SetupProblem,
@@ -15,6 +16,7 @@ pub struct ProfileProviderSetup {
     roots: SearchRoots,
     probe: ProcessSetupProbe,
     settings: Arc<dyn SettingsRepo>,
+    adapter: AdapterLookup,
 }
 
 impl ProfileProviderSetup {
@@ -29,7 +31,15 @@ impl ProfileProviderSetup {
             roots,
             probe: ProcessSetupProbe::new(spawner),
             settings,
+            adapter: AdapterLookup::default(),
         }
+    }
+
+    /// Where KAS keeps its own downloads. With it, a missing adapter is reported.
+    #[must_use]
+    pub fn with_providers_root(mut self, providers_root: PathBuf) -> Self {
+        self.adapter = self.adapter.in_root(providers_root);
+        self
     }
 
     fn empty(&self, provider: &ProviderId) -> ProviderSetupStatus {
@@ -76,6 +86,11 @@ fn source_for(path: &Path, found: &[(PathBuf, BinarySource)]) -> BinarySource {
 
 #[async_trait::async_trait]
 impl ProviderSetup for ProfileProviderSetup {
+    fn lacks_adapter(&self, provider: &ProviderId) -> bool {
+        setup_spec_for(provider.as_str()).is_some_and(|setup| setup.kas_adapter)
+            && self.adapter.lacks_adapter()
+    }
+
     async fn status(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
         let mut status = self.empty(provider);
         let chosen = self.settings.provider_binary(provider).await?;
