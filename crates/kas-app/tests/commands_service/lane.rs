@@ -25,7 +25,13 @@ fn request(fx: &Fixture, checkout: &str, script: &str) -> RunCommandRequest {
         project: fx.project_id,
         agent: None,
         argv: vec!["sh".into(), "-c".into(), script.into()],
-        cwd: Some(fx.root.path().join(checkout)),
+        // The project keeps its root as the folder scan resolved it (`/private/var/…` on
+        // macOS, a verbatim path on Windows): a cwd must be written the same way.
+        cwd: Some(
+            std::fs::canonicalize(fx.root.path())
+                .unwrap()
+                .join(checkout),
+        ),
         class: Some(CommandClass::Test),
         wait: WaitMode::Detached,
         env: Vec::new(),
