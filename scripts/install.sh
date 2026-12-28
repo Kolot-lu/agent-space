@@ -9,6 +9,7 @@
 #   KAS_INSTALL_BASE_URL  folder (https:// or file://) that holds SHA256SUMS and the archive;
 #                         replaces the GitHub release URL (used by tests)
 #   KAS_INSTALL_OS / KAS_INSTALL_ARCH   override `uname -s` / `uname -m` (used by tests)
+#   KAS_INSTALL_LIBC      override `getconf GNU_LIBC_VERSION` (used by tests)
 set -eu
 
 REPO_URL="https://github.com/Kolot-lu/agent-space/releases"
@@ -25,6 +26,16 @@ case "$os/$arch" in
   Darwin/x86_64) target="x86_64-apple-darwin" ;;
   *) fail "unsupported system $os/$arch (supported: Linux x86_64/arm64, macOS x86_64/arm64)" ;;
 esac
+
+# The Linux binary needs glibc 2.34 or newer; stop before an older system replaces anything.
+if [ "$os" = Linux ]; then
+  libc="${KAS_INSTALL_LIBC:-$(getconf GNU_LIBC_VERSION 2>/dev/null || true)}"
+  if [ -z "$libc" ] && ldd --version 2>&1 | grep -qi musl; then libc=musl; fi
+  case "$libc" in
+    musl | "glibc 2."[0-9] | "glibc 2."[12][0-9] | "glibc 2."3[0-3])
+      fail "kas needs Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12, RHEL 9 or later), this system has $libc; nothing was installed" ;;
+  esac
+fi
 
 if [ -n "${KAS_INSTALL_BASE_URL:-}" ]; then
   base="$KAS_INSTALL_BASE_URL"

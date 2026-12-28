@@ -19,18 +19,23 @@ env:
 
 jobs:
   build:
-    name: build (${{ matrix.triple }})
+    name: build (${{ matrix.triple }}${{ !matrix.daemon && ', app' || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          # The Linux daemon is linked in an AlmaLinux 9 container (glibc 2.34) so that it starts on
+          # Ubuntu 22.04, Debian 12 and RHEL 9. The Linux app needs GTK 4 and keeps the newer runner.
           # Linux arm64 uses GitHub's native arm64 runner, free for public repositories.
-          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, app: true }
-          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, app: false }
-          - { os: macos-15, triple: aarch64-apple-darwin, app: true }
-          - { os: macos-15-intel, triple: x86_64-apple-darwin, app: true }
-          - { os: windows-2025, triple: x86_64-pc-windows-msvc, app: true }
+          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, daemon: true, app: false, container: quay.io/pypa/manylinux_2_34_x86_64 }
+          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, daemon: true, app: false, container: quay.io/pypa/manylinux_2_34_aarch64 }
+          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, daemon: false, app: true }
+          - { os: macos-15, triple: aarch64-apple-darwin, daemon: true, app: true }
+          - { os: macos-15-intel, triple: x86_64-apple-darwin, daemon: true, app: true }
+          - { os: windows-2025, triple: x86_64-pc-windows-msvc, daemon: true, app: true }
+    # Empty for every entry that builds on the runner itself.
+    container: ${{ matrix.container }}
     defaults:
       run:
         shell: bash
@@ -46,6 +51,8 @@ jobs:
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.triple }}-${{ matrix.daemon && 'daemon' || 'app' }}
 
       - name: Release version
         id: version
@@ -58,8 +65,24 @@ jobs:
             echo "args=" >> "$GITHUB_OUTPUT"
           fi
 
+      # The prebuilt ONNX Runtime expects a newer glibc; see the file's comment.
+      - name: Prepare the older-glibc link
+        if: matrix.container
+        run: |
+          gcc -O2 -fPIC -c scripts/glibc-compat.c -o "$RUNNER_TEMP/glibc-compat.o"
+          var="CARGO_TARGET_$(echo '${{ matrix.triple }}' | tr 'a-z-' 'A-Z_')_RUSTFLAGS"
+          echo "$var=-C link-arg=$RUNNER_TEMP/glibc-compat.o" >> "$GITHUB_ENV"
+
       - name: Build the daemon archive
+        if: matrix.daemon
         run: cargo xtask dist --target ${{ matrix.triple }} --out dist ${{ steps.version.outputs.args }}
+
+      - name: Check the oldest glibc the daemon starts on
+        if: matrix.container
+        run: |
+          needed="$(objdump -T "target/${{ matrix.triple }}/release/kas" | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -1)"
+          echo "kas needs $needed"
+          test "$(printf '%s\nGLIBC_2.34\n' "$needed" | sort -V | tail -1)" = GLIBC_2.34
 
       - name: Install the nsh CLI (Linux dependencies)
         if: matrix.app && runner.os == 'Linux'
@@ -112,7 +135,7 @@ jobs:
       - name: Upload the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dist-${{ matrix.triple }}
+          name: dist-${{ matrix.triple }}${{ !matrix.daemon && '-app' || '' }}
           path: dist/
           if-no-files-found: error
 

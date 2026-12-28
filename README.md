@@ -45,7 +45,10 @@ with full visibility and control over every session.
 | --- | --- | --- |
 | macOS | Apple Silicon (arm64) and Intel (x86_64) | arm64 and x86_64 |
 | Windows | x64 | x64 |
-| Linux | x86_64 | x86_64 and arm64 |
+| Linux | x86_64, Ubuntu 24.04 or newer | x86_64 and arm64, glibc 2.34 or newer |
+
+The oldest supported Linux systems for `kas` are Ubuntu 22.04, Debian 12 and RHEL 9.
+Alpine and other musl systems are not supported.
 
 - **git** on your `PATH`; in a git repository with a commit, KAS gives every worker its
   own git worktree.
@@ -138,9 +141,9 @@ You control them from the desktop app on your computer.
 
 ### 1. Check the server
 
-You need Linux (x86_64 or arm64) with systemd, `git` with your name and email set, and
-at least one agent CLI. macOS and Windows machines can host the daemon too; the steps
-below are for Linux.
+You need Linux (x86_64 or arm64; Ubuntu 22.04, Debian 12, RHEL 9 or newer) with systemd,
+`git` with your name and email set, and at least one agent CLI. macOS and Windows
+machines can host the daemon too; the steps below are for Linux.
 
 Agents can do on the server anything their user can do. Create a separate non-root user
 for KAS and sign in to the server as that user (over SSH, not with `su`) for every step.

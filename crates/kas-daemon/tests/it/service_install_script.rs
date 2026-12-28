@@ -75,6 +75,7 @@ fn install(root: &Path, release: &Path, arch: &str, extra: &[(&str, &str)]) -> O
             "KAS_INSTALL_BASE_URL",
             format!("file://{}", release.display()),
         )
+        .env("KAS_INSTALL_LIBC", "glibc 2.34")
         .env_remove("KAS_VERSION")
         .env_remove("KAS_INSTALL_DIR");
     for (key, value) in extra {
@@ -157,6 +158,36 @@ fn app_package_listed_first_is_never_taken_for_the_daemon() {
         .output()
         .unwrap();
     assert_eq!(text(&run.stdout).trim(), "fake kas 1.2.3");
+}
+
+#[test]
+fn a_too_old_linux_is_refused_and_the_installed_binary_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let release = fake_release(dir.path(), &[("1.2.3", TARGET)]);
+    let bin = dir.path().join("home/.local/bin/kas");
+    std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
+    std::fs::write(&bin, "old").unwrap();
+    for libc in ["glibc 2.33", "glibc 2.31", "glibc 2.9", "musl"] {
+        let out = install(
+            dir.path(),
+            &release,
+            "x86_64",
+            &[("KAS_INSTALL_LIBC", libc)],
+        );
+        assert!(!out.status.success(), "{libc}");
+        let err = text(&out.stderr);
+        assert!(err.contains("glibc 2.34 or newer"), "{err}");
+        assert_eq!(std::fs::read_to_string(&bin).unwrap(), "old", "{libc}");
+    }
+    for libc in ["glibc 2.34", "glibc 2.40", "glibc 3.0"] {
+        let out = install(
+            dir.path(),
+            &release,
+            "x86_64",
+            &[("KAS_INSTALL_LIBC", libc)],
+        );
+        assert!(out.status.success(), "{libc}: {}", text(&out.stderr));
+    }
 }
 
 #[test]

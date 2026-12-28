@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Install and updates
 
 - A desktop app that includes the daemon, and install scripts for `kas` alone.
+- `kas` for Linux starts on glibc 2.34 and newer (Ubuntu 22.04, Debian 12, RHEL 9).
 - Updates from the app or `kas update`, with a database backup and rollback.
 - Backups, and moving projects between machines with `kas export` and `kas import`.
 
