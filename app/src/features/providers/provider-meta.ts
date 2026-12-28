@@ -8,6 +8,7 @@ export type ProviderMeta = {
   readonly displayName: string;
   readonly blurb: string;
   readonly plan: string;
+  /** Rounded size of everything the install downloads; it changes with every release. */
   readonly sizeHint?: string;
   readonly sourceHint?: string;
   /** Plain-text hint when no URL opener command exists. */
@@ -20,8 +21,8 @@ const META: Record<string, ProviderMeta> = {
     displayName: "Claude Code",
     blurb: "Anthropic's coding agent",
     plan: "Uses your Claude Pro/Max subscription or an API key.",
-    sizeHint: "48 MB",
-    sourceHint: "anthropic.com",
+    sizeHint: "about 570 MB",
+    sourceHint: "claude.ai and github.com",
     apiKeyHelp: "Create a key at console.anthropic.com, then paste it here.",
   },
   cursor: {
@@ -29,7 +30,7 @@ const META: Record<string, ProviderMeta> = {
     displayName: "Cursor Agent",
     blurb: "Cursor's agent, runs without the editor open",
     plan: "Uses your Cursor subscription.",
-    sizeHint: "62 MB",
+    sizeHint: "about 175 MB",
     sourceHint: "cursor.com",
     apiKeyHelp: "Cursor Agent uses your Cursor subscription; API keys are optional when supported.",
   },
