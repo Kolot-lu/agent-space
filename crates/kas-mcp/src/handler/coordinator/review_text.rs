@@ -206,6 +206,10 @@ pub(super) fn format_task_review(review: &TaskReview) -> String {
         text.push('\n');
         text.push_str(TEXT_CHANGED);
     }
+    if let Some(decisions) = review.task.decisions_text() {
+        text.push('\n');
+        text.push_str(&decisions);
+    }
     text
 }
 

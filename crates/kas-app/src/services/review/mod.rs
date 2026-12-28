@@ -3,6 +3,7 @@
 pub(crate) mod approve;
 mod cancel;
 mod close;
+mod decide;
 mod edit;
 mod edit_note;
 mod notes;

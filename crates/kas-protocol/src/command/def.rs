@@ -521,6 +521,22 @@ pub enum Command {
         /// Review comment (1..=4000 characters after trim).
         comment: String,
     },
+    /// Adds a decision to a task that is not done.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    AddTaskDecision {
+        /// Task it is about.
+        task: TaskId,
+        /// What was decided (1 to 1000 characters).
+        text: String,
+    },
+    /// Removes a task's decision.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
+    RemoveTaskDecision {
+        /// Task it is about.
+        task: TaskId,
+        /// Position in the task's decisions, counted from 1.
+        number: u32,
+    },
     /// Changes a task's title, description or both. A field that is left out stays.
     /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).
     EditTask {

@@ -48,6 +48,42 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn add_task_decision(
+        &self,
+        task: kas_protocol::TaskId,
+        text: String,
+    ) -> Outcome {
+        self.with_task(task, |id| async move {
+            super::mapped(
+                self.review
+                    .add_decision(ProjectScope::Owner, id, &text, Sender::User)
+                    .await,
+                |task| CommandOutput::Task {
+                    task: mapping::task(&task),
+                },
+            )
+        })
+        .await
+    }
+
+    pub(super) async fn remove_task_decision(
+        &self,
+        task: kas_protocol::TaskId,
+        number: u32,
+    ) -> Outcome {
+        self.with_task(task, |id| async move {
+            super::mapped(
+                self.review
+                    .remove_decision(ProjectScope::Owner, id, number, Sender::User)
+                    .await,
+                |task| CommandOutput::Task {
+                    task: mapping::task(&task),
+                },
+            )
+        })
+        .await
+    }
+
     pub(super) async fn edit_task(
         &self,
         task: kas_protocol::TaskId,

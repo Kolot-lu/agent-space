@@ -76,5 +76,8 @@ pub(crate) fn format_task_card(task: &Task, assignee: Option<&str>, phase: Optio
             let _ = write!(text, "\n\n{heading}:\n- {}", items.join("\n- "));
         }
     }
+    if let Some(decisions) = task.decisions_text() {
+        let _ = write!(text, "\n\n{decisions}");
+    }
     text
 }

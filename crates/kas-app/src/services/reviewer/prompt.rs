@@ -107,6 +107,10 @@ fn spec_text(task: &Task) -> String {
         out.push_str(item);
         out.push('\n');
     }
+    if let Some(decisions) = task.decisions_text() {
+        out.push_str(&decisions);
+        out.push('\n');
+    }
     out
 }
 
@@ -182,4 +186,41 @@ fn cap_diff(text: String) -> String {
     let mut out = text[..cut].to_owned();
     out.push_str("\ndiff truncated\n");
     out
+}
+
+#[cfg(test)]
+mod spec_tests {
+    #![allow(clippy::expect_used)]
+
+    use super::spec_text;
+    use kas_domain::{ProjectId, RoleName, Sender, Task, TaskId, TaskSpec, TaskTitle};
+
+    #[test]
+    fn the_reviewer_reads_the_decisions_after_the_description() {
+        let mut task = Task::new(
+            "00000000-0000-0000-0000-000000000001"
+                .parse::<TaskId>()
+                .expect("id"),
+            "00000000-0000-0000-0000-000000000002"
+                .parse::<ProjectId>()
+                .expect("id"),
+            TaskTitle::new("Login").expect("title"),
+            TaskSpec {
+                description: "Add a login page.".into(),
+                ..TaskSpec::default()
+            },
+            RoleName::new("core").expect("role"),
+        );
+        task.add_decision(
+            "Use passkeys.",
+            Sender::User,
+            time::OffsetDateTime::UNIX_EPOCH,
+        )
+        .expect("decision");
+
+        let text = spec_text(&task);
+
+        assert!(text.starts_with("Add a login page.\nDecisions"), "{text}");
+        assert!(text.ends_with("1. Use passkeys.\n"), "{text}");
+    }
 }

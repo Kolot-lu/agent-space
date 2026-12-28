@@ -23,6 +23,9 @@ pub struct TaskEdit {
     /// The replaced description, when the description changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub old_description: Option<String>,
+    /// A decision that was taken back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removed_decision: Option<String>,
 }
 
 impl Task {
@@ -80,16 +83,21 @@ impl Task {
         });
         let old_description =
             description.map(|text| shortened(std::mem::replace(&mut self.spec.description, text)));
-        self.edits.push(TaskEdit {
+        self.remember_edit(TaskEdit {
             at,
             by,
             old_title,
             old_description,
+            removed_decision: None,
         });
-        let surplus = self.edits.len().saturating_sub(EDITS_KEPT);
-        self.edits.drain(..surplus);
         self.text_changed |= self.awaits_approval();
         Ok(true)
+    }
+
+    pub(super) fn remember_edit(&mut self, edit: TaskEdit) {
+        self.edits.push(edit);
+        let surplus = self.edits.len().saturating_sub(EDITS_KEPT);
+        self.edits.drain(..surplus);
     }
 }
 

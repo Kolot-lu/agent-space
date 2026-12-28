@@ -4,7 +4,9 @@
 
 use kas_app::{ProjectRepo, TaskRepo};
 use kas_domain::test_support::abs_path;
-use kas_domain::{Estimate, PlanNodeId, Project, ProjectId, ProjectName, TaskCommand, TaskSize};
+use kas_domain::{
+    Estimate, PlanNodeId, Project, ProjectId, ProjectName, Sender, TaskCommand, TaskSize,
+};
 use kas_store::open_in_memory;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -29,6 +31,8 @@ async fn task_plan_fields_round_trip_through_store() {
     let mut task = common::sample_task(43, project, "Linked");
     task.set_nodes(vec![node]).expect("nodes");
     task.set_estimate(Some(Estimate::Size(TaskSize::M)));
+    task.add_decision("use passkeys", Sender::User, started)
+        .expect("decision");
     task.apply_at(TaskCommand::Start, started).expect("start");
     task.apply_at(TaskCommand::SubmitForReview, started)
         .expect("review");
@@ -45,6 +49,7 @@ async fn task_plan_fields_round_trip_through_store() {
     assert_eq!(loaded.estimate(), Some(Estimate::Size(TaskSize::M)));
     assert_eq!(loaded.started_at(), Some(started));
     assert_eq!(loaded.finished_at(), Some(finished));
+    assert_eq!(loaded.decisions(), task.decisions());
 }
 
 #[tokio::test]
@@ -65,5 +70,6 @@ async fn old_task_payload_without_plan_fields_loads() {
         assert_eq!(task.estimate(), None);
         assert_eq!(task.started_at(), None);
         assert_eq!(task.finished_at(), None);
+        assert_eq!(task.decisions(), []);
     }
 }

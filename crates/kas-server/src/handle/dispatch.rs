@@ -110,6 +110,10 @@ impl Handler {
             Command::GetTaskReview { task } => self.get_task_review(task).await,
             Command::ApproveTask { task } => self.approve_task(task).await,
             Command::SendBackTask { task, comment } => self.send_back_task(task, comment).await,
+            Command::AddTaskDecision { task, text } => self.add_task_decision(task, text).await,
+            Command::RemoveTaskDecision { task, number } => {
+                self.remove_task_decision(task, number).await
+            }
             Command::EditTask {
                 task,
                 title,

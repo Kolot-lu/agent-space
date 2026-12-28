@@ -94,6 +94,23 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cancellation: Option<TaskCancellation>,
+    /// What was decided after the task was written, oldest first; absent when nothing was.
+    /// Their number in [`Command::RemoveTaskDecision`](crate::Command::RemoveTaskDecision)
+    /// counts from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decisions: Option<Vec<TaskDecision>>,
+}
+
+/// One decision about a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskDecision {
+    /// When it was added.
+    pub at: UnixMillis,
+    /// Who added it.
+    pub by: Sender,
+    /// What was decided.
+    pub text: String,
 }
 
 /// Who gave a task up, when and why.
@@ -124,6 +141,10 @@ pub struct TaskEdit {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub old_description: Option<String>,
+    /// A decision that was taken back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub removed_decision: Option<String>,
 }
 
 /// One path changed on the agent branch.

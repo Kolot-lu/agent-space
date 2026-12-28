@@ -144,3 +144,44 @@ async fn a_worker_reads_any_task_of_its_project_and_no_other() {
     let listed = call_worker_tool(&fx, "list_tasks", "{}").await;
     assert!(!listed.contains("Elsewhere"), "{listed}");
 }
+
+#[tokio::test]
+async fn decisions_are_part_of_every_view_of_a_task() {
+    let fx = fixture("kas-mcp-task-decisions").await;
+    let task = seed_task(&fx, "Login", Some(fx.worker_id)).await;
+    let add = format!(r#"{{"task":"{task}","text":"Use passkeys."}}"#);
+    let id = format!(r#"{{"task":"{task}"}}"#);
+
+    let added = call_coord_tool(&fx, "add_task_decision", &add).await;
+    assert_eq!(added, "decision 1 added");
+    let refused = call_worker_tool(&fx, "add_task_decision", &add).await;
+    assert!(!refused.contains("added"), "{refused}");
+    for (tool, args) in [
+        ("get_task", id.as_str()),
+        ("get_my_task", "{}"),
+        ("get_task_context", "{}"),
+    ] {
+        let view = call_worker_tool(&fx, tool, args).await;
+        assert!(view.contains("1. Use passkeys."), "{tool}: {view}");
+    }
+    call_coord_tool(
+        &fx,
+        "update_task",
+        &format!(r#"{{"task":"{task}","command":"start"}}"#),
+    )
+    .await;
+    call_coord_tool(
+        &fx,
+        "update_task",
+        &format!(r#"{{"task":"{task}","command":"submit_for_review"}}"#),
+    )
+    .await;
+    let review = call_coord_tool(&fx, "get_task_review", &id).await;
+    assert!(review.contains("1. Use passkeys."), "{review}");
+
+    let remove = format!(r#"{{"task":"{task}","number":1}}"#);
+    let removed = call_coord_tool(&fx, "remove_task_decision", &remove).await;
+    assert_eq!(removed, "decision 1 removed\nnone left");
+    let card = call_coord_tool(&fx, "get_task", &id).await;
+    assert!(!card.contains("passkeys"), "{card}");
+}

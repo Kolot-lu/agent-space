@@ -3,7 +3,8 @@
 use super::time::unix_millis;
 use kas_domain::{self as domain};
 use kas_protocol::{
-    self as wire, ResumeStatus, Task, TaskCancellation, TaskEdit, TaskSpec, TaskStatus,
+    self as wire, ResumeStatus, Task, TaskCancellation, TaskDecision, TaskEdit, TaskSpec,
+    TaskStatus,
 };
 
 /// Maps a domain task to the wire DTO.
@@ -32,6 +33,16 @@ pub(crate) fn task(task: &domain::Task) -> Task {
             by: super::message::sender(&cancellation.by),
             reason: cancellation.reason.clone(),
         }),
+        decisions: (!task.decisions().is_empty()).then(|| {
+            task.decisions()
+                .iter()
+                .map(|decision| TaskDecision {
+                    at: unix_millis(decision.at),
+                    by: super::message::sender(&decision.by),
+                    text: decision.text.clone(),
+                })
+                .collect()
+        }),
     }
 }
 
@@ -41,6 +52,7 @@ fn task_edit(edit: &domain::TaskEdit) -> TaskEdit {
         by: super::message::sender(&edit.by),
         old_title: edit.old_title.clone(),
         old_description: edit.old_description.clone(),
+        removed_decision: edit.removed_decision.clone(),
     }
 }
 

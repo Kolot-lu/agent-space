@@ -261,6 +261,8 @@ mod approve;
 mod cancel;
 #[path = "review_service/corrections.rs"]
 mod corrections;
+#[path = "review_service/decide.rs"]
+mod decide;
 #[path = "review_service/edit.rs"]
 mod edit;
 #[path = "review_service/forge/mod.rs"]

@@ -3,6 +3,7 @@ import type { AgentId } from "./AgentId";
 import type { PhaseId } from "./PhaseId";
 import type { ProjectId } from "./ProjectId";
 import type { TaskCancellation } from "./TaskCancellation";
+import type { TaskDecision } from "./TaskDecision";
 import type { TaskEdit } from "./TaskEdit";
 import type { TaskId } from "./TaskId";
 import type { TaskSpec } from "./TaskSpec";
@@ -67,4 +68,10 @@ text_changed_after_hand_in?: boolean,
 /**
  * Present while the task is cancelled.
  */
-cancellation?: TaskCancellation, };
+cancellation?: TaskCancellation, 
+/**
+ * What was decided after the task was written, oldest first; absent when nothing was.
+ * Their number in [`Command::RemoveTaskDecision`](crate::Command::RemoveTaskDecision)
+ * counts from 1.
+ */
+decisions?: Array<TaskDecision>, };

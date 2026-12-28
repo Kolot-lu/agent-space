@@ -494,7 +494,23 @@ task: TaskId,
 /**
  * Review comment (1..=4000 characters after trim).
  */
-comment: string, } | { "type": "edit_task", 
+comment: string, } | { "type": "add_task_decision", 
+/**
+ * Task it is about.
+ */
+task: TaskId, 
+/**
+ * What was decided (1 to 1000 characters).
+ */
+text: string, } | { "type": "remove_task_decision", 
+/**
+ * Task it is about.
+ */
+task: TaskId, 
+/**
+ * Position in the task's decisions, counted from 1.
+ */
+number: number, } | { "type": "edit_task", 
 /**
  * Task to change.
  */

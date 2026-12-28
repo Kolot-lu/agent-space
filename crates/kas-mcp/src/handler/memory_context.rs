@@ -9,6 +9,7 @@ use crate::resolve::{caller_from_ctx, project_scope};
 use crate::tools::args::GetTaskContextArgs;
 use kas_app::AppError;
 use kas_domain::{AgentId, ProjectId, Task, TaskId, current_task};
+use std::fmt::Write as _;
 
 #[tool_router(router = memory_context_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -45,7 +46,12 @@ impl McpHandler {
         };
         if caller.toolset == ToolsetKind::Worker {
             match self.app.tasks().get(project_scope(&caller), task_id).await {
-                Ok(task) => append_cut_description(&mut text, &task.spec().description),
+                Ok(task) => {
+                    append_cut_text(&mut text, "Full task description", &task.spec().description);
+                    if let Some(decisions) = task.decisions_text() {
+                        append_cut_text(&mut text, "All task decisions", &decisions);
+                    }
+                }
                 Err(err) => return Ok(app_err(&err)),
             }
         }
@@ -53,11 +59,10 @@ impl McpHandler {
     }
 }
 
-/// The pack budgets the task card; its assignee still gets the whole description.
-fn append_cut_description(text: &mut String, description: &str) {
-    if !text.contains(description) {
-        text.push_str("\n## Full task description\n");
-        text.push_str(description);
+/// The pack budgets the task card; its assignee still gets the whole text.
+fn append_cut_text(text: &mut String, heading: &str, whole: &str) {
+    if !text.contains(whole) {
+        let _ = write!(text, "\n## {heading}\n{whole}");
     }
 }
 

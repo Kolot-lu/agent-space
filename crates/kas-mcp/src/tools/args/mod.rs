@@ -27,9 +27,9 @@ pub(crate) use agents::{
 pub(crate) use merge_queue::{CancelMergeArgs, MergeCheckArg, RetryMergeArgs, SetMergeChecksArgs};
 
 pub(crate) use tasks::{
-    AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs, CheckpointTaskArgs,
-    CreateCheckpointArgs, CreateTaskArgs, EditTaskArgs, GetTaskArgs, GetTaskReviewArgs,
-    ListTasksArgs, UpdateTaskArgs,
+    AddTaskDecisionArgs, AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs,
+    CheckpointTaskArgs, CreateCheckpointArgs, CreateTaskArgs, EditTaskArgs, GetTaskArgs,
+    GetTaskReviewArgs, ListTasksArgs, RemoveTaskDecisionArgs, UpdateTaskArgs,
 };
 
 pub(crate) use project::{

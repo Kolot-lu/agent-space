@@ -350,6 +350,13 @@ fn described_task(task: &kas_domain::Task) -> String {
         text.push('\n');
         text.push_str(description);
     }
+    if task.cancellation().is_none()
+        && *task.status() != TaskStatus::Done
+        && let Some(decisions) = task.decisions_text()
+    {
+        text.push('\n');
+        text.push_str(&decisions);
+    }
     text
 }
 

@@ -366,6 +366,7 @@ export * from "./TaskCancellation";
 export * from "./TaskCheckpoints";
 export * from "./TaskContextKind";
 export * from "./TaskContextView";
+export * from "./TaskDecision";
 export * from "./TaskEdit";
 export * from "./TaskId";
 export * from "./TaskReview";

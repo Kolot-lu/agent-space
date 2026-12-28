@@ -2,6 +2,7 @@
 
 mod cancel;
 mod current;
+mod decision;
 mod edit;
 mod estimate;
 mod hand_in;
@@ -10,6 +11,7 @@ mod status;
 
 pub use cancel::Cancellation;
 pub use current::{ambiguous_tasks, current_task};
+pub use decision::TaskDecision;
 pub use edit::TaskEdit;
 pub use estimate::{Estimate, TaskSize};
 pub use hand_in::HandIn;
@@ -67,6 +69,8 @@ pub struct Task {
     text_changed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cancellation: Option<Cancellation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    decisions: Vec<TaskDecision>,
 }
 
 impl Task {
@@ -100,6 +104,7 @@ impl Task {
             edits: Vec::new(),
             text_changed: false,
             cancellation: None,
+            decisions: Vec::new(),
         }
     }
 

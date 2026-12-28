@@ -87,6 +87,24 @@ pub(crate) struct EditTaskArgs {
     pub description: Option<String>,
 }
 
+/// `add_task_decision` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct AddTaskDecisionArgs {
+    /// Task id, or its first 8 characters or more.
+    pub task: String,
+    /// What was decided (1..=1000 characters).
+    pub text: String,
+}
+
+/// `remove_task_decision` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct RemoveTaskDecisionArgs {
+    /// Task id, or its first 8 characters or more.
+    pub task: String,
+    /// The decision's number, as `get_task` shows it.
+    pub number: u32,
+}
+
 /// `get_task_review` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetTaskReviewArgs {

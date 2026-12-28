@@ -44,6 +44,7 @@ pub(super) fn task_card(task: &Task) -> String {
     for item in &spec.acceptance {
         lines.push(format!("- {item}"));
     }
+    lines.extend(task.decisions_text());
     lines.join("\n")
 }
 

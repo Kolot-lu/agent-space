@@ -21,4 +21,8 @@ old_title?: string,
 /**
  * The replaced description, when the description changed.
  */
-old_description?: string, };
+old_description?: string, 
+/**
+ * A decision that was taken back.
+ */
+removed_decision?: string, };

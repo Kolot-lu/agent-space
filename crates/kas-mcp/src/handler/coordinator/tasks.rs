@@ -11,7 +11,8 @@ use crate::resolve::{
     require_coord_caller,
 };
 use crate::tools::args::{
-    AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs, UpdateTaskArgs,
+    AddTaskDecisionArgs, AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs,
+    RemoveTaskDecisionArgs, UpdateTaskArgs,
 };
 use kas_app::{CancelledTask, EditedTask};
 use kas_domain::{Sender, TaskCommand, TaskSpec};
@@ -138,6 +139,53 @@ impl McpHandler {
                 .edit_task(project_scope(&caller), id, title, args.description, by)
                 .await,
             |edited| text_ok(edited_text(&edited)),
+        ))
+    }
+
+    /// Records a decision about a task.
+    #[tool(
+        description = "Add a decision to a task that is not done: something settled after it was written, such as the approved plan or a change to it. It is part of the task's context and review, and the assignee is told."
+    )]
+    async fn add_task_decision(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<AddTaskDecisionArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
+        let by = Sender::Agent {
+            id: caller.agent_id,
+        };
+        Ok(map_app_result(
+            self.app
+                .review()
+                .add_decision(project_scope(&caller), id, &args.text, by)
+                .await,
+            |task| text_ok(format!("decision {} added", task.decisions().len())),
+        ))
+    }
+
+    /// Takes back a decision of a task.
+    #[tool(description = "Remove a task's decision by its number; the later ones move up")]
+    async fn remove_task_decision(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<RemoveTaskDecisionArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
+        let by = Sender::Agent {
+            id: caller.agent_id,
+        };
+        Ok(map_app_result(
+            self.app
+                .review()
+                .remove_decision(project_scope(&caller), id, args.number, by)
+                .await,
+            |task| {
+                let left = task.decisions_text().unwrap_or_else(|| "none left".into());
+                text_ok(format!("decision {} removed\n{left}", args.number))
+            },
         ))
     }
 

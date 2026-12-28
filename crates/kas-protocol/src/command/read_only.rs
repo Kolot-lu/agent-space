@@ -158,6 +158,8 @@ classify!(
         SyncForgeNow { .. },
         ApproveTask { .. },
         SendBackTask { .. },
+        AddTaskDecision { .. },
+        RemoveTaskDecision { .. },
         EditTask { .. },
         CancelTask { .. },
         ReopenTask { .. },

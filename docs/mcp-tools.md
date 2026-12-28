@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 122 tools. Worker toolset: 46 tools.
+Coordinator toolset: 124 tools. Worker toolset: 46 tools.
 
 ## Areas
 
@@ -177,6 +177,17 @@ Stop waiting for a question you asked; if nobody else waits it is cancelled. joi
 
 Read, create, assign and follow tasks; detect overlapping work.
 
+### add_task_decision
+
+Roles: coordinator.
+
+Add a decision to a task that is not done: something settled after it was written, such as the approved plan or a change to it. It is part of the task's context and review, and the assignee is told.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
+| `text` | string | yes | What was decided (1..=1000 characters). |
+
 ### assign_task
 
 Roles: coordinator.
@@ -258,6 +269,17 @@ List tasks: open ones by default, 30 a page. Filters: status (open, all, todo, i
 | `role` | string | no | Role name. |
 | `status` | string | no | `open` (the default), `all`, or one status. |
 | `text` | string | no | Words to find in the title or description. |
+
+### remove_task_decision
+
+Roles: coordinator.
+
+Remove a task's decision by its number; the later ones move up
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | integer | yes | The decision's number, as `get_task` shows it. |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### update_task
 

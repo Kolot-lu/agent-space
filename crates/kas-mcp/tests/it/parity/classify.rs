@@ -61,6 +61,8 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::CancelTask { .. }
         | Command::ReopenTask { .. } => Parity::Tool("update_task"),
         Command::EditTask { .. } => Parity::Tool("edit_task"),
+        Command::AddTaskDecision { .. } => Parity::Tool("add_task_decision"),
+        Command::RemoveTaskDecision { .. } => Parity::Tool("remove_task_decision"),
         Command::GetTaskTimeline { .. } => Parity::UiOnly("Tasks timeline screen; UI-only"),
         Command::ListCheckpoints { .. } => Parity::Tool("list_checkpoints"),
         Command::CreateCheckpoint { .. } => Parity::Tool("create_checkpoint"),
@@ -491,6 +493,8 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ApproveTask { .. } => "ApproveTask",
         Command::SendBackTask { .. } => "SendBackTask",
         Command::EditTask { .. } => "EditTask",
+        Command::AddTaskDecision { .. } => "AddTaskDecision",
+        Command::RemoveTaskDecision { .. } => "RemoveTaskDecision",
         Command::CancelTask { .. } => "CancelTask",
         Command::ReopenTask { .. } => "ReopenTask",
         Command::GetTaskTimeline { .. } => "GetTaskTimeline",

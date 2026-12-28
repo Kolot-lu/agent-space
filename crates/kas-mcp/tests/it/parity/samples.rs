@@ -257,6 +257,14 @@ pub(crate) fn sample_commands() -> Vec<Command> {
         Command::ApproveTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
         },
+        Command::AddTaskDecision {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            text: "x".into(),
+        },
+        Command::RemoveTaskDecision {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            number: 1,
+        },
         Command::EditTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             title: None,
