@@ -154,10 +154,11 @@ async fn a_new_device_takes_the_daemons_name_unless_one_was_typed() {
     let unnamed = Rig::start().await;
     let code = pairing_code(&daemon, DevicePermission::Full).await;
     let record = device_of(unnamed.control().await.add("", &url, &code).await);
-    let expected = if offered == kas_protocol::UNNAMED_DAEMON_NAME {
-        "Remote device"
+    // A device name holds 64 characters; some machines are called longer than that.
+    let expected: String = if offered == kas_protocol::UNNAMED_DAEMON_NAME {
+        "Remote device".to_owned()
     } else {
-        offered.as_str()
+        offered.chars().take(64).collect()
     };
     assert_eq!(record.name, expected);
     unnamed.stop().await;
