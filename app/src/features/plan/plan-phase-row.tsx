@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import { Button as NshButton, Collapsible } from "nsh/base";
-import type { PhaseDetail, PhaseView, Task } from "../../generated";
+import type { PhaseView, Task, TaskId } from "../../generated";
 import {
   Chip,
   Icon,
@@ -10,6 +10,7 @@ import {
   StatusPill,
 } from "../../ui";
 import { taskStatusKind, taskStatusLabel } from "../tasks/task-status-kind";
+import type { PhaseTasks as Grouped } from "./plan-current";
 import { formatForecast } from "./plan-forecast";
 import { planPhaseExitText, planPhaseLabel } from "./plan-phase-list";
 import { planStatusKind, planStatusLabel } from "./plan-status";
@@ -17,10 +18,12 @@ import { planStatusKind, planStatusLabel } from "./plan-status";
 export type PlanPhaseRowProps = {
   readonly view: PhaseView;
   readonly expanded: boolean;
-  readonly detail: PhaseDetail | null;
-  readonly loading: boolean;
-  readonly error: string | null;
+  /** `null` until the tasks are read. */
+  readonly tasks: Grouped | null;
+  readonly doneShown: boolean;
   readonly onToggle: () => void;
+  readonly onToggleDone: () => void;
+  readonly onOpenTask: (task: TaskId) => void;
 };
 
 /**
@@ -38,9 +41,10 @@ export function PlanPhaseRow(props: PlanPhaseRowProps) {
         content={
           <PhaseTasks
             phaseId={view().phase.id}
-            detail={props.detail}
-            loading={props.loading}
-            error={props.error}
+            tasks={props.tasks}
+            doneShown={props.doneShown}
+            onToggleDone={props.onToggleDone}
+            onOpenTask={props.onOpenTask}
           />
         }
       >
@@ -97,19 +101,24 @@ export function PlanPhaseRow(props: PlanPhaseRowProps) {
   );
 }
 
+const ROW =
+  "w-full flex-row items-center gap-2.5 px-3.5 py-1.5 pl-12 border-b border-line text-left hover:bg-surface-2 active:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+
 function PhaseTasks(props: {
   readonly phaseId: string;
-  readonly detail: PhaseDetail | null;
-  readonly loading: boolean;
-  readonly error: string | null;
+  readonly tasks: Grouped | null;
+  readonly doneShown: boolean;
+  readonly onToggleDone: () => void;
+  readonly onOpenTask: (task: TaskId) => void;
 }) {
-  const tasks = () => props.detail?.tasks ?? [];
+  const open = () => props.tasks?.open ?? [];
+  const done = () => props.tasks?.done ?? [];
   return (
     <View
       testID={`plan-phase-tasks-${props.phaseId}`}
       class="border-t border-border"
     >
-      <If when={props.loading && props.detail == null}>
+      <If when={props.tasks == null}>
         <View class="px-3.5 py-3">
           <LoadingIndicator
             label="Loading phase tasks"
@@ -117,16 +126,7 @@ function PhaseTasks(props: {
           />
         </View>
       </If>
-      <If when={props.error != null && props.detail == null}>
-        <Text class="px-3.5 py-3 text-[13px] text-destructive">
-          {props.error ?? ""}
-        </Text>
-      </If>
-      <If
-        when={
-          props.detail != null && tasks().length === 0 && props.error == null
-        }
-      >
+      <If when={props.tasks != null && open().length === 0 && done().length === 0}>
         <Text
           testID={`plan-phase-empty-tasks-${props.phaseId}`}
           class="px-3.5 py-3 pl-12 text-[13px] text-muted-foreground"
@@ -134,24 +134,45 @@ function PhaseTasks(props: {
           No tasks in this phase yet.
         </Text>
       </If>
-      <Each of={tasks()} key={(task: Task) => task.id}>
-        {(task) => (
-          <View
-            testID={`plan-phase-task-${task().id}`}
-            class="flex-row items-center gap-2.5 px-3.5 py-1.5 pl-12 border-b border-line"
-          >
-            <Text class="flex-1 min-w-0 text-[13px] text-foreground">
-              {task().title}
-            </Text>
-            <Chip label={task().role} />
-            <StatusPill
-              kind={taskStatusKind(task().status)}
-              label={taskStatusLabel(task().status)}
-              class="w-[110px]"
-            />
-          </View>
-        )}
+      <Each of={open()} key={(task: Task) => task.id}>
+        {(task) => <TaskRow task={task()} onOpen={props.onOpenTask} />}
+      </Each>
+      <If when={done().length > 0}>
+        <NshButton
+          testID={`plan-phase-done-${props.phaseId}`}
+          accessibilityLabel={`Done: ${done().length}`}
+          expanded={props.doneShown}
+          onPress={props.onToggleDone}
+          class={ROW}
+        >
+          <Icon name={props.doneShown ? "chev-down" : "chev-right"} size={12} color="fg-3" decorative />
+          <Text class="flex-1 min-w-0 text-[13px] text-muted-foreground">
+            {`Done: ${done().length}`}
+          </Text>
+        </NshButton>
+      </If>
+      <Each of={props.doneShown ? done() : []} key={(task: Task) => task.id}>
+        {(task) => <TaskRow task={task()} onOpen={props.onOpenTask} />}
       </Each>
     </View>
+  );
+}
+
+function TaskRow(props: { readonly task: Task; readonly onOpen: (task: TaskId) => void }) {
+  return (
+    <NshButton
+      testID={`plan-phase-task-${props.task.id}`}
+      accessibilityLabel={`${props.task.title}, ${taskStatusLabel(props.task.status)}`}
+      onPress={() => props.onOpen(props.task.id)}
+      class={ROW}
+    >
+      <Text class="flex-1 min-w-0 text-[13px] text-foreground">{props.task.title}</Text>
+      <Chip label={props.task.role} />
+      <StatusPill
+        kind={taskStatusKind(props.task.status)}
+        label={taskStatusLabel(props.task.status)}
+        class="w-[110px]"
+      />
+    </NshButton>
   );
 }

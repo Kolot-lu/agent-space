@@ -272,3 +272,68 @@ export function planOverviewWithoutForecast(): PlanOverview {
     ),
   };
 }
+export const BUSY_AGENTS = {
+  frontend: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  backend: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+} as const;
+
+export function busyTaskId(phase: number, index: number): string {
+  return `40000000-0000-4000-8000-${String(phase * 1000 + index).padStart(12, "0")}`;
+}
+
+type BusyTask = readonly [string, TaskStatus["type"], (keyof typeof BUSY_AGENTS)?];
+
+function tasksOf(
+  phaseNumber: number,
+  phaseId: string,
+  titles: readonly BusyTask[],
+): Task[] {
+  return titles.map(([title, type, agent], index) => ({
+    ...task(
+      busyTaskId(phaseNumber, index),
+      title,
+      agent ?? "backend",
+      phaseId,
+      (type === "blocked" ? { type, reason: "waits for keys" } : { type }) as TaskStatus,
+    ),
+    ...(agent != null ? { assignee: BUSY_AGENTS[agent] } : {}),
+  }));
+}
+
+const finished = (area: string, count: number): BusyTask[] =>
+  Array.from({ length: count }, (_, index): BusyTask => [`${area} step ${index + 1}`, "done"]);
+
+/** A project under way: two unfinished phases and 30 tasks in the current one. */
+export const BUSY_TASKS: Task[] = [
+  ...tasksOf(1, PHASE_IDS.foundations, [
+    ...finished("Foundations", 14),
+    ["Cache catalog pages", "todo"],
+    ["Pin the toolchain", "todo"],
+    ["Document the schema", "todo"],
+  ]),
+  ...tasksOf(2, PHASE_IDS.orders, [
+    ["Refund endpoint", "todo"],
+    ...finished("Orders", 25),
+    ["Orders API", "in_progress", "backend"],
+    ["Checkout UI", "review", "frontend"],
+    ["Payment webhooks", "in_progress", "backend"],
+    ["Invoice emails", "todo"],
+    ["Old payment form", "cancelled"],
+  ]),
+  ...tasksOf(3, PHASE_IDS.admin, [["Admin dashboard shell", "todo"]]),
+];
+
+export function busyPlanOverview(): PlanOverview {
+  const percents = [82, 81, 0];
+  return {
+    ...samplePlanOverview(),
+    phases: SAMPLE_PHASE_VIEWS.map((view, index) =>
+      index < percents.length
+        ? {
+            ...view,
+            progress: progress(percents[index] === 0 ? "todo" : "in_progress", percents[index]!),
+          }
+        : view,
+    ),
+  };
+}

@@ -4,7 +4,7 @@
  */
 import process from "process";
 import { open, test } from "nsh/test";
-import { PHASE_IDS } from "./tests/plan-sample";
+import { busyTaskId } from "./tests/plan-sample";
 
 const SCREENSHOT_DIR = (process.env.KAS_SCREENSHOT_DIR ?? "").trim();
 
@@ -37,44 +37,37 @@ async function openPhases(
   scheme: "light" | "dark",
 ): Promise<Awaited<ReturnType<typeof openPlan>>> {
   const app = await openPlan(file, scheme);
-  await app.waitFor("id:plan-tabs-phases");
-  await app.press("id:plan-tabs-phases");
   await app.waitFor("id:plan-phases");
   return app;
 }
 
-test("screenshots of the Plan Phases tab", async () => {
+for (const scheme of ["light", "dark"] as const) {
+  test(`screenshots of a project under way, ${scheme}`, async () => {
+    if (SCREENSHOT_DIR === "") {
+      return;
+    }
+    const app = await openPhases("./tests/test-plan-busy.tsx", scheme);
+    await app.waitFor(`id:plan-phase-task-${busyTaskId(2, 26)}`);
+    if (
+      (await takeOrSkip(() =>
+        app.screenshot(`${SCREENSHOT_DIR}/plan-phases-${scheme}.png`),
+      )) === "skipped"
+    ) {
+      return;
+    }
+    await app.press(`id:plan-phase-task-${busyTaskId(2, 26)}`);
+    await app.waitFor("id:task-detail");
+    await takeOrSkip(() => app.screenshot(`${SCREENSHOT_DIR}/plan-phases-task-${scheme}.png`));
+  });
+}
+
+test("screenshots of the empty Phases states", async () => {
   if (SCREENSHOT_DIR === "") {
     return;
   }
-
-  const light = await openPhases("./tests/test-plan-map.tsx", "light");
-  await light.press(`id:plan-phase-toggle-${PHASE_IDS.orders}`);
-  await light.waitFor(`id:plan-phase-tasks-${PHASE_IDS.orders}`);
-  if (
-    (await takeOrSkip(() =>
-      light.screenshot(`${SCREENSHOT_DIR}/plan-phases-expanded-light.png`),
-    )) === "skipped"
-  ) {
-    return;
-  }
-
-  const dark = await openPhases("./tests/test-plan-map.tsx", "dark");
-  await dark.press(`id:plan-phase-toggle-${PHASE_IDS.orders}`);
-  await dark.waitFor(`id:plan-phase-tasks-${PHASE_IDS.orders}`);
-  await takeOrSkip(() =>
-    dark.screenshot(`${SCREENSHOT_DIR}/plan-phases-expanded-dark.png`),
-  );
-
   const empty = await openPhases("./tests/test-plan-no-phases.tsx", "light");
   await empty.waitFor("id:plan-phases-empty");
   await takeOrSkip(() =>
     empty.screenshot(`${SCREENSHOT_DIR}/plan-phases-empty-light.png`),
-  );
-
-  const none = await openPhases("./tests/test-plan-no-forecast.tsx", "light");
-  await none.waitFor("No forecast yet");
-  await takeOrSkip(() =>
-    none.screenshot(`${SCREENSHOT_DIR}/plan-phases-no-forecast-light.png`),
   );
 });

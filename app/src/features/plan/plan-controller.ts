@@ -18,7 +18,6 @@ import {
 } from "./plan-live";
 import { createPlanLoader } from "./plan-load";
 import { dimmedIdsForPhase } from "./plan-phase";
-import { createPlanPhaseExpand } from "./plan-phase-expand";
 import { orderedPlanPhases } from "./plan-phase-list";
 import { childCountOf } from "./plan-tree";
 import {
@@ -34,7 +33,7 @@ export type PlanControllerOptions = {
   readonly getProjectId: () => ProjectId | null;
   readonly nowMs?: () => number;
 };
-/** Plan overview, layout, selection, collapse, phases and viewport. */
+/** Plan overview, layout, selection, collapse, phase filter and viewport. */
 export function createPlanController(options: PlanControllerOptions) {
   const overview = signal<PlanOverview | null>(null);
   const nodes = signal<PlanMapNode[]>([]);
@@ -83,12 +82,6 @@ export function createPlanController(options: PlanControllerOptions) {
     );
   }
 
-  const expansion = createPlanPhaseExpand({
-    getClient: options.getClient,
-    getProjectId: options.getProjectId,
-    alive: () => alive,
-  });
-
   const loader = createPlanLoader({
     getClient: options.getClient,
     getProjectId: options.getProjectId,
@@ -115,12 +108,6 @@ export function createPlanController(options: PlanControllerOptions) {
       }
     },
     refreshPhaseDim,
-    afterReload: async () => {
-      expansion.dropMissing(
-        (overview()?.phases ?? []).map((view) => view.phase.id),
-      );
-      await expansion.refreshExpanded();
-    },
   });
 
   cleanup(() => {
@@ -291,10 +278,5 @@ export function createPlanController(options: PlanControllerOptions) {
     liveText: () => liveBannerText(nodes().length, live().newestTitle),
     empty,
     phases: () => orderedPlanPhases(overview()?.phases ?? []),
-    phaseExpanded: expansion.isExpanded,
-    phaseDetail: expansion.detailOf,
-    phaseLoading: expansion.loadingOf,
-    phaseError: expansion.errorOf,
-    togglePhase: expansion.toggle,
   };
 }

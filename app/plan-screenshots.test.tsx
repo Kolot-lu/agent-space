@@ -24,12 +24,15 @@ async function takeOrSkip(
 }
 
 async function openPlan(file: string, scheme: "light" | "dark") {
-  return open(file, {
+  const app = await open(file, {
     platform: "macos",
     width: 1440,
     height: 900,
     colorScheme: scheme,
   });
+  await app.waitFor("id:plan-tabs-map");
+  await app.press("id:plan-tabs-map");
+  return app;
 }
 
 async function selectOrdersApi(

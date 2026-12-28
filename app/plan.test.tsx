@@ -19,6 +19,11 @@ function treeHas(app: App, title: string): boolean {
   return walk(app.accessibility());
 }
 
+async function showMap(app: Awaited<ReturnType<typeof open>>) {
+  await app.waitFor("id:plan-tabs-map");
+  await app.press("id:plan-tabs-map");
+}
+
 test("empty plan shows the coordinator prompt", async () => {
   const app = await open("./tests/test-plan-empty.tsx", {
     width: 1280,
@@ -38,6 +43,7 @@ test("loads the map at 100% and keeps nested features collapsed", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-canvas");
   await app.waitFor("id:plan-zoom");
   expect(app.texts()).toContain("100%");
@@ -51,6 +57,7 @@ test("clicking the canvas centre selects the focused root", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-canvas");
   await app.waitUntil(() => canvasLabel(app).startsWith("Shop API"));
   const canvas = app.layout("id:plan-canvas");
@@ -69,6 +76,7 @@ test("keyboard cursor moves and Enter opens the panel", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-canvas");
   await app.waitUntil(() => canvasLabel(app).startsWith("Shop API"));
   await app.keyboard.press("right");
@@ -88,6 +96,7 @@ test("Space toggles collapse of the focused branch", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-canvas");
   await app.waitUntil(() => treeHas(app, "Listing & filters"));
   await app.waitUntil(() => canvasLabel(app).startsWith("Shop API"));
@@ -102,6 +111,7 @@ test("phase filter keeps the map and marks a phase", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-phase");
   await app.press("id:plan-phase");
   await app.press(`id:plan-phase-option-${PHASE_IDS.orders}`);
@@ -115,6 +125,7 @@ test("plan_changed keeps zoom and shows the live banner", async () => {
     width: 1440,
     height: 900,
   });
+  await showMap(app);
   await app.waitFor("id:plan-canvas");
   await app.waitFor("id:plan-live-banner");
   await app.waitUntil(() => treeHas(app, "Dashboard"));
@@ -128,6 +139,7 @@ test("New marks and the live banner hide after 10 seconds", async () => {
     height: 900,
     clock: { time: Date.parse("2026-12-20T12:00:00Z") },
   });
+  await showMap(app);
   await app.waitFor("id:plan-live-banner");
   const clock = app.clock;
   expect(clock).not.toBe(null);

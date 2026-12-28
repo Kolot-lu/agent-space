@@ -1,7 +1,8 @@
 import { Text, View, cleanup, effect, keymap, signal, untracked } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Project } from "../../generated";
+import type { AgentId, Project, TaskId } from "../../generated";
 import { Banner, EmptyState, LoadingIndicator } from "../../ui";
+import { TasksDetailPane } from "../tasks";
 import { MindMapCanvas } from "./mind-map-canvas";
 import { NodePanel } from "./node-panel";
 import {
@@ -9,17 +10,24 @@ import {
   type PlanController,
 } from "./plan-controller";
 import { moveTreeCursor } from "./plan-tree";
+import { createPlanFolding } from "./plan-folding";
 import { PlanPhases } from "./plan-phases";
 import { PlanLegend, PlanToolbar, type PlanTab } from "./plan-toolbar";
+import { createPlanWork } from "./plan-work";
 
 export type PlanScreenProps = {
   readonly project: Project;
   readonly client: DaemonClient;
   readonly controller?: PlanController;
+  /** Permissions and questions of this project that wait for the user. */
+  readonly waiting?: number;
+  readonly onShowWaiting?: () => void;
+  readonly onSelectAssignee?: (agentId: AgentId) => void;
+  readonly onOpenRules?: () => void;
 };
 
 /**
- * Project Plan: mind map canvas, node panel and the Phases tab.
+ * Project Plan: the Phases tab with the open task beside it, and the mind map.
  */
 export function PlanScreen(props: PlanScreenProps) {
   const controller =
@@ -28,7 +36,16 @@ export function PlanScreen(props: PlanScreenProps) {
       getClient: () => props.client,
       getProjectId: () => props.project.id,
     });
-  const tab = signal<PlanTab>("map");
+  const tab = signal<PlanTab>("phases");
+  const work = createPlanWork({
+    client: () => props.client,
+    projectId: () => props.project.id,
+    onTasksChanged: () => void controller.reload({ keepView: true }),
+  });
+  const folding = createPlanFolding();
+  const openTask = signal<TaskId | null>(null);
+  const shownTask = () => work.tasks()?.find((task) => task.id === openTask()) ?? null;
+  const hasPhases = () => (controller.overview()?.phases.length ?? 0) > 0;
 
   effect(() => {
     untracked(() => {
@@ -38,6 +55,9 @@ export function PlanScreen(props: PlanScreenProps) {
 
   const onCanvasKey = (key: string): void => {
     if (tab() !== "map") {
+      if (key === "Escape") {
+        openTask.set(null);
+      }
       return;
     }
     if (key === "Escape") {
@@ -128,7 +148,7 @@ export function PlanScreen(props: PlanScreenProps) {
           {controller.loadError() ?? ""}
         </Text>
       </If>
-      <If when={controller.empty()}>
+      <If when={controller.empty() && (tab() === "map" || !hasPhases())}>
         <EmptyState
           testID="plan-empty"
           title="No plan yet"
@@ -139,10 +159,35 @@ export function PlanScreen(props: PlanScreenProps) {
         when={
           tab() === "phases" &&
           controller.overview() != null &&
-          !controller.empty()
+          (hasPhases() || !controller.empty())
         }
       >
-        <PlanPhases controller={controller} />
+        <View class="flex-1 min-h-0 flex-row">
+          <View class="flex-1 min-w-0 min-h-0 flex-col">
+            <PlanPhases
+              controller={controller}
+              work={work}
+              folding={folding}
+              waiting={props.waiting ?? 0}
+              onShowWaiting={props.onShowWaiting}
+              onOpenTask={(task) => openTask.set(task)}
+            />
+          </View>
+          <If when={shownTask()}>
+            {(task) => (
+              <TasksDetailPane
+                task={task()}
+                client={props.client}
+                agents={work.agents()}
+                tasks={work.tasks() ?? []}
+                onClose={() => openTask.set(null)}
+                onSelectTask={(id) => openTask.set(id)}
+                onSelectAssignee={props.onSelectAssignee}
+                onOpenRules={props.onOpenRules}
+              />
+            )}
+          </If>
+        </View>
       </If>
       <If
         when={

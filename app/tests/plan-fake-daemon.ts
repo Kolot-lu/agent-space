@@ -6,7 +6,9 @@ import { SAMPLE_AGENTS } from "../src/features/workspace";
 import { layoutPlanBoxes } from "./plan-fake-layout";
 import {
   SAMPLE_PHASES,
+  BUSY_TASKS,
   SAMPLE_TASKS,
+  busyPlanOverview,
   emptyPlanOverview,
   planOverviewWithoutForecast,
   planOverviewWithoutPhases,
@@ -21,7 +23,7 @@ export type PlanFakeState = {
   phaseFetches: number;
 };
 
-export type PlanFakeKind = boolean | "no-phases" | "no-forecast";
+export type PlanFakeKind = boolean | "no-phases" | "no-forecast" | "busy";
 
 export function defaultPlanFakeState(
   empty: PlanFakeKind = false,
@@ -33,10 +35,12 @@ export function defaultPlanFakeState(
         ? planOverviewWithoutPhases()
         : empty === "no-forecast"
           ? planOverviewWithoutForecast()
-          : samplePlanOverview();
+          : empty === "busy"
+            ? busyPlanOverview()
+            : samplePlanOverview();
   return {
     overview,
-    tasks: SAMPLE_TASKS.map((task) => ({ ...task })),
+    tasks: (empty === "busy" ? BUSY_TASKS : SAMPLE_TASKS).map((task) => ({ ...task })),
     phaseFetches: 0,
   };
 }
@@ -48,7 +52,6 @@ export function bindPlanFakeDaemon(options: {
   readonly socket: FakeWebSocket;
   readonly state: PlanFakeState;
   readonly pushLive?: boolean;
-  readonly refreshExpanded?: boolean;
 }): {
   pushLiveNodes: () => void;
   pushPlanChanged: () => void;
@@ -100,6 +103,10 @@ export function bindPlanFakeDaemon(options: {
       replyOk(id, { type: "agents", agents: SAMPLE_AGENTS });
       return;
     }
+    if (command.type === "list_reports") {
+      replyOk(id, { type: "reports", reports: [] });
+      return;
+    }
     if (command.type === "list_tasks") {
       replyOk(id, { type: "tasks", tasks: state.tasks });
       return;
@@ -143,16 +150,6 @@ export function bindPlanFakeDaemon(options: {
     }
     if (command.type === "get_plan_phase") {
       state.phaseFetches += 1;
-      if (options.refreshExpanded === true && state.phaseFetches === 1) {
-        queueMicrotask(() => {
-          state.tasks = state.tasks.map((task) =>
-            task.title === "Orders API"
-              ? { ...task, title: "Orders API refreshed" }
-              : task,
-          );
-          pushPlanChanged();
-        });
-      }
       const view = state.overview.phases.find(
         (item) => item.phase.id === command.phase_id,
       );

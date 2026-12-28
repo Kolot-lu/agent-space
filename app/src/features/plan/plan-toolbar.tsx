@@ -20,7 +20,7 @@ export type PlanToolbarProps = {
 };
 
 /**
- * Plan header: title, Mind map / Phases, phase filter and zoom.
+ * Plan header: title, Phases / Mind map, phase filter and zoom.
  */
 export function PlanToolbar(props: PlanToolbarProps) {
   const phaseOptions = () => [
@@ -43,8 +43,8 @@ export function PlanToolbar(props: PlanToolbarProps) {
         accessibilityLabel="Plan view"
         value={props.tab}
         options={[
-          { value: "map", label: "Mind map" },
           { value: "phases", label: "Phases" },
+          { value: "map", label: "Mind map" },
         ]}
         onChange={(value) => props.onTab(value)}
       />

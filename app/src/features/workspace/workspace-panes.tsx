@@ -188,7 +188,14 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
         />
       </If>
       <If when={props.selection.type === "plan"}>
-        <PlanScreen project={props.project} client={props.client} />
+        <PlanScreen
+          project={props.project}
+          client={props.client}
+          waiting={props.pending.length + props.questions().length}
+          onShowWaiting={props.onSelectFeed}
+          onSelectAssignee={props.onSelectAgentById}
+          onOpenRules={props.onSelectRules}
+        />
       </If>
       <If when={props.selection.type === "messages"}>
         <MessagesScreen
