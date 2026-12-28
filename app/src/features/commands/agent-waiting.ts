@@ -18,6 +18,8 @@ export type AgentCommandHint = {
   readonly detail: string;
   /** Full plain text, e.g. `running: cargo test · 12/40`. */
   readonly text: string;
+  /** The run shares the device with a heavy command. */
+  readonly beside?: boolean;
 };
 
 export type AgentCommandHintOptions = {
@@ -25,6 +27,8 @@ export type AgentCommandHintOptions = {
   readonly includeReason?: boolean;
   /** Clock for elapsed formatting. Defaults to Date.now(). */
   readonly now?: number;
+  /** Short commands running beside the heavy ones, for the queue reason. */
+  readonly runningLight?: number;
 };
 
 /**
@@ -70,13 +74,13 @@ export function agentCommandHint(
     const progress = formatProgressShort(run.progress);
     const detail =
       progress ?? formatElapsed(run.started_at, options.now ?? Date.now());
-    return buildHint("running", argvShort, detail);
+    return { ...buildHint("running", argvShort, detail), ...besideOf(run) };
   }
   if (run.status.type === "queued") {
     let detail = `queued #${run.status.position}`;
     const includeReason = options.includeReason !== false;
     if (includeReason) {
-      detail = `${detail} · ${formatQueueReason(run.status.reason)}`;
+      detail = `${detail} · ${formatQueueReason(run.status.reason, options.runningLight)}`;
     }
     return buildHint("waiting", argvShort, detail);
   }
@@ -93,6 +97,10 @@ export function agentCommandHintFor(
 ): AgentCommandHint | null {
   const run = selectAgentActiveRun(runs, agentId);
   return run != null ? agentCommandHint(run, options) : null;
+}
+
+function besideOf(run: CommandRun): { readonly beside?: boolean } {
+  return run.light_lane === true ? { beside: true } : {};
 }
 
 function buildHint(

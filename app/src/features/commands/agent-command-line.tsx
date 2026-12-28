@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import type { AgentCommandHint } from "./agent-waiting";
+import { BesideChip } from "./beside-chip";
 
 export type AgentCommandLineProps = {
   readonly hint: AgentCommandHint;
@@ -14,6 +15,8 @@ export type AgentCommandLineProps = {
  * Prefix + argv stay preferred; detail shrinks with an ellipsis.
  */
 export function AgentCommandLine(props: AgentCommandLineProps) {
+  const label = () =>
+    props.hint.beside === true ? `${props.hint.text}, ran beside a heavy command` : props.hint.text;
   const prefix = () => (props.hint.kind === "running" ? "running:" : "waiting:");
   const body = (
     <View class="flex-row items-center gap-1 min-w-0 flex-1 overflow-hidden">
@@ -27,6 +30,9 @@ export function AgentCommandLine(props: AgentCommandLineProps) {
       <Text class="text-[11px] leading-[14px] text-muted-foreground tabular-nums min-w-0 flex-1 shrink truncate">
         {props.hint.detail}
       </Text>
+      <If when={props.hint.beside === true}>
+        <BesideChip testID={props.testID != null ? `${props.testID}-beside` : undefined} />
+      </If>
     </View>
   );
   const rowClass = [
@@ -37,7 +43,7 @@ export function AgentCommandLine(props: AgentCommandLineProps) {
     return (
       <View
         testID={props.testID}
-        accessibilityLabel={props.hint.text}
+        accessibilityLabel={label()}
         class={rowClass}
       >
         {body}
@@ -47,7 +53,7 @@ export function AgentCommandLine(props: AgentCommandLineProps) {
   return (
     <NshButton
       testID={props.testID}
-      accessibilityLabel={props.hint.text}
+      accessibilityLabel={label()}
       onPress={props.onPress}
       class={`${rowClass} rounded-(--radius) hover:bg-surface-2 active:bg-surface-3`}
     >

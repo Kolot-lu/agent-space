@@ -17,6 +17,7 @@ import {
   formatEndedAt,
   formatRunDuration,
 } from "./format";
+import { BesideChip } from "./beside-chip";
 import { agentName, projectName } from "./names";
 
 export type FinishedSectionProps = {
@@ -104,6 +105,9 @@ export function FinishedSection(props: FinishedSectionProps) {
                         >
                           {() => formatArgv(run().argv)}
                         </Text>
+                        <If when={run().light_lane === true}>
+                          <BesideChip testID={`commands-beside-${run().id}`} />
+                        </If>
                       </View>
                       <Text class="text-[12px] text-fg-3">
                         {() => formatEndedAt(run().finished_at)}

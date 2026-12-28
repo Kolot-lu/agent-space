@@ -5,6 +5,7 @@ import {
   onResourcesChanged,
   setDeviceProfile,
   setFastIndexing,
+  setLightLane,
   useAutomaticLimits,
   type DaemonClient,
 } from "../../api";
@@ -167,6 +168,13 @@ export function createResourcesProfileController(
     await run((client) => setFastIndexing(client, enabled));
   }
 
+  async function chooseLightLane(enabled: boolean): Promise<void> {
+    if (busy() || view()?.light_lane === enabled) {
+      return;
+    }
+    await run((client) => setLightLane(client, enabled));
+  }
+
   function hideToast(): void {
     toast.set(null);
     undo = null;
@@ -186,6 +194,7 @@ export function createResourcesProfileController(
     undoProfile,
     useAutomatic,
     chooseFastIndexing,
+    chooseLightLane,
     hideToast,
   };
 }

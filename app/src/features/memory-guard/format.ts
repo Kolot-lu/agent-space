@@ -1,4 +1,5 @@
 import type { MemoryPolicy } from "../../generated";
+import { shortSuffix } from "../commands/format";
 import type { GuardView } from "./state";
 
 /**
@@ -29,7 +30,7 @@ export function bannerBodyText(view: GuardView): string {
     return queue;
   }
   const noun = view.heavyRunning === 1 ? "command is" : "commands are";
-  return `${view.heavyRunning} heavy ${noun} running. ${queue}`;
+  return `${view.heavyRunning} heavy ${noun} running${shortSuffix(view.lightRunning)}. ${queue}`;
 }
 
 /**

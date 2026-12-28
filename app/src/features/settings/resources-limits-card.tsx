@@ -8,6 +8,7 @@ import {
   Panel,
   SegmentedControl,
   Stepper,
+  Switch,
   TextInput,
 } from "../../ui";
 import { FieldError } from "./field-error";
@@ -41,6 +42,11 @@ export type ResourcesLimitsCardProps = {
   readonly onPatch: (partial: Partial<ResourcesDraft>) => void;
   readonly onSave: () => void;
   readonly onUseAutomatic: () => void;
+  /** Absent for a daemon without the lane: the switch is hidden. */
+  readonly lightLane?: boolean;
+  readonly onLightLane: (enabled: boolean) => void;
+  /** Why the last change of the switch or the profile failed. */
+  readonly actionError?: string | null;
 };
 
 /**
@@ -109,6 +115,21 @@ export function ResourcesLimitsCard(props: ResourcesLimitsCardProps) {
           onChange={(heavyCap) => props.onPatch({ heavyCap })}
         />
       </ResourceRow>
+      <If when={props.lightLane !== undefined}>
+        <ResourceRow
+          title="Let short checks run beside a heavy command"
+          help="A command counts as short after 3 successful runs, none over 3 minutes or a sixth of the memory; it starts only when the CPU is calm and memory is left."
+          testID="resources-light-lane"
+        >
+          <Switch
+            checked={props.lightLane === true}
+            disabled={props.busy}
+            testID="resources-light-lane-switch"
+            accessibilityLabel="Let short checks run beside a heavy command"
+            onChange={props.onLightLane}
+          />
+        </ResourceRow>
+      </If>
       <ResourceRow
         title="Memory policy"
         help="What happens at the “act” threshold. Observed commands are never killed."

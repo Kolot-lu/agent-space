@@ -3,6 +3,7 @@ export {
   formatArgv,
   formatEndedAt,
   formatQueueReason,
+  shortSuffix,
   formatRamUsedOfTotal,
   formatRssBytes,
   shortArgv,

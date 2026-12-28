@@ -40,6 +40,17 @@ export async function setFastIndexing(
 }
 
 /**
+ * Lets short checks run beside a heavy command, or not (`set_light_lane`).
+ */
+export async function setLightLane(
+  client: DaemonClient,
+  enabled: boolean,
+): Promise<ResourceView> {
+  const outcome = await client.request({ type: "set_light_lane", enabled });
+  return expectOutput(outcome, "resources", "set_light_lane").view;
+}
+
+/**
  * Switches command limits back to the profile-derived values (`use_automatic_limits`).
  */
 export async function useAutomaticLimits(

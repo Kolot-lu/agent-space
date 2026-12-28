@@ -119,6 +119,7 @@ export {
   getResources,
   setDeviceProfile,
   setFastIndexing,
+  setLightLane,
   useAutomaticLimits,
   onResourcesChanged,
   type ResourcesChangedHandler,

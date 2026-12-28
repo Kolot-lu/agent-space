@@ -110,6 +110,7 @@ function personalView(
     auto_limits: PERSONAL_AUTO,
     background: { state: "paused", reason },
     fast_indexing: true,
+    light_lane: true,
     index_pace: "throttled",
   };
 }
@@ -141,6 +142,7 @@ function dedicatedView(
     auto_limits: DEDICATED_AUTO,
     background,
     fast_indexing: true,
+    light_lane: true,
     index_pace: "throttled",
   };
 }

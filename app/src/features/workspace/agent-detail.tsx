@@ -136,7 +136,9 @@ export function AgentDetail(props: AgentDetailProps) {
             if (runs == null) {
               return null;
             }
-            return agentCommandHintFor(runs, agentSig().id);
+            return agentCommandHintFor(runs, agentSig().id, {
+              runningLight: props.commandsStore?.runningLight(),
+            });
           };
           const providerLabel = () =>
             displayNameOf(agentSig().model.provider, props.providers ?? []);

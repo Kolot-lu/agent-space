@@ -18,7 +18,9 @@ export type ResourcesHarnessView =
   | "heavy"
   | "memLow"
   | "cpu"
-  | "toast";
+  | "toast"
+  /** A daemon from before the light lane: its view has no such field. */
+  | "old";
 
 /**
  * Fake-daemon Resources harness for interaction tests and screenshots.
@@ -26,9 +28,12 @@ export type ResourcesHarnessView =
 export function mountResourcesView(view: ResourcesHarnessView): void {
   function Harness() {
     const commandLog = signal("");
-    const kind = view === "toast" ? "personal" : view;
+    const kind = view === "toast" || view === "old" ? "personal" : view;
     const state = {
-      view: sampleResourceView(kind),
+      view: {
+        ...sampleResourceView(kind),
+        light_lane: view === "old" ? undefined : true,
+      },
       session:
         view === "manual"
           ? {

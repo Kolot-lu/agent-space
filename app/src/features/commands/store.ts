@@ -28,6 +28,7 @@ export function createCommandsStore() {
   const runs = signal<CommandRun[] | null>(null);
   const load = signal<SystemLoad | null>(null);
   const runningHeavy = signal(0);
+  const runningLight = signal(0);
   const limits = signal<CommandLimits | null>(null);
   const queuedCount = signal(0);
   const loading = signal(true);
@@ -43,6 +44,7 @@ export function createCommandsStore() {
   function applySnapshot(snapshot: SystemLoadSnapshot): void {
     load.set(snapshot.load);
     runningHeavy.set(snapshot.running_heavy);
+    runningLight.set(snapshot.running_light ?? 0);
     limits.set(snapshot.limits);
     queuedCount.set(snapshot.queued);
   }
@@ -66,6 +68,7 @@ export function createCommandsStore() {
     unsubLoad = onSystemLoad(client, (snapshot) => {
       load.set(snapshot.load);
       runningHeavy.set(snapshot.runningHeavy);
+      runningLight.set(snapshot.runningLight);
       limits.set(snapshot.limits);
     });
   }
@@ -186,6 +189,7 @@ export function createCommandsStore() {
     runs,
     load,
     runningHeavy,
+    runningLight,
     limits,
     queuedCount,
     loading,

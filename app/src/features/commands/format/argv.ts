@@ -39,10 +39,10 @@ export function shortArgv(argv: readonly string[]): string {
 /**
  * Plain-language queue wait reason.
  */
-export function formatQueueReason(reason: QueueReason): string {
+export function formatQueueReason(reason: QueueReason, runningLight = 0): string {
   switch (reason.type) {
     case "heavy_cap":
-      return `${reason.running} of ${reason.cap} heavy running`;
+      return `${reason.running} of ${reason.cap} heavy running${shortSuffix(runningLight)}`;
     case "memory":
       return `RAM ${reason.used_percent} %`;
     case "load":
@@ -100,4 +100,9 @@ export function formatEndedAt(finishedAt: number | undefined): string {
     return "";
   }
   return formatClockHm(finishedAt);
+}
+
+/** " +1 short" after a count of heavy commands, when short ones run beside them. */
+export function shortSuffix(runningLight: number): string {
+  return runningLight > 0 ? ` +${runningLight} short` : "";
 }

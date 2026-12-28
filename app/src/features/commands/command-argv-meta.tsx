@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import type { Agent, CommandRun, Project } from "../../generated";
 import { Chip } from "../../ui";
 import { repoNameForCwd } from "../repositories";
+import { BesideChip } from "./beside-chip";
 import { formatArgv } from "./format";
 import { agentName, projectName } from "./names";
 
@@ -43,6 +44,9 @@ export function CommandArgvMeta(props: CommandArgvMetaProps) {
         >
           {formatArgv(props.run.argv)}
         </Text>
+        <If when={props.run.light_lane === true}>
+          <BesideChip testID={`commands-beside-${props.run.id}`} />
+        </If>
       </View>
       <Text class="text-[12px] text-muted-foreground">
         {`${projectName(props.run.project, props.projects)} · ${agentName(props.run.agent, props.agents)}`}

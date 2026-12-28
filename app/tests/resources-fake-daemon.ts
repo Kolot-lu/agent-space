@@ -130,6 +130,12 @@ export function bindResourcesFakeDaemon(options: {
       pushChanged();
       return;
     }
+    if (command.type === "set_light_lane") {
+      state.view = { ...state.view, light_lane: command.enabled };
+      replyView(id);
+      pushChanged();
+      return;
+    }
     if (command.type === "use_automatic_limits") {
       const auto = state.view.auto_limits;
       state.view = {

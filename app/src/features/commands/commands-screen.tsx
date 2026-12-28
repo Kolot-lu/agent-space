@@ -137,6 +137,7 @@ export function CommandsScreen(props: CommandsScreenProps) {
             </Text>
           </If>
           <QueuedSection
+            runningLight={store.runningLight()}
             runs={groups().queued}
             projects={props.projects}
             agents={props.agents}
@@ -152,6 +153,7 @@ export function CommandsScreen(props: CommandsScreenProps) {
             projects={props.projects}
             agents={props.agents}
             heavyCap={store.limits()?.heavy_cap}
+            runningLight={store.runningLight()}
             onKill={openKill}
           />
           <FinishedSection

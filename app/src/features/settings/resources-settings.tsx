@@ -194,6 +194,10 @@ export function ResourcesSettings(props: ResourcesSettingsProps) {
               limitsMode={profile.view()?.limits_mode ?? null}
               custom={custom()}
               busy={profile.busy()}
+              lightLane={profile.view()?.light_lane}
+              onLightLane={(enabled) => {
+                void profile.chooseLightLane(enabled);
+              }}
               onPatch={patch}
               onSave={() => {
                 void save();

@@ -111,6 +111,8 @@ export type CommandSavedHandler = (run: CommandRun) => void;
 export type SystemLoadHandler = (snapshot: {
   readonly load: SystemLoadSnapshot["load"];
   readonly runningHeavy: number;
+  /** Short commands running beside the heavy ones. */
+  readonly runningLight: number;
   readonly limits: CommandLimits;
 }) => void;
 
@@ -140,6 +142,7 @@ export function onSystemLoad(
       handler({
         load: event.load,
         runningHeavy: event.running_heavy,
+        runningLight: event.running_light ?? 0,
         limits: event.limits,
       });
     }

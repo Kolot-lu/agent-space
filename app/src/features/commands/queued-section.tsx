@@ -11,6 +11,7 @@ export type QueuedSectionProps = {
   readonly agents?: readonly Agent[] | null;
   readonly onRunNext: (id: string) => void;
   readonly onCancel: (id: string) => void;
+  readonly runningLight?: number;
 };
 
 /**
@@ -58,7 +59,7 @@ export function QueuedSection(props: QueuedSectionProps) {
               const position = () => queued()?.position ?? 0;
               const why = () => {
                 const status = queued();
-                return status != null ? formatQueueReason(status.reason) : "";
+                return status != null ? formatQueueReason(status.reason, props.runningLight) : "";
               };
               const whyIsRam = () => queued()?.reason.type === "memory";
               return (

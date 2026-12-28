@@ -12,6 +12,8 @@ export type GuardView = {
   readonly level: GuardLevel;
   readonly ram: number;
   readonly heavyRunning: number;
+  /** Short commands running beside the heavy ones. */
+  readonly lightRunning: number;
   readonly warnAt: number;
   readonly actAt: number;
   readonly policy: MemoryPolicy;
@@ -58,7 +60,7 @@ export function isKillableHeavy(run: CommandRun): boolean {
 export function countRunningHeavy(runs: readonly CommandRun[]): number {
   let count = 0;
   for (const run of runs) {
-    if (run.status.type === "running" && isHeavyClass(run.class)) {
+    if (run.status.type === "running" && isHeavyClass(run.class) && run.light_lane !== true) {
       count += 1;
     }
   }
@@ -79,11 +81,15 @@ export function deriveGuardView(
   const actAt = limits?.act_ram_percent ?? DEFAULT_ACT_AT;
   const policy = limits?.memory_policy ?? "ask";
   const heavyRunning = countRunningHeavy(runs ?? []);
+  const lightRunning = (runs ?? []).filter(
+    (run) => run.status.type === "running" && run.light_lane === true,
+  ).length;
   if (load == null) {
     return {
       level: "ok",
       ram: 0,
       heavyRunning,
+      lightRunning,
       warnAt,
       actAt,
       policy,
@@ -92,7 +98,7 @@ export function deriveGuardView(
   const ram = load.ram_used_percent;
   const level: GuardLevel =
     ram >= actAt ? "act" : ram >= warnAt ? "warn" : "ok";
-  return { level, ram, heavyRunning, warnAt, actAt, policy };
+  return { level, ram, heavyRunning, lightRunning, warnAt, actAt, policy };
 }
 
 /**

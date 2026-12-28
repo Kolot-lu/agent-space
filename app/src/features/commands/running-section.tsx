@@ -8,6 +8,7 @@ import {
   formatElapsed,
   formatRssBytes,
   progressPercent,
+  shortSuffix,
 } from "./format";
 import { ProgressSummary } from "./progress-summary";
 
@@ -16,6 +17,8 @@ export type RunningSectionProps = {
   readonly projects?: readonly Project[] | null;
   readonly agents?: readonly Agent[] | null;
   readonly heavyCap?: number | null;
+  /** Short commands running beside the heavy ones: they hold no heavy slot. */
+  readonly runningLight?: number;
   readonly onKill: (run: CommandRun) => void;
 };
 
@@ -33,7 +36,8 @@ export function RunningSection(props: RunningSectionProps) {
     if (cap == null) {
       return "Live progress from parsers";
     }
-    return `${count()} of ${cap} heavy slots in use`;
+    const light = props.runningLight ?? 0;
+    return `${count() - light} of ${cap} heavy slots in use${shortSuffix(light)}`;
   };
 
   return (
