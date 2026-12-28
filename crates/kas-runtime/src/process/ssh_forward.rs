@@ -197,7 +197,16 @@ fn early_exit(tail: &[String]) -> RuntimeError {
             || line.contains("publickey")
             || line.contains("password")
     });
-    let hint = if needs_keys {
+    let hint = if tail.iter().any(|line| line.contains("has changed")) {
+        " The server's key differs from the saved one: make sure it is the right server before you \
+         replace the key."
+    } else if tail
+        .iter()
+        .any(|line| line.contains("Host key verification failed"))
+    {
+        " This server is not known to ssh yet: connect to it once with ssh in a terminal, confirm \
+         its key, then try again."
+    } else if needs_keys {
         " Password prompts are disabled: ssh needs a key or a running ssh agent."
     } else {
         ""
@@ -292,5 +301,23 @@ mod tests {
     fn early_exit_explains_missing_keys() {
         let err = early_exit(&["user@host: Permission denied (publickey).".into()]);
         assert!(err.to_string().contains("key or a running ssh agent"));
+    }
+
+    #[test]
+    fn early_exit_explains_an_unknown_server() {
+        let err = early_exit(&["Host key verification failed.".into()]).to_string();
+        assert!(err.contains("connect to it once"), "{err}");
+    }
+
+    #[test]
+    fn early_exit_never_suggests_accepting_a_changed_server_key() {
+        let err = early_exit(&[
+            "Host key for example.invalid has changed and you have requested strict checking."
+                .into(),
+            "Host key verification failed.".into(),
+        ])
+        .to_string();
+        assert!(err.contains("make sure it is the right server"), "{err}");
+        assert!(!err.contains("connect to it once"), "{err}");
     }
 }
