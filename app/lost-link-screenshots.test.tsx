@@ -18,9 +18,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       colorScheme,
     });
     await app.waitFor("id:feed-composer");
+    const shows = (part: string) => app.texts().map(String).some((t) => t.includes(part));
+    await app.waitUntil(() => shows("shop-api prompt 3 of 3") && shows("shop-api step 3 of 40"));
     await app.press("id:link-cut");
     await app.type("id:feed-composer", "Ship the checkout fix first");
-    await app.waitUntil(() => app.texts().map(String).some((t) => t.includes("is not connected")));
+    await app.waitUntil(() => shows("is not connected"));
     await app.screenshot(`${DIR}/not-connected-feed-${colorScheme}.png`);
   });
 }

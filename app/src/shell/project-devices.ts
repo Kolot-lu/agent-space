@@ -29,13 +29,17 @@ export function createProjectDevices(deps: ProjectDevicesDeps) {
     deviceByProject.set({ ...deviceByProject(), [project.id]: device });
   }
 
-  /** Lists projects of every online device; one failing device never hides the others. */
+  /**
+   * Lists projects of every online device; one failing device never hides the others. A
+   * device that cannot be asked keeps the projects read before, so an open one stays open.
+   */
   async function loadAll(): Promise<void> {
     latest += 1;
     const run = latest;
     deps.projectsLoading.set(true);
     deps.projectsError.set(null);
-    const online = deps.entries().filter((e) => e.state === "online");
+    const entries = deps.entries();
+    const online = entries.filter((e) => e.state === "online");
     const results = await Promise.all(
       online.map(async (entry) => {
         const client = deps.clientOf(entry.id);
@@ -57,6 +61,15 @@ export function createProjectDevices(deps: ProjectDevicesDeps) {
     for (const result of results) {
       for (const project of result.projects) {
         map[project.id] = result.entry.id;
+        all.push(project);
+      }
+    }
+    const answered = new Set(results.filter((r) => r.error == null).map((r) => r.entry.id));
+    for (const project of deps.projects() ?? []) {
+      const device = deviceOf(project.id);
+      const away = entries.some((e) => !e.local && e.id === device) && !answered.has(device);
+      if (away && map[project.id] == null) {
+        map[project.id] = device;
         all.push(project);
       }
     }

@@ -2,8 +2,8 @@ import { View, mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
 import { createFakeSidecar } from "../src/api";
 import { sampleSnapshot } from "../src/features/commands";
-import { SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspace";
-import type { Command, CommandOutput, Project } from "../src/generated";
+import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspace";
+import type { AgentEvent, AgentId, Command, CommandOutput, FeedEntryDto, Project } from "../src/generated";
 import { createAppSession } from "../src/shell/app-session";
 import { AppShell } from "../src/shell/app-shell";
 import { createFakeDevice, type FakeDevice } from "../src/shell/devices/fake-device";
@@ -25,13 +25,40 @@ const REMOTE_PROJECT: Project = {
   repos: [],
 };
 
+/** A short history, newest first as the daemon pages it. */
+function history(project: Project): FeedEntryDto[] {
+  return [3, 2, 1].map((step) => ({
+    id: `30000000-0000-4000-8000-00000000000${step}`,
+    project: project.id,
+    at: Date.UTC(2026, 0, 1, 12, step),
+    kind: { kind: "status" },
+    text: `${project.name} step ${step} of 40`,
+  }));
+}
+
+/** What the coordinator has said so far. */
+function transcript(project: Project, agent: AgentId, after: number): AgentEvent[] {
+  return [1, 2, 3]
+    .filter((seq) => seq > after)
+    .map((seq) => ({
+      agent_id: agent,
+      seq,
+      at: Date.UTC(2026, 0, 1, 12, 10 + seq),
+      kind: { type: "user_message", text: `${project.name} prompt ${seq} of 3` },
+    }));
+}
+
 function daemon(own: Project, ram: number) {
   return (command: Command): CommandOutput => {
     switch (command.type) {
       case "list_projects":
         return { type: "projects", projects: [own] };
+      case "list_agents":
+        return { type: "agents", agents: SAMPLE_AGENTS.map((a) => ({ ...a, project_id: own.id })) };
+      case "tail_events":
+        return { type: "agent_events", events: transcript(own, command.agent, command.after_seq) };
       case "list_feed":
-        return { type: "feed", entries: [] };
+        return { type: "feed", entries: history(own) };
       case "get_system_load":
         return { type: "system_load", snapshot: sampleSnapshot({ ram, cpu: 7, heavy: 2, queued: 0 }) };
       default:
@@ -115,6 +142,13 @@ export function mountLostLink(open: "remote" | "local"): void {
               remote!.welcome();
             }}
           />
+          <Button
+            label="Open local"
+            size="sm"
+            testID="link-open-local"
+            onPress={() => session.openProject(LOCAL_PROJECT)}
+          />
+          <Button label="Reload list" size="sm" testID="link-reload" onPress={session.refreshProjects} />
           <Button
             label="Open remote"
             size="sm"

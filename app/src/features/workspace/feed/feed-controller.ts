@@ -1,5 +1,6 @@
 import { cleanup, computed, effect, signal, untracked } from "nsh";
 import {
+  createLastRead,
   errorMessage,
   listFeed,
   listReports,
@@ -19,6 +20,10 @@ import {
   sortFeedByTime,
   upsertById,
 } from "./feed-helpers";
+
+type History = { entries: FeedEntryDto[]; reports: ReportDto[]; hasMore: boolean };
+
+const lastHistory = createLastRead<History>();
 
 /**
  * Project feed store: initial pages, live merge, load older.
@@ -141,7 +146,14 @@ export function createFeedController(options: {
   const projectId = computed(() => options.project().id);
 
   effect(() => {
-    projectId();
+    if (loaded()) {
+      const history = { entries: entries(), reports: reports(), hasMore: hasMore() };
+      lastHistory.set(untracked(() => options.client()), untracked(projectId), history);
+    }
+  });
+
+  effect(() => {
+    const id = projectId();
     const client = options.client();
     let stale = false;
     // Reset and load after this run: the effect must not write signals itself.
@@ -149,10 +161,12 @@ export function createFeedController(options: {
       if (stale) {
         return;
       }
-      loaded.set(false);
-      entries.set([]);
-      reports.set([]);
-      hasMore.set(false);
+      // What was read before stays on screen until the daemon answers again.
+      const read = lastHistory.get(client, id);
+      loaded.set(read != null);
+      entries.set(read?.entries ?? []);
+      reports.set(read?.reports ?? []);
+      hasMore.set(read?.hasMore ?? false);
       void loadAll();
     });
     const unsubscribe = client.subscribe(applyEvent);

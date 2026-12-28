@@ -7,7 +7,7 @@ import type {
   Project,
   Task,
 } from "../../generated";
-import { watchLink } from "../../api";
+import { createLastRead, watchLink } from "../../api";
 import { loadWhen } from "../../ui";
 import { createChangesSection } from "../changesets";
 import { countUnreadMessages } from "../messages";
@@ -41,12 +41,15 @@ import { createWorkspaceNav } from "./workspace-nav";
 
 export type { WorkspaceScreenProps } from "./workspace-screen-props";
 
+const lastAgents = createLastRead<{ agents: Agent[]; removed: Agent[] }>();
+
 /**
  * Project workspace: Feed, Tasks, Messages, agents sidebar, agent detail.
  */
 export function WorkspaceScreen(props: WorkspaceScreenProps) {
-  const agents = signal<Agent[] | null>(null);
-  const removed = signal<Agent[]>([]);
+  const read = untracked(() => lastAgents.get(props.client, props.project.id));
+  const agents = signal<Agent[] | null>(read?.agents ?? null);
+  const removed = signal<Agent[]>(read?.removed ?? []);
   /** Present and removed agents, for naming who did something. */
   const roster = computed(() => [...(agents() ?? []), ...removed()]);
   const removing = signal<Agent | null>(null);
@@ -148,6 +151,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         catalog.loadProviders().catch(() => undefined),
       ]),
   );
+
+  effect(() => {
+    const list = agents();
+    const gone = removed();
+    const id = projectId();
+    // Right after a project or client change the list is still the previous one's.
+    if (list != null && list.every((agent) => agent.project_id === id)) {
+      lastAgents.set(untracked(() => props.client), id, { agents: list, removed: gone });
+    }
+  });
 
   const openSettingsSection = (section: ProjectSettingsSection): void => {
     requestedSettingsSection.set(section);
