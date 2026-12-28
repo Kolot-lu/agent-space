@@ -35,6 +35,7 @@ mod skills;
 mod sleep;
 mod stats;
 mod storage;
+mod task_read;
 mod templates;
 mod tooling;
 mod usage;

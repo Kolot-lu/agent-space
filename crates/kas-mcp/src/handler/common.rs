@@ -144,22 +144,6 @@ impl McpHandler {
         })
     }
 
-    /// Lists tasks in the caller's project.
-    #[tool(description = "List tasks in the project")]
-    async fn list_tasks(
-        &self,
-        ctx: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
-        Ok(map_app_list(
-            self.app
-                .tasks()
-                .list(caller_from_ctx(&ctx, &self.tokens)?.project_id)
-                .await,
-            "(no tasks)",
-            crate::format::format_task,
-        ))
-    }
-
     /// Returns the caller's agent id and toolset (identity check).
     #[tool(description = "Return caller agent id and toolset from the bearer token")]
     async fn whoami(&self, ctx: RequestContext<RoleServer>) -> Result<CallToolResult, McpError> {

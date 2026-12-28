@@ -6,7 +6,7 @@ use serde::Deserialize;
 /// `cancel_merge` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct CancelMergeArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
 }
 

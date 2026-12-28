@@ -1,10 +1,11 @@
 //! `get_task_context`: coordinator any project task, worker only the assigned task.
 
 use crate::auth::ToolsetKind;
-use crate::format::{app_err, text_err, text_ok};
+use crate::format::{app_err, bad_args, text_err, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::task_ref::{match_task, task_id};
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_task_id, project_scope};
+use crate::resolve::{caller_from_ctx, project_scope};
 use crate::tools::args::GetTaskContextArgs;
 use kas_app::AppError;
 use kas_domain::{AgentId, ProjectId, Task, TaskId, current_task};
@@ -81,7 +82,7 @@ async fn coordinator_task(
     let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(Err(text_err("task_id is required")));
     };
-    let id = parse_task_id(raw)?;
+    let id = task_id(app, project, raw).await?;
     match app
         .tasks()
         .get(kas_app::ProjectScope::Project(project), id)
@@ -108,7 +109,7 @@ async fn worker_task(
             .map(Task::id)
             .ok_or_else(|| text_ok("no open task")));
     };
-    let id = parse_task_id(raw)?;
+    let id = match_task(raw, &tasks).map_err(bad_args)?;
     if !tasks
         .iter()
         .any(|task| task.id() == id && task.assignee() == Some(agent))

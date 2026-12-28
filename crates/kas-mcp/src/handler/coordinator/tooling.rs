@@ -4,8 +4,9 @@ use super::settings_text::format_item_results;
 use super::tooling_text::{format_request, format_servers, format_skills};
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::task_ref::task_id;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{parse_task_id, project_scope, require_coord_caller};
+use crate::resolve::{project_scope, require_coord_caller};
 use kas_app::McpRequest;
 use kas_domain::{ChangeAuthor, ChangeKind, RoleFilter, RoleName, SkillName};
 use schemars::JsonSchema;
@@ -173,7 +174,7 @@ impl McpHandler {
         let Some(changesets) = self.app.changesets() else {
             return Ok(text_err(SETTINGS_UNAVAILABLE));
         };
-        let task = parse_task_id(&args.task)?;
+        let task = task_id(&self.app, project, &args.task).await?;
         let skill = SkillName::new(args.skill.trim())
             .map_err(|err| McpError::invalid_params(err.to_string(), None))?;
         match changesets

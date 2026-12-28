@@ -4,10 +4,11 @@ use super::helpers::{format_task_review, map_approve_outcome, map_formatted_task
 use super::review_text::format_done_merges;
 use crate::format::{app_err, map_app_result, text_err, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::task_ref::task_id;
 use crate::handler::tool_prelude::*;
 use crate::resolve::{
-    parse_agent_id, parse_role_name, parse_task_command, parse_task_id, parse_task_title,
-    project_scope, require_coord_caller,
+    parse_agent_id, parse_role_name, parse_task_command, parse_task_title, project_scope,
+    require_coord_caller,
 };
 use crate::tools::args::{
     AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs, UpdateTaskArgs,
@@ -67,7 +68,7 @@ impl McpHandler {
         Parameters(args): Parameters<UpdateTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_task_id(&args.task)?;
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
         let command = parse_task_command(&args.command)?;
         let scope = project_scope(&caller);
         if args.close_without_merge && command != TaskCommand::Approve {
@@ -123,7 +124,7 @@ impl McpHandler {
         Parameters(args): Parameters<EditTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = coord_writer!(self, ctx);
-        let id = parse_task_id(&args.task)?;
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
         let title = args.title.as_deref().map(parse_task_title).transpose()?;
         if title.is_none() && args.description.is_none() {
             return Ok(text_err("give a title, a description or both"));
@@ -148,7 +149,7 @@ impl McpHandler {
         Parameters(args): Parameters<GetTaskReviewArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let id = parse_task_id(&args.task)?;
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
         Ok(map_app_result(
             self.app.review().get(project_scope(&caller), id).await,
             |review| text_ok(format_task_review(&review)),
@@ -163,7 +164,7 @@ impl McpHandler {
         Parameters(args): Parameters<AssignTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = coord_writer!(self, ctx);
-        let id = parse_task_id(&args.task)?;
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
         let assignee = match args
             .agent
             .as_deref()

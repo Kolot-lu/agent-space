@@ -97,3 +97,43 @@ fn limit_wait_without_a_session_says_asleep() {
     let live = format_agent_with_limits(&agent, &[], UtcOffset::UTC, SessionNote::None);
     assert!(live.contains("status=waiting_limit "), "{live}");
 }
+
+fn task_with_id(id: &str, title: &str) -> kas_domain::Task {
+    use std::str::FromStr;
+    kas_domain::Task::new(
+        kas_domain::TaskId::from_str(id).expect("task id"),
+        kas_domain::ProjectId::from_str("00000000-0000-0000-0000-000000000002").expect("project"),
+        kas_domain::TaskTitle::new(title).expect("title"),
+        kas_domain::TaskSpec::default(),
+        kas_domain::RoleName::new("worker").expect("role"),
+    )
+}
+
+#[test]
+fn a_short_task_id_is_the_shortest_start_no_other_task_shares() {
+    use super::task_list::short_task_ids;
+    use crate::handler::task_ref::match_task;
+
+    let tasks = [
+        task_with_id("01a2b8a3-2c71-71fe-952d-a73c435b65b7", "Twin"),
+        task_with_id("01a2b8a3-2c72-7000-8000-000000000001", "Other twin"),
+        task_with_id("01a2ffff-0000-7000-8000-000000000002", "Alone"),
+    ];
+    let short = short_task_ids(&tasks, 8);
+    let shown: Vec<&str> = tasks
+        .iter()
+        .map(|task| short[&task.id()].as_str())
+        .collect();
+    assert_eq!(shown, ["01a2b8a3-2c71", "01a2b8a3-2c72", "01a2ffff"]);
+    for (task, id) in tasks.iter().zip(&shown) {
+        assert_eq!(match_task(id, &tasks), Ok(task.id()));
+    }
+    assert_eq!(match_task("01A2FFFF", &tasks), Ok(tasks[2].id()));
+
+    let several = match_task("01a2b8a3", &tasks).expect_err("two tasks");
+    assert!(several.contains("is not unique"), "{several}");
+    assert!(several.contains("\"Twin\""), "{several}");
+    assert!(several.contains("\"Other twin\""), "{several}");
+    let short_one = match_task("01a2", &tasks).expect_err("too short");
+    assert!(short_one.starts_with("invalid task id"), "{short_one}");
+}

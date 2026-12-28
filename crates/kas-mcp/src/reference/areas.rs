@@ -19,7 +19,7 @@ pub(super) const OTHER: (&str, &str) = ("Other tools", "Tools not yet assigned t
 pub(super) const AREAS: &[Area] = &[
     Area {
         title: "Session and messaging",
-        intro: "Identify the caller, list agents and tasks, exchange messages and load skills.",
+        intro: "Identify the caller, list agents, exchange messages and load skills.",
         routers: &[McpHandler::common_router],
     },
     Area {
@@ -33,8 +33,9 @@ pub(super) const AREAS: &[Area] = &[
     },
     Area {
         title: "Tasks",
-        intro: "Create, assign and follow tasks; detect overlapping work.",
+        intro: "Read, create, assign and follow tasks; detect overlapping work.",
         routers: &[
+            McpHandler::task_read_router,
             McpHandler::coord_tasks_router,
             McpHandler::coord_overlaps_router,
         ],

@@ -24,10 +24,43 @@ pub(crate) struct CreateTaskArgs {
     pub estimate: Option<serde_json::Value>,
 }
 
+/// `list_tasks` arguments.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub(crate) struct ListTasksArgs {
+    /// `open` (the default), `all`, or one status.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// Phase id or name.
+    #[serde(default)]
+    pub phase: Option<String>,
+    /// Role name.
+    #[serde(default)]
+    pub role: Option<String>,
+    /// Agent name or id, or `none` for tasks nobody has.
+    #[serde(default)]
+    pub assignee: Option<String>,
+    /// Words to find in the title or description.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// Tasks per page: 30 by default, at most 100.
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// The id the previous page ended with.
+    #[serde(default)]
+    pub after: Option<String>,
+}
+
+/// `get_task` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct GetTaskArgs {
+    /// Task id, in full or its first 8 characters or more.
+    pub task: String,
+}
+
 /// `update_task` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct UpdateTaskArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
     /// Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock,
     /// cancel, reopen.
@@ -44,7 +77,7 @@ pub(crate) struct UpdateTaskArgs {
 /// `edit_task` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct EditTaskArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
     /// New title; left out, the title stays.
     #[serde(default)]
@@ -57,21 +90,21 @@ pub(crate) struct EditTaskArgs {
 /// `get_task_review` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetTaskReviewArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
 }
 
 /// `list_checkpoints` / `create_checkpoint` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct CheckpointTaskArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
 }
 
 /// `create_checkpoint` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct CreateCheckpointArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
     /// Checkpoint label (1..=200 characters after trim).
     pub label: String,
@@ -80,7 +113,7 @@ pub(crate) struct CreateCheckpointArgs {
 /// `get_checkpoint_diff` / `rollback_task` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct CheckpointNumberArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
     /// Checkpoint number.
     pub number: u32,
@@ -89,7 +122,7 @@ pub(crate) struct CheckpointNumberArgs {
 /// `assign_task` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct AssignTaskArgs {
-    /// Task id (uuid).
+    /// Task id, or its first 8 characters or more.
     pub task: String,
     /// Agent id to assign, or empty/omit to clear.
     #[serde(default)]

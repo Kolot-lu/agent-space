@@ -8,7 +8,7 @@ use serde::Deserialize;
 pub(crate) struct NoteArgs {
     /// Progress note text.
     pub note: String,
-    /// Task id (uuid) the note is about. Defaults to your current task.
+    /// Task id the note is about. Defaults to your current task.
     #[serde(default)]
     pub task: Option<String>,
 }
@@ -18,7 +18,7 @@ pub(crate) struct NoteArgs {
 pub(crate) struct CompleteTaskArgs {
     /// Summary of the work done.
     pub summary: String,
-    /// Task id (uuid) to complete. Defaults to your current task.
+    /// Task id to complete. Defaults to your current task.
     #[serde(default)]
     pub task: Option<String>,
     /// Optional files changed (informational).

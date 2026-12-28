@@ -5,8 +5,9 @@ use crate::format::{app_err, format_task, map_app_result, text_err, text_lines_o
 use crate::handler::McpHandler;
 use crate::handler::forge_text::{ForgeNames, format_task_links};
 use crate::handler::question_fmt::format_ask_result;
+use crate::handler::task_ref::task_id;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{parse_task_id, require_worker_caller};
+use crate::resolve::require_worker_caller;
 use crate::tools::args::{AskCoordinatorArgs, CompleteTaskArgs, NoteArgs};
 use kas_app::AppError;
 use kas_domain::{
@@ -64,7 +65,7 @@ impl McpHandler {
         Parameters(args): Parameters<NoteArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_worker_caller(&ctx, &self.tokens)?;
-        let named = parse_named_task(args.task.as_deref())?;
+        let named = named_task(&self.app, caller.project_id, args.task.as_deref()).await?;
         let (note, hint) = match progress_note(&self.app, &caller, named, args.note).await {
             Ok(noted) => noted,
             Err(err) => return Ok(app_err(&err)),
@@ -105,7 +106,7 @@ impl McpHandler {
         let Some(reports) = self.app.reports() else {
             return Ok(crate::format::text_err("reports are not available"));
         };
-        let named = parse_named_task(args.task.as_deref())?;
+        let named = named_task(&self.app, caller.project_id, args.task.as_deref()).await?;
         let learnings = args.learnings.clone();
         let done = match reports
             .complete_task(
@@ -175,11 +176,15 @@ impl McpHandler {
     }
 }
 
-fn parse_named_task(raw: Option<&str>) -> Result<Option<TaskId>, McpError> {
-    raw.map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(parse_task_id)
-        .transpose()
+async fn named_task(
+    app: &crate::app::McpApp,
+    project: kas_domain::ProjectId,
+    raw: Option<&str>,
+) -> Result<Option<TaskId>, McpError> {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(raw) => task_id(app, project, raw).await.map(Some),
+        None => Ok(None),
+    }
 }
 
 /// The note, headed by the task it is about, and a hint for the reply. Reporting on a todo task

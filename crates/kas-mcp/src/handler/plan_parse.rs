@@ -2,7 +2,7 @@
 
 use crate::format::bad_args;
 use crate::resolve::{
-    parse_memory_record_id, parse_phase_id, parse_plan_node_id, parse_task_id, resolve_prefixed_id,
+    parse_memory_record_id, parse_phase_id, parse_plan_node_id, resolve_prefixed_id,
 };
 use kas_app::TaskPlanInput;
 use kas_domain::{
@@ -73,13 +73,6 @@ pub(crate) fn resolve_node(raw: &str, ids: &[PlanNodeId]) -> Result<PlanNodeId, 
 
 pub(crate) fn resolve_phase(raw: &str, ids: &[PhaseId]) -> Result<PhaseId, String> {
     resolve_prefixed_id(raw, parse_phase_id, ids, "phase")
-}
-
-pub(crate) fn resolve_task(
-    raw: &str,
-    ids: &[kas_domain::TaskId],
-) -> Result<kas_domain::TaskId, String> {
-    resolve_prefixed_id(raw, parse_task_id, ids, "task")
 }
 
 pub(crate) fn node_input(

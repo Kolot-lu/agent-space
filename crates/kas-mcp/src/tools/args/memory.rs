@@ -53,7 +53,7 @@ pub(crate) struct GetMemoryRecordArgs {
 /// `get_task_context` arguments.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 pub(crate) struct GetTaskContextArgs {
-    /// Task id (uuid). Required for the coordinator; workers default to their assigned task.
+    /// Task id, or its first 8 characters or more. Required for the coordinator; workers default to their assigned task.
     #[serde(default)]
     pub task_id: Option<String>,
 }
@@ -69,7 +69,7 @@ pub(crate) enum RememberLinkArgs {
     },
     /// Linked task.
     Task {
-        /// Task id (uuid).
+        /// Task id, or its first 8 characters or more.
         task: String,
     },
     /// Linked memory record.

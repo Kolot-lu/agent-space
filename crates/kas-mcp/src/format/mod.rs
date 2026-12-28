@@ -13,6 +13,7 @@ mod result;
 mod rules;
 mod storage;
 mod summary;
+mod task_list;
 
 #[cfg(test)]
 mod tests;
@@ -47,6 +48,7 @@ pub(crate) use summary::{
     format_icon, format_message, format_message_full, format_message_page, format_permission,
     format_project_overview, format_task,
 };
+pub(crate) use task_list::{format_task_card, format_task_line, short_task_ids};
 
 /// MCP text form of a mailbox sender: `agent:<id>`, `user` or `system`.
 pub(crate) fn format_sender(sender: &kas_domain::Sender) -> String {

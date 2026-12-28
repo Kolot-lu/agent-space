@@ -41,6 +41,8 @@ mod rules;
 mod secrets;
 mod settings_parse;
 mod storage;
+mod task_read;
+pub(crate) mod task_ref;
 mod worker;
 mod worker_review;
 
@@ -78,6 +80,7 @@ impl McpHandler {
     /// Tool router of the worker toolset.
     pub(crate) fn worker_tool_router() -> ToolRouter<Self> {
         Self::common_router()
+            + Self::task_read_router()
             + Self::attachments_router()
             + Self::memory_router()
             + Self::memory_write_router()
@@ -115,6 +118,7 @@ impl McpHandler {
     /// Tool router of the coordinator toolset.
     pub(crate) fn coordinator_tool_router() -> ToolRouter<Self> {
         Self::common_router()
+            + Self::task_read_router()
             + Self::attachments_router()
             + Self::memory_router()
             + Self::memory_write_router()

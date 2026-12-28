@@ -3,8 +3,9 @@
 use super::helpers::{format_checkpoint_diff, format_rollback_outcome, format_task_checkpoints};
 use crate::format::{app_err, map_app_result, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::task_ref::task_id;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{parse_task_id, project_scope, require_coord_caller};
+use crate::resolve::{project_scope, require_coord_caller};
 use crate::tools::args::{CheckpointNumberArgs, CheckpointTaskArgs, CreateCheckpointArgs};
 use kas_domain::TaskId;
 
@@ -17,7 +18,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointTaskArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (scope, id) = coord_task(self, &ctx, &args.task)?;
+        let (scope, id) = coord_task(self, &ctx, &args.task).await?;
         Ok(map_app_result(
             self.app.checkpoints().list(scope, id).await,
             |checkpoints| text_ok(format_task_checkpoints(&checkpoints)),
@@ -31,7 +32,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CreateCheckpointArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let opened = coord_task(self, &ctx, &args.task)?;
+        let opened = coord_task(self, &ctx, &args.task).await?;
         let (scope, id) = opened;
         Ok(map_app_result(
             self.app.checkpoints().create(scope, id, args.label).await,
@@ -51,7 +52,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointNumberArgs>,
     ) -> Result<CallToolResult, McpError> {
-        match coord_task(self, &ctx, &args.task) {
+        match coord_task(self, &ctx, &args.task).await {
             Ok((scope, id)) => Ok(map_app_result(
                 self.app.checkpoints().diff(scope, id, args.number).await,
                 |files| text_ok(format_checkpoint_diff(&files)),
@@ -67,7 +68,7 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
         Parameters(args): Parameters<CheckpointNumberArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let (scope, id) = coord_task(self, &ctx, &args.task)?;
+        let (scope, id) = coord_task(self, &ctx, &args.task).await?;
         match self
             .app
             .checkpoints()
@@ -80,11 +81,12 @@ impl McpHandler {
     }
 }
 
-fn coord_task(
+async fn coord_task(
     handler: &McpHandler,
     ctx: &RequestContext<RoleServer>,
     raw: &str,
 ) -> Result<(kas_app::ProjectScope, TaskId), McpError> {
     let caller = require_coord_caller(ctx, &handler.tokens)?;
-    Ok((project_scope(&caller), parse_task_id(raw)?))
+    let id = task_id(&handler.app, caller.project_id, raw).await?;
+    Ok((project_scope(&caller), id))
 }

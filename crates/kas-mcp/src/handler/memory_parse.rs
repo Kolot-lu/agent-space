@@ -1,9 +1,11 @@
 //! Parse memory tool arguments into domain types.
 
+use super::task_ref::task_id;
+use crate::app::McpApp;
 use crate::format::bad_args;
-use crate::resolve::{parse_memory_record_id, parse_task_id};
+use crate::resolve::parse_memory_record_id;
 use crate::tools::args::RememberLinkArgs;
-use kas_domain::{MemoryKind, MemoryQuery, RecordLink, SearchKind};
+use kas_domain::{MemoryKind, MemoryQuery, ProjectId, RecordLink, SearchKind};
 use rmcp::ErrorData as McpError;
 
 /// Parses `remember` kind. `rule` is refused with a tool-level message.
@@ -72,16 +74,20 @@ pub(crate) fn memory_query(
 }
 
 /// Parses `remember` links.
-pub(crate) fn parse_record_links(raw: &[RememberLinkArgs]) -> Result<Vec<RecordLink>, McpError> {
-    raw.iter().map(parse_record_link).collect()
-}
-
-fn parse_record_link(raw: &RememberLinkArgs) -> Result<RecordLink, McpError> {
-    match raw {
-        RememberLinkArgs::Path { path } => Ok(RecordLink::Path(path.clone())),
-        RememberLinkArgs::Task { task } => Ok(RecordLink::Task(parse_task_id(task)?)),
-        RememberLinkArgs::Record { record } => {
-            Ok(RecordLink::Record(parse_memory_record_id(record)?))
-        }
+pub(crate) async fn parse_record_links(
+    app: &McpApp,
+    project: ProjectId,
+    raw: &[RememberLinkArgs],
+) -> Result<Vec<RecordLink>, McpError> {
+    let mut links = Vec::with_capacity(raw.len());
+    for link in raw {
+        links.push(match link {
+            RememberLinkArgs::Path { path } => RecordLink::Path(path.clone()),
+            RememberLinkArgs::Task { task } => RecordLink::Task(task_id(app, project, task).await?),
+            RememberLinkArgs::Record { record } => {
+                RecordLink::Record(parse_memory_record_id(record)?)
+            }
+        });
     }
+    Ok(links)
 }

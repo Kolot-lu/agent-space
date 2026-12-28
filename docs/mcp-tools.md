@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 121 tools. Worker toolset: 45 tools.
+Coordinator toolset: 122 tools. Worker toolset: 46 tools.
 
 ## Areas
 
@@ -38,7 +38,7 @@ Coordinator toolset: 121 tools. Worker toolset: 45 tools.
 
 ## Session and messaging
 
-Identify the caller, list agents and tasks, exchange messages and load skills.
+Identify the caller, list agents, exchange messages and load skills.
 
 ### get_skill
 
@@ -55,14 +55,6 @@ Load an assigned skill by name (body and file list)
 Roles: coordinator, worker.
 
 List agents in the project (status, role, tokens)
-
-No parameters.
-
-### list_tasks
-
-Roles: coordinator, worker.
-
-List tasks in the project
 
 No parameters.
 
@@ -129,7 +121,7 @@ Complete your current task (or `task`) and report to the coordinator
 | `files_changed` | array of string | no | Optional files changed (informational). |
 | `learnings` | array of string | no | Optional learnings (informational). |
 | `summary` | string | yes | Summary of the work done. |
-| `task` | string | no | Task id (uuid) to complete. Defaults to your current task. |
+| `task` | string | no | Task id to complete. Defaults to your current task. |
 
 ### get_my_settings
 
@@ -156,7 +148,7 @@ Report progress on your current task (or `task`): sends a note to the coordinato
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `note` | string | yes | Progress note text. |
-| `task` | string | no | Task id (uuid) the note is about. Defaults to your current task. |
+| `task` | string | no | Task id the note is about. Defaults to your current task. |
 
 ### submit_review
 
@@ -183,7 +175,7 @@ Stop waiting for a question you asked; if nobody else waits it is cancelled. joi
 
 ## Tasks
 
-Create, assign and follow tasks; detect overlapping work.
+Read, create, assign and follow tasks; detect overlapping work.
 
 ### assign_task
 
@@ -194,7 +186,7 @@ Assign a task to an agent (or clear assignee)
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agent` | string | no | Agent id to assign, or empty/omit to clear. |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### create_task
 
@@ -220,7 +212,7 @@ Change the title and/or description of a task that is not done. A field that is 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `description` | string | no | New description; left out, the description stays. |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 | `title` | string | no | New title; left out, the title stays. |
 
 ### get_overlaps
@@ -231,6 +223,16 @@ List overlapping active tasks and the shared paths
 
 No parameters.
 
+### get_task
+
+Roles: coordinator, worker.
+
+Read one task of the project: title, status, role, assignee, phase and description. Any task, not only your own; no messages or diffs.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | string | yes | Task id, in full or its first 8 characters or more. |
+
 ### get_task_review
 
 Roles: coordinator.
@@ -239,7 +241,23 @@ Get a short review summary for a task (branch, files, conflicts)
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
+
+### list_tasks
+
+Roles: coordinator, worker.
+
+List tasks: open ones by default, 30 a page. Filters: status (open, all, todo, in_progress, review, done, blocked, cancelled), phase (id or name), role, assignee (name, id or none), text (in title or description). limit up to 100; after=<id> gives the next page. The short ids work in every tool that takes a task.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `after` | string | no | The id the previous page ended with. |
+| `assignee` | string | no | Agent name or id, or `none` for tasks nobody has. |
+| `limit` | integer | no | Tasks per page: 30 by default, at most 100. |
+| `phase` | string | no | Phase id or name. |
+| `role` | string | no | Role name. |
+| `status` | string | no | `open` (the default), `all`, or one status. |
+| `text` | string | no | Words to find in the title or description. |
 
 ### update_task
 
@@ -252,7 +270,7 @@ Update a task with a workflow command (start, submit_for_review, approve, reques
 | `close_without_merge` | boolean | no | With `approve`: mark the task done without merging its branch. |
 | `command` | string | yes | Workflow command: start, `submit_for_review`, approve, `request_changes`, block, unblock, cancel, reopen. |
 | `comment` | string | no | Required when `command` is `request_changes` (1..=4000 characters after trim). With `cancel`, the optional reason (up to 500 characters). |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ## Plan
 
@@ -741,7 +759,7 @@ Task context pack (task_id required for coordinator; worker defaults to own task
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `task_id` | string | no | Task id (uuid). Required for the coordinator; workers default to their assigned task. |
+| `task_id` | string | no | Task id, or its first 8 characters or more. Required for the coordinator; workers default to their assigned task. |
 
 ### remember
 
@@ -878,7 +896,7 @@ Cancel a task's merge-queue entries (coordinator only)
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### get_forge_status
 
@@ -948,7 +966,7 @@ Create a checkpoint snapshot for a task worktree
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `label` | string | yes | Checkpoint label (1..=200 characters after trim). |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### get_checkpoint_diff
 
@@ -959,7 +977,7 @@ Show files changed since a checkpoint (vs current worktree)
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `number` | integer | yes | Checkpoint number. |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### list_checkpoints
 
@@ -969,7 +987,7 @@ List checkpoints for a task (newest first; marks current)
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ### rollback_task
 
@@ -980,7 +998,7 @@ Roll a task worktree back to a checkpoint (takes a backup first)
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `number` | integer | yes | Checkpoint number. |
-| `task` | string | yes | Task id (uuid). |
+| `task` | string | yes | Task id, or its first 8 characters or more. |
 
 ## Commands
 

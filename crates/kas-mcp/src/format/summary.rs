@@ -122,7 +122,7 @@ pub(crate) fn format_icon(icon: &kas_domain::ProjectIcon) -> String {
     }
 }
 
-fn format_task_status(status: &TaskStatus) -> String {
+pub(super) fn format_task_status(status: &TaskStatus) -> String {
     match status {
         TaskStatus::Todo => "todo".into(),
         TaskStatus::InProgress => "in_progress".into(),

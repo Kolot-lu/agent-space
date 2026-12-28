@@ -22,7 +22,7 @@ impl McpHandler {
             Ok(kind) => kind,
             Err(message) => return Ok(text_err(message)),
         };
-        let links = parse_record_links(&args.links)?;
+        let links = parse_record_links(&self.app, caller.project_id, &args.links).await?;
         Ok(map_app_result(
             self.app
                 .memory()

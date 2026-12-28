@@ -2,8 +2,9 @@
 
 use crate::format::{app_err, map_app_result, text_ok};
 use crate::handler::McpHandler;
+use crate::handler::task_ref::task_id;
 use crate::handler::tool_prelude::*;
-use crate::resolve::{caller_from_ctx, parse_task_id, require_coord_caller};
+use crate::resolve::{caller_from_ctx, require_coord_caller};
 use crate::tools::args::{CancelMergeArgs, RetryMergeArgs, SetMergeChecksArgs};
 use kas_domain::{AgentId, MergeCheck, MergeEntry, MergeEntryId, RepoId, TaskId};
 
@@ -42,7 +43,7 @@ impl McpHandler {
         Parameters(args): Parameters<CancelMergeArgs>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_coord_caller(&ctx, &self.tokens)?;
-        let task = parse_task_id(&args.task)?;
+        let task = task_id(&self.app, caller.project_id, &args.task).await?;
         if let Err(err) = own_task(self, caller.project_id, task).await {
             return Ok(app_err(&err));
         }
