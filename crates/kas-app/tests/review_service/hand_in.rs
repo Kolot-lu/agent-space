@@ -8,7 +8,7 @@ use kas_app::testing::FixedClock;
 use kas_domain::Task;
 
 /// [`fixture`] with a clock the test can move, so hand-ins have an order.
-async fn timed() -> (Fixture, Arc<FixedClock>, Agent) {
+pub(super) async fn timed() -> (Fixture, Arc<FixedClock>, Agent) {
     let mut fx = fixture().await;
     let clock = Arc::new(FixedClock::new(OffsetDateTime::UNIX_EPOCH));
     fx.deps.clock = Arc::clone(&clock) as Arc<dyn kas_app::Clock>;
@@ -19,7 +19,7 @@ async fn timed() -> (Fixture, Arc<FixedClock>, Agent) {
     (fx, clock, agent)
 }
 
-async fn hand_in(fx: &Fixture, clock: &FixedClock, title: &str, agent: &Agent) -> Task {
+pub(super) async fn hand_in(fx: &Fixture, clock: &FixedClock, title: &str, agent: &Agent) -> Task {
     clock.advance(std::time::Duration::from_secs(60));
     task_in_review_titled(fx, title, Some(agent.id())).await
 }
@@ -37,18 +37,18 @@ async fn send_back(fx: &Fixture, task: &Task) {
         .expect("send back");
 }
 
-async fn reload(fx: &Fixture, task: &Task) -> Task {
+pub(super) async fn reload(fx: &Fixture, task: &Task) -> Task {
     fx.tasks
         .get(ProjectScope::Owner, task.id())
         .await
         .expect("task")
 }
 
-fn point(task: &Task) -> String {
+pub(super) fn point(task: &Task) -> String {
     task.hand_ins().first().expect("hand-in").commit.clone()
 }
 
-async fn approve(fx: &Fixture, task: &Task) -> AppResult<ApproveOutcome> {
+pub(super) async fn approve(fx: &Fixture, task: &Task) -> AppResult<ApproveOutcome> {
     fx.review.approve(ProjectScope::Owner, task.id()).await
 }
 
@@ -228,7 +228,7 @@ async fn work_on_the_next_task_does_not_hold_back_the_reviewed_one() {
     assert_eq!(fx.workspace.used_hand_ins(), [point(&first)]);
 }
 
-fn notes(outcome: ApproveOutcome) -> Vec<String> {
+pub(super) fn notes(outcome: ApproveOutcome) -> Vec<String> {
     let ApproveOutcome::Done { merges } = outcome else {
         panic!("expected done, got {outcome:?}");
     };

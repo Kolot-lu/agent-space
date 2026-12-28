@@ -4,8 +4,10 @@ use super::notes::{approve_note, merge_message};
 use super::types::{ApproveOutcome, RepoFiles, RepoMerge, RepoReview, ReviewTarget};
 use crate::services::agent_worktree::{ResolvedWorktree, require_checkouts};
 use crate::services::forge::ForgeApproval;
+use crate::services::held::HeldRepo;
 use crate::{AppError, AppResult, Deps, MergeOutcome};
 use kas_domain::{RepoId, Task};
+use std::collections::BTreeMap;
 
 const WORKSPACE_CHANGED: &str = "workspace changed, reload the review";
 
@@ -31,23 +33,45 @@ async fn approve_worktrees(
     let deps = &review_svc.deps;
     let checkouts = require_checkouts(deps, task, "assignee has no worktree to merge").await?;
     let pairs = match_by_repo(repos, &checkouts)?;
+    // A queued task is the queue's to finish.
+    let held = if review_svc.queued(task).await? {
+        BTreeMap::new()
+    } else {
+        crate::services::held::held_in_target(deps, task, &checkouts).await?
+    };
+    // Held repositories are not merged, so what guards a merge does not apply to them.
+    let open: Vec<Pair<'_>> = pairs
+        .iter()
+        .filter(|(review, _)| !held.contains_key(&review.repo))
+        .copied()
+        .collect();
+    if open.is_empty() && !held.is_empty() {
+        return Ok(match merge_pairs(deps, task, &pairs, &[], &held).await? {
+            Merged::All(merges) => ApproveOutcome::Done { merges },
+            Merged::Stopped(outcome) => outcome,
+        });
+    }
+    let open_checkouts: Vec<ResolvedWorktree> =
+        open.iter().map(|(_, paths)| (*paths).clone()).collect();
     let exempt = review_svc.fixed_tasks(task).await?;
     crate::services::hand_in::require_turn(deps, task, &checkouts, &exempt).await?;
-    let later = crate::services::hand_in::require_mergeable(deps, task, &checkouts).await?;
-    if let Some(refusal) = precheck_refusal(deps, &pairs).await? {
+    let later = crate::services::hand_in::require_mergeable(deps, task, &open_checkouts).await?;
+    if let Some(refusal) = precheck_refusal(deps, &open).await? {
         return Ok(refusal);
     }
-    match review_svc.forge_approval(task, &pairs).await? {
+    match review_svc.forge_approval(task, &open).await? {
         ForgeApproval::NotApplicable => {}
         ForgeApproval::Stop(outcome) => return Ok(outcome),
         ForgeApproval::FixPushed => return Ok(ApproveOutcome::Done { merges: Vec::new() }),
         ForgeApproval::Opened { prs, local } => {
             let rest: Vec<Pair<'_>> = pairs
                 .iter()
-                .filter(|(review, _)| local.contains(&review.repo))
+                .filter(|(review, _)| {
+                    local.contains(&review.repo) || held.contains_key(&review.repo)
+                })
                 .copied()
                 .collect();
-            return Ok(match merge_pairs(deps, task, &rest, &later).await? {
+            return Ok(match merge_pairs(deps, task, &rest, &later, &held).await? {
                 // Nothing to publish anywhere: no forge is going to finish this task.
                 Merged::All(merges) if prs.is_empty() => ApproveOutcome::Done { merges },
                 Merged::All(merged) => ApproveOutcome::PullRequests { prs, merged },
@@ -55,13 +79,20 @@ async fn approve_worktrees(
             });
         }
     }
-    if let Some(queued) = review_svc.try_enqueue(task, repos).await? {
+    let open_reviews: Vec<RepoReview> = repos
+        .iter()
+        .filter(|review| !held.contains_key(&review.repo))
+        .cloned()
+        .collect();
+    if let Some(queued) = review_svc.try_enqueue(task, &open_reviews).await? {
         return Ok(queued);
     }
-    Ok(match merge_pairs(deps, task, &pairs, &later).await? {
-        Merged::All(merges) => ApproveOutcome::Done { merges },
-        Merged::Stopped(outcome) => outcome,
-    })
+    Ok(
+        match merge_pairs(deps, task, &pairs, &later, &held).await? {
+            Merged::All(merges) => ApproveOutcome::Done { merges },
+            Merged::Stopped(outcome) => outcome,
+        },
+    )
 }
 
 type Pair<'a> = (&'a RepoReview, &'a ResolvedWorktree);
@@ -72,15 +103,21 @@ enum Merged {
 }
 
 /// Merges each checkout into its target; stops at the first conflict or dirty target.
-/// `later` names the checkouts whose branch also holds newer work.
+/// `later` names the checkouts whose branch also holds newer work; `held` those whose work
+/// the target already has.
 async fn merge_pairs(
     deps: &Deps,
     task: &Task,
     pairs: &[Pair<'_>],
     later: &[RepoId],
+    held: &BTreeMap<RepoId, HeldRepo>,
 ) -> AppResult<Merged> {
     let mut merges = Vec::with_capacity(pairs.len());
     for (review, paths) in pairs.iter().copied() {
+        if let Some(repo) = held.get(&review.repo) {
+            merges.push(repo_merge(review, None, Some(repo.note.clone())));
+            continue;
+        }
         let message = merge_message(task.title().as_str(), &review.review.branch);
         let target = &review.review.target;
         let attempt = match task.hand_in(paths.repo_id) {

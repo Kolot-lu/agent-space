@@ -3,8 +3,8 @@
 use super::FakeWorkspace;
 use crate::ports::{
     AdvanceOutcome, BranchReview, CandidateOutcome, Checkpoint, CheckpointList, FileChange,
-    HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout, SyncOutcome,
-    Workspace, WorktreeRemoval,
+    HandInHead, HeldWork, MergeOutcome, MissingCommit, PushAuth, PushOutcome, RepoGitStatus,
+    SnapshotCheckout, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -157,8 +157,8 @@ impl Workspace for FakeWorkspace {
         Ok(self.hand_ins.exists(commit))
     }
 
-    async fn is_ancestor(&self, _repo: &Path, commit: &str, _rev: &str) -> AppResult<bool> {
-        Ok(self.hand_ins.is_merged(commit))
+    async fn is_ancestor(&self, _repo: &Path, commit: &str, rev: &str) -> AppResult<bool> {
+        Ok(self.hand_ins.is_merged(commit) || self.hand_ins.is_stacked(commit, rev))
     }
 
     async fn unseen_head(
@@ -178,6 +178,26 @@ impl Workspace for FakeWorkspace {
         _target: &str,
     ) -> AppResult<Vec<(String, String)>> {
         Ok(self.hand_ins.lookalikes(commit))
+    }
+
+    async fn held_work(
+        &self,
+        _repo: &Path,
+        base: Option<&str>,
+        commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<HeldWork>> {
+        Ok(self.hand_ins.held(base, commit))
+    }
+
+    async fn missing_commits(
+        &self,
+        _repo: &Path,
+        _branch: &str,
+        commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<Vec<MissingCommit>>> {
+        Ok(self.hand_ins.absent(commit))
     }
 
     async fn commit_review(

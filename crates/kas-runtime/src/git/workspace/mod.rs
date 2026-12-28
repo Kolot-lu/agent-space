@@ -10,8 +10,8 @@ mod sync;
 use crate::RuntimeError;
 use kas_app::{
     AdvanceOutcome, AppResult, BranchReview, CandidateOutcome, Checkpoint, CheckpointList,
-    FileChange, HandInHead, MergeOutcome, PushAuth, PushOutcome, RepoGitStatus, SnapshotCheckout,
-    SyncOutcome, Workspace, WorktreeRemoval,
+    FileChange, HandInHead, HeldWork, MergeOutcome, MissingCommit, PushAuth, PushOutcome,
+    RepoGitStatus, SnapshotCheckout, SyncOutcome, Workspace, WorktreeRemoval,
 };
 use kas_domain::AgentName;
 use std::path::{Path, PathBuf};
@@ -183,6 +183,28 @@ impl Workspace for GitWorkspace {
         target: &str,
     ) -> AppResult<Vec<(String, String)>> {
         super::landed::lookalikes(repo, commit, target).await
+    }
+
+    async fn held_work(
+        &self,
+        repo: &Path,
+        base: Option<&str>,
+        commit: &str,
+        target: &str,
+    ) -> AppResult<Option<HeldWork>> {
+        super::landed::held_work(repo, base, commit, target).await
+    }
+
+    async fn missing_commits(
+        &self,
+        repo: &Path,
+        branch: &str,
+        commit: &str,
+        target: &str,
+    ) -> AppResult<Option<Vec<MissingCommit>>> {
+        super::landed::missing_commits(repo, branch, commit, target)
+            .await
+            .map(Some)
     }
 
     async fn commit_review(

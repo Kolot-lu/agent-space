@@ -10,6 +10,33 @@ pub use super::workspace_types::{
     UnsavedWork, WorktreeRemoval,
 };
 
+/// Which rule found the work of a hand-in in the target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldRule {
+    /// Each commit has a copy with the same patch there.
+    Twins,
+    /// The target's content already has every change, and more.
+    Content,
+}
+
+/// The work of a hand-in that the target already holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldWork {
+    /// How it was found.
+    pub rule: HeldRule,
+    /// Full ids of the commits it covers.
+    pub commits: Vec<String>,
+}
+
+/// A commit whose patch the target does not have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingCommit {
+    /// Full commit id.
+    pub commit: String,
+    /// First line of its message.
+    pub subject: String,
+}
+
 /// Creates and removes agent worktrees outside the user's repository.
 #[async_trait::async_trait]
 pub trait Workspace: Send + Sync {
@@ -213,6 +240,36 @@ pub trait Workspace: Send + Sync {
         _target: &str,
     ) -> AppResult<Vec<(String, String)>> {
         Ok(Vec::new())
+    }
+
+    /// How `target` holds the work between `base` and `commit` (without a `base`, since the
+    /// two left a common commit); `None` when it does not, or there is no work in between.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn held_work(
+        &self,
+        _repo: &Path,
+        _base: Option<&str>,
+        _commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<HeldWork>> {
+        Ok(None)
+    }
+
+    /// Commits of `branch` and of `commit` that have no copy with the same patch in
+    /// `target`; `None` when the adapter cannot tell.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn missing_commits(
+        &self,
+        _repo: &Path,
+        _branch: &str,
+        _commit: &str,
+        _target: &str,
+    ) -> AppResult<Option<Vec<MissingCommit>>> {
+        Ok(None)
     }
 
     /// [`Self::branch_review`] of a recorded `commit`: later commits and dirty files of the

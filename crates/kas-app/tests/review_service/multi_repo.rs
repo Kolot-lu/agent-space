@@ -237,3 +237,28 @@ async fn every_checkout_merges_its_own_handed_in_commit() {
     assert_eq!(points.len(), 2);
     assert_eq!(fx.workspace.used_hand_ins(), points);
 }
+
+#[tokio::test]
+async fn a_checkout_the_target_already_holds_is_left_out_of_the_merge() {
+    let fx = fixture().await;
+    let (_worker, task) = prep(&fx, ahead("kas/x/app"), conflicted("kas/x/web", "a.rs")).await;
+    fx.workspace
+        .hold_in_target("handed-2", kas_app::HeldRule::Twins);
+    fx.workspace.push_merge_outcome(Ok(MergeOutcome::Merged {
+        commit: "merge".into(),
+    }));
+
+    let ApproveOutcome::Done { merges } = approve(&fx, task).await else {
+        panic!("expected done");
+    };
+    let got: Vec<_> = merges
+        .iter()
+        .map(|m| (m.commit.as_deref(), m.note.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        [(Some("merge"), None), (None, Some("already in main"))]
+    );
+    assert_eq!(fx.workspace.used_hand_ins(), ["handed-1"]);
+    assert_eq!(status(&fx, task).await, TaskStatus::Done);
+}

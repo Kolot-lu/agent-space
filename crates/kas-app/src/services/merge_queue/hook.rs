@@ -14,6 +14,14 @@ impl ReviewService {
         *crate::services::lock(&self.merge_queue) = Some(queue);
     }
 
+    /// True while the merge queue still has work to do for `task`.
+    pub(crate) async fn queued(&self, task: &Task) -> AppResult<bool> {
+        let Some(queue) = crate::services::lock(&self.merge_queue).clone() else {
+            return Ok(false);
+        };
+        queue.task_queued(task).await
+    }
+
     pub(crate) async fn try_enqueue(
         &self,
         task: &Task,

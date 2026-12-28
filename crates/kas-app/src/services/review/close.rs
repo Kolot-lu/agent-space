@@ -3,7 +3,10 @@
 
 use super::ReviewService;
 use super::types::{RepoMerge, RepoReview, ReviewTarget};
-use crate::services::agent_worktree::{CheckoutResolution, resolve_agent_checkouts};
+use crate::services::agent_worktree::{
+    CheckoutResolution, ResolvedWorktree, resolve_agent_checkouts,
+};
+use crate::services::held::held_in_target;
 use crate::{AppError, AppResult, ProjectScope};
 use kas_domain::{Task, TaskId, TaskStatus};
 
@@ -33,9 +36,17 @@ impl ReviewService {
             ReviewTarget::Worktrees { repos } => repos,
             ReviewTarget::NoAssignee | ReviewTarget::InPlace => Vec::new(),
         };
+        let checkouts = match resolve_agent_checkouts(&self.deps, &task).await? {
+            CheckoutResolution::Worktrees { checkouts, .. } => checkouts,
+            _ => Vec::new(),
+        };
+        let held = held_in_target(&self.deps, &task, &checkouts).await?;
         let mut closed = Vec::with_capacity(repos.len());
         for repo in repos {
-            let commits = self.unmerged_commits(&task, &repo).await?;
+            let commits = match held.get(&repo.repo) {
+                Some(held) => u32::try_from(held.missing).unwrap_or(u32::MAX),
+                None => self.unmerged_commits(&task, &repo, &checkouts).await?,
+            };
             closed.push(RepoMerge {
                 repo: repo.repo,
                 note: Some(format!(
@@ -50,15 +61,16 @@ impl ReviewService {
         Ok(closed)
     }
 
-    /// Commits of the handed-in branch, newer ones included, that the target does not have.
-    async fn unmerged_commits(&self, task: &Task, repo: &RepoReview) -> AppResult<u32> {
+    /// Commits of the handed-in branch, newer ones included, that the target does not have:
+    /// by patch where the workspace can tell, so that picked commits are not counted.
+    async fn unmerged_commits(
+        &self,
+        task: &Task,
+        repo: &RepoReview,
+        checkouts: &[ResolvedWorktree],
+    ) -> AppResult<u32> {
         let reviewed = repo.review.commits_ahead;
         let Some(point) = task.hand_in(repo.repo) else {
-            return Ok(reviewed);
-        };
-        let CheckoutResolution::Worktrees { checkouts, .. } =
-            resolve_agent_checkouts(&self.deps, task).await?
-        else {
             return Ok(reviewed);
         };
         let Some(paths) = checkouts.iter().find(|item| item.repo_id == repo.repo) else {
@@ -66,6 +78,12 @@ impl ReviewService {
         };
         let target = &paths.default_branch;
         let workspace = &self.deps.workspace;
+        if let Some(missing) = workspace
+            .missing_commits(&paths.repo, &point.branch, &point.commit, target)
+            .await?
+        {
+            return Ok(u32::try_from(missing.len()).unwrap_or(u32::MAX));
+        }
         let Some(head) = workspace
             .unseen_head(&paths.repo, &point.branch, &point.commit, target)
             .await?
