@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Known limits
-
-- Intel Macs have no semantic search (ONNX Runtime has no build for them); keyword search works.
-
 ### Added
 
 #### Agents and providers
@@ -61,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Known limits
 
+- Intel Macs have no semantic search (ONNX Runtime has no build for them); keyword search works.
 - Releases are not signed with an Apple or Windows certificate, so the system warns at first launch.
 - Codex CLI is listed as coming soon.
 - Linux arm64 has the daemon only, and the Linux app needs GTK 4 and WebKitGTK 6.

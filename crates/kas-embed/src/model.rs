@@ -92,7 +92,7 @@ mod onnx {
 }
 
 /// Never called: [`crate::LocalEmbedder`] refuses before loading where there is no model.
-#[cfg(not(not(all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 pub(crate) fn load_fastembed(
     _cache_dir: &std::path::Path,
     _model: crate::local::LocalModel,
