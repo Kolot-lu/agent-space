@@ -49,6 +49,8 @@ export function createAppSession(
   quitApp: QuitApp = nshQuitApp(),
   /** Test seam: replaces `kas connect` and the clients of other devices. */
   deviceSeams: Pick<DeviceSessionOptions, "connect" | "createClient"> = {},
+  /** Test seam: replaces the system's notifications and storage. */
+  notifyPorts: Parameters<typeof createNotifiedDevices>[2] = {},
 ) {
   const status = signal<ConnStatus>("idle");
   const detail = signal("starting");
@@ -95,7 +97,7 @@ export function createAppSession(
       void projectDevices.loadAll();
     },
   }, () => ({ projects, projectDeviceNote: projectDevices.note, openProject: openWorkspace,
-    openAgent: pending.openAgent, openQuestion: pending.openQuestion, openDevices: () => openSettings("devices") }));
+    openAgent: pending.openAgent, openQuestion: pending.openQuestion, openDevices: () => openSettings("devices") }), notifyPorts);
   const projectDevices = createProjectDevices({
     entries: () => devices.registry.entries(),
     clientOf: (id) => devices.registry.client(id),

@@ -1,4 +1,5 @@
 import { View, cleanup, keymap, signal } from "nsh";
+import { NotifyHint } from "./notifications/notify-hint";
 import { createLinkNotices } from "./devices/link-notices";
 import {
   PanicDialog,
@@ -154,6 +155,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onPermissions={needsYou.press}
         onPanic={() => void panic.openDialog()}
       />
+      <NotifyHint host={session.devices.notifyHost} waiting={session.devices.needsYou().length} />
       <LinkBanners
         notices={linkNotices()}
         onReconnect={(id) => {

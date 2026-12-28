@@ -30,7 +30,9 @@ function memoryStorage(): StoragePort {
   };
 }
 
-async function setup(options: { permission?: NotificationPermission; focused?: boolean } = {}) {
+async function setup(
+  options: { permission?: NotificationPermission; focused?: boolean; storage?: StoragePort } = {},
+) {
   const shown: Array<{ id: string; title: string; body: string }> = [];
   const calls = { permission: 0, request: 0 };
   let press: ((press: { id: string }) => void) | null = null;
@@ -53,8 +55,9 @@ async function setup(options: { permission?: NotificationPermission; focused?: b
       press = listener;
       return () => undefined;
     },
+    setBadge: async () => undefined,
   };
-  const storage = memoryStorage();
+  const storage = options.storage ?? memoryStorage();
   const state = { focused: options.focused ?? false, now: 1_000_000_000 };
   const opened: NoticeTarget[] = [];
   const local = createFakeDevice({ answer: () => ({ type: "done" }) });
@@ -213,4 +216,32 @@ test("switches persist across restarts", async () => {
   expect(second.isOn("dev-vps")).toBe(false);
   expect(second.isOn("this-device")).toBe(true);
   expect(second.offlineOn()).toBe(false);
+});
+
+test("turning notifications on is offered only while the system can still ask", async () => {
+  for (const permission of ["granted", "denied", "unavailable"] as const) {
+    const fx = await setup({ permission });
+    expect(fx.host.offersToTurnOn()).toBe(false);
+    fx.host.dispose();
+  }
+  const fx = await setup({ permission: "default" });
+  expect(fx.host.offersToTurnOn()).toBe(true);
+  expect(fx.calls.request).toBe(0);
+  fx.host.dispose();
+});
+
+test("either answer is remembered, and only Turn on asks the system", async () => {
+  for (const turnOn of [true, false]) {
+    const storage = memoryStorage();
+    const first = await setup({ permission: "default", storage });
+    first.host.answerHint(turnOn);
+    // asked inside the press itself, not after a wait
+    expect(first.calls.request).toBe(turnOn ? 1 : 0);
+    expect(first.host.offersToTurnOn()).toBe(false);
+    first.host.dispose();
+    await wait(0);
+    const again = await setup({ permission: "default", storage });
+    expect(again.host.offersToTurnOn()).toBe(false);
+    again.host.dispose();
+  }
 });

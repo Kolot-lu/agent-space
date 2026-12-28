@@ -9,6 +9,8 @@ export type NotificationsPort = {
   readonly requestPermission: () => Promise<NotificationPermission>;
   readonly show: (options: { id: string; title: string; body: string }) => Promise<boolean>;
   readonly onPress: (listener: (press: { id: string }) => void) => () => void;
+  /** Shows `count` on the app's icon, `0` clears it. Does nothing where there is no badge. */
+  readonly setBadge: (count: number) => Promise<void>;
 };
 
 /** The slice of `nsh` key-value storage this app uses. */
@@ -27,6 +29,13 @@ export const nshNotifications: NotificationsPort = {
       return Notifications.on("press", listener);
     } catch {
       return () => undefined;
+    }
+  },
+  setBadge: async (count) => {
+    try {
+      await Notifications.setBadge(count);
+    } catch {
+      // no badge here
     }
   },
 };

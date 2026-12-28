@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { signal, untracked } from "nsh";
 import type { Event, NoticeDto } from "../../generated";
 import type { DeviceRegistry } from "../devices/registry";
 import { createOsPrefs } from "./os-prefs";
@@ -7,6 +7,8 @@ import type { NotificationPermission, NotificationsPort, StoragePort } from "./p
 
 const OFFLINE_AFTER_MS = 10 * 60_000;
 const TICK_MS = 60_000;
+/** Set once the offer to turn notifications on was answered, either way. */
+const HINT_KEY = "notifications.hint.answered";
 
 export type NotifyHostOptions = {
   readonly notifications: NotificationsPort;
@@ -32,6 +34,8 @@ export function createNotifyHost(options: NotifyHostOptions) {
   let started = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopPress: (() => void) | null = null;
+  /** `null` until both the stored answer and the permission were read. */
+  const hintAnswered = signal<boolean | null>(null);
 
   async function refreshPermission(): Promise<NotificationPermission> {
     permission.set(await options.notifications.permission());
@@ -41,6 +45,25 @@ export function createNotifyHost(options: NotifyHostOptions) {
   async function requestPermission(): Promise<NotificationPermission> {
     permission.set(await options.notifications.requestPermission());
     return permission();
+  }
+
+  /** Offer to turn notifications on: only while the system can still ask, and only once. */
+  function offersToTurnOn(): boolean {
+    return hintAnswered() === false && permission() === "default";
+  }
+
+  /** Call from the press itself: the system asks only after a user action. */
+  function answerHint(turnOn: boolean): void {
+    hintAnswered.set(true);
+    if (turnOn) {
+      void requestPermission();
+    }
+    void options.storage.setItem(HINT_KEY, "1").catch(() => undefined);
+  }
+
+  /** The number of things that wait for the user, on the app's icon. */
+  function showWaiting(count: number): void {
+    void options.notifications.setBadge(count);
   }
 
   /** The gates every OS notification passes: switch, permission, window not in front. */
@@ -121,7 +144,12 @@ export function createNotifyHost(options: NotifyHostOptions) {
       return;
     }
     started = true;
-    await Promise.all([prefs.load(), refreshPermission()]);
+    const [, , answered] = await Promise.all([
+      prefs.load(),
+      refreshPermission(),
+      options.storage.getItem(HINT_KEY).catch(() => null),
+    ]);
+    hintAnswered.set(untracked(() => hintAnswered()) === true || answered != null);
     stopPress = options.notifications.onPress(({ id }) => {
       const target = parseNoticeId(id);
       if (target != null) {
@@ -141,7 +169,19 @@ export function createNotifyHost(options: NotifyHostOptions) {
     }
   }
 
-  return { prefs, permission, requestPermission, refreshPermission, start, sync, tick, dispose };
+  return {
+    prefs,
+    permission,
+    requestPermission,
+    refreshPermission,
+    offersToTurnOn,
+    answerHint,
+    showWaiting,
+    start,
+    sync,
+    tick,
+    dispose,
+  };
 }
 
 export type NotifyHost = ReturnType<typeof createNotifyHost>;

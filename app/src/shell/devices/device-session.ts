@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { signal, untracked } from "nsh";
 import {
   connectSidecar,
   createRemoteClient,
@@ -69,6 +69,10 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   const notes = signal<readonly SyncNote[]>([]);
   const linkError = signal<string | null>(null);
   const watched = new Map<string, { client: DaemonClient; stop: () => void }>();
+  /** Follows each client's link, to count only what connected devices hold. */
+  const links = new Map<string, { client: DaemonClient; stop: () => void }>();
+  /** Loads per device: an older answer must not replace a newer one. */
+  const loads = new Map<string, number>();
   let token = "";
   let sidecar: SidecarClient | null = null;
   let unlink: (() => void) | null = null;
@@ -115,8 +119,13 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     if (client == null || client.status !== "open") {
       return;
     }
+    const load = (loads.get(entry.id) ?? 0) + 1;
+    loads.set(entry.id, load);
     try {
-      setNeedsYou(entry.id, await loadDeviceNeedsYou(client, entry));
+      const items = await loadDeviceNeedsYou(client, entry);
+      if (loads.get(entry.id) === load && watched.get(entry.id)?.client === client) {
+        setNeedsYou(entry.id, items);
+      }
     } catch (error) {
       linkError.set(errorMessage(error));
     }
@@ -134,8 +143,23 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     if (kept.length !== notes().length) {
       notes.set(kept);
     }
+    for (const [id, found] of [...links]) {
+      if (registry.client(id) !== found.client) {
+        found.stop();
+        links.delete(id);
+      }
+    }
+    for (const entry of entries) {
+      const client = registry.client(entry.id);
+      if (client == null || links.has(entry.id)) {
+        continue;
+      }
+      const stop = client.watchStatus?.(() => queueMicrotask(sync)) ?? (() => undefined);
+      links.set(entry.id, { client, stop });
+    }
     for (const [id, found] of [...watched]) {
-      const online = entries.some((e) => e.id === id && e.state === "online");
+      const online =
+        entries.some((e) => e.id === id && e.state === "online") && found.client.status === "open";
       if (!online || registry.client(id) !== found.client) {
         found.stop();
         watched.delete(id);
@@ -147,12 +171,24 @@ export function createDeviceSession(options: DeviceSessionOptions) {
         continue;
       }
       const stop = client.subscribe((event) => {
-        if (event.type === "permission_saved" || event.type === "question_changed") {
+        if (
+          event.type === "permission_saved" ||
+          event.type === "question_changed" ||
+          event.type === "project_deleted"
+        ) {
           void refreshNeedsYou(entry);
         }
       });
       watched.set(entry.id, { client, stop });
       void refreshNeedsYou(entry);
+    }
+    // A device that is gone or cannot be asked has nothing waiting here.
+    const known = untracked(() => needsYouByDevice());
+    const stale = Object.keys(known).filter((id) => !watched.has(id));
+    if (stale.length > 0) {
+      needsYouByDevice.set(
+        Object.fromEntries(Object.entries(known).filter(([id]) => watched.has(id))),
+      );
     }
   }
 
@@ -255,6 +291,8 @@ export function createDeviceSession(options: DeviceSessionOptions) {
     dispose: () => {
       watched.forEach((found) => found.stop());
       watched.clear();
+      links.forEach((found) => found.stop());
+      links.clear();
       respawn.stop();
       registry.dispose();
       unlink?.();
