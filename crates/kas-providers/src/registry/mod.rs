@@ -239,7 +239,8 @@ impl ProviderRegistry {
             .await;
         shared.unwrap_or_else(|| ProviderHealth {
             provider: provider.clone(),
-            installed: false,
+            // Not known to be absent: a check that broke is a failure.
+            installed: true,
             version: None,
             logged_in: None,
             problems: vec![format!("the check of provider `{provider}` stopped")],

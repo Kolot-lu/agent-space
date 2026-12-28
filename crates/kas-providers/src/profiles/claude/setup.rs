@@ -3,10 +3,11 @@
 use super::{BINARY_NAME, CLAUDE_CODE_EXECUTABLE_ENV, resolve_claude_acp_binary};
 use crate::profile::{AuthParseResult, LaunchEnvKind, ProviderSetupSpec};
 use crate::profiles::health::{
-    HealthFuture, SharedSpawner, health_for_resolved_binary, missing_binary_health,
-    probe_cli_logged_in,
+    HealthFuture, SharedSpawner, health_for_resolved_binary, installed_health,
+    missing_binary_health, probe_cli_logged_in,
 };
-use crate::profiles::path_util::{find_on_path, resolve_binary};
+use crate::profiles::path_util::resolve_binary;
+use crate::setup::{SearchRoots, find_provider_cli};
 use kas_domain::ProviderId;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -68,27 +69,36 @@ pub(crate) async fn check_claude(
     binary: &Path,
     chosen: Option<&Path>,
 ) -> kas_app::ProviderHealth {
-    let resolved = resolve_binary(binary, BINARY_NAME).or_else(resolve_claude_acp_binary);
-    let Some(adapter) = resolved else {
+    // The same search a launch does, so a CLI outside `PATH` counts here too.
+    let found = find_provider_cli(provider, &SearchRoots::host());
+    let cli = crate::setup::resolve_chosen_or_existing(chosen, found);
+    // Without Claude Code this is "not installed", whether or not an adapter is around.
+    let Some(cli) = cli else {
         return missing_binary_health(
             provider.clone(),
-            format!("`{BINARY_NAME}` not found"),
-            CLAUDE_SETUP.missing_binary_hint.to_owned(),
+            "`claude` not found".to_owned(),
+            "install Claude Code and sign in with `claude`".to_owned(),
         );
     };
-    let cli = crate::setup::resolve_chosen_or_existing(chosen, find_on_path("claude"));
+    let resolved = resolve_binary(binary, BINARY_NAME).or_else(resolve_claude_acp_binary);
+    let Some(adapter) = resolved else {
+        return installed_health(
+            provider.clone(),
+            None,
+            None,
+            vec![format!("`{BINARY_NAME}` not found")],
+            Some(CLAUDE_SETUP.missing_binary_hint.to_owned()),
+        );
+    };
     health_for_resolved_binary(
         spawner,
         provider.clone(),
         adapter,
         || async move {
-            let Some(claude) = cli else {
-                return Err("`claude` CLI not found on PATH (needed for auth status)".to_owned());
-            };
             probe_cli_logged_in(
                 spawner,
                 provider,
-                claude,
+                cli,
                 &["auth", "status"],
                 "claude auth status",
                 parse_logged_in,

@@ -180,6 +180,27 @@ fn format_report_only_non_mcp_healthy_is_not_ok() {
 }
 
 #[test]
+fn a_provider_that_was_never_installed_is_not_a_failure() {
+    let mut absent = snapshot("cursor", false);
+    absent.installed = false;
+    let report = DoctorReport {
+        providers: vec![snapshot("claude", true), absent],
+        tools: vec![git_tool(true)],
+    };
+
+    let (lines, ok) = format_report(&report, |_| true);
+
+    assert!(ok);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("provider cursor: not installed")),
+        "{lines:?}"
+    );
+    assert!(!lines.iter().any(|line| line.contains("FAIL")), "{lines:?}");
+}
+
+#[test]
 fn format_report_git_missing_is_not_ok() {
     let report = DoctorReport {
         providers: vec![snapshot("claude", true)],

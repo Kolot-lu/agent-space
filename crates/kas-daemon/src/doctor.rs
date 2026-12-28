@@ -300,6 +300,14 @@ fn is_provider_healthy(health: &ProviderHealth) -> bool {
 }
 
 fn format_health(health: &ProviderHealth) -> String {
+    // A CLI the user never installed is not a fault.
+    if !health.installed {
+        let line = format!("provider {}: not installed", health.provider);
+        return match &health.fix_hint {
+            Some(hint) => format!("{line}, hint={hint}"),
+            None => line,
+        };
+    }
     let status = if is_provider_healthy(health) {
         "ok"
     } else {
