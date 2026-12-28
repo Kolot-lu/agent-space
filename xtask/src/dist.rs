@@ -173,20 +173,24 @@ fn finish_app(
     let name = app_archive_name(version, triple);
     let target = out.join(&name);
     if os == "macos" {
-        let bundle = find_with_extension(stage, "app")?;
+        let bundle = find_with_suffix(stage, ".app")?;
         pack(stage, &[&bundle], &target)?;
     } else {
-        let ext = if os == "windows" { "zip" } else { "tar.gz" };
-        let produced = find_with_extension(stage, ext)?;
+        let produced = find_with_suffix(stage, update_archive_suffix(&name))?;
         fs::copy(stage.join(produced), &target).map_err(io_error)?;
     }
     fs::remove_dir_all(stage).map_err(io_error)?;
     Ok(name)
 }
 
-/// The single entry of `dir` whose name ends in `.<ext>`.
-fn find_with_extension(dir: &Path, ext: &str) -> Result<String, Error> {
-    let suffix = format!(".{ext}");
+/// nsh writes `<App name>.tar.gz` and, for the updater, `<App-name>-<version>-<os>-<arch>.tar.gz`
+/// (`.zip` on Windows). The release carries the second one, whose name ends like ours.
+fn update_archive_suffix(app_archive: &str) -> &str {
+    app_archive.strip_prefix("kas-app").unwrap_or(app_archive)
+}
+
+/// The single entry of `dir` whose name ends in `suffix`.
+fn find_with_suffix(dir: &Path, suffix: &str) -> Result<String, Error> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir).map_err(io_error)? {
         let name = entry
@@ -194,7 +198,7 @@ fn find_with_extension(dir: &Path, ext: &str) -> Result<String, Error> {
             .file_name()
             .to_string_lossy()
             .into_owned();
-        if name.ends_with(&suffix) {
+        if name.ends_with(suffix) {
             found.push(name);
         }
     }
@@ -244,7 +248,9 @@ fn target_dir(workspace: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_test_key, sign_identity};
+    use super::{
+        app_archive_name, check_test_key, find_with_suffix, sign_identity, update_archive_suffix,
+    };
 
     #[test]
     fn signing_falls_back_to_ad_hoc() {
@@ -259,5 +265,31 @@ mod tests {
         assert!(check_test_key(false, true).is_ok());
         assert!(check_test_key(true, true).is_ok());
         assert!(check_test_key(true, false).is_err());
+    }
+
+    #[test]
+    fn the_update_archive_is_picked_next_to_the_plain_one() {
+        let dir = std::env::temp_dir().join(format!("kas-dist-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        for (triple, plain, update) in [
+            (
+                "x86_64-unknown-linux-gnu",
+                "Kolot Agent Space.tar.gz",
+                "Kolot-Agent-Space-1.2.3-linux-x86_64.tar.gz",
+            ),
+            (
+                "x86_64-pc-windows-msvc",
+                "Kolot Agent Space.zip",
+                "Kolot-Agent-Space-1.2.3-windows-x86_64.zip",
+            ),
+        ] {
+            for file in [plain, update] {
+                std::fs::write(dir.join(file), "").expect("file");
+            }
+            let name = app_archive_name("1.2.3", triple);
+            let found = find_with_suffix(&dir, update_archive_suffix(&name)).expect("one match");
+            assert_eq!(found, update);
+        }
+        std::fs::remove_dir_all(&dir).expect("clean up");
     }
 }
