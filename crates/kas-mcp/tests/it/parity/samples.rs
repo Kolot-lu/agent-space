@@ -265,6 +265,12 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             number: 1,
         },
+        Command::LinkTasks {
+            task: TaskId::new("00000000-0000-0000-0000-000000000010"),
+            other: TaskId::new("00000000-0000-0000-0000-000000000011"),
+            kind: kas_protocol::TaskLinkKind::Needs,
+            remove: false,
+        },
         Command::EditTask {
             task: TaskId::new("00000000-0000-0000-0000-000000000010"),
             title: None,

@@ -100,6 +100,32 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub decisions: Option<Vec<TaskDecision>>,
+    /// Links to other tasks besides `depends_on`, which is the `needs` kind; absent when
+    /// there are none. A `with` link is stored on one of the two tasks and holds for both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub links: Option<Vec<TaskLink>>,
+}
+
+/// How one task relates to another. No kind stops an agent from starting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskLinkKind {
+    /// The task needs the other one first.
+    Needs,
+    /// The two belong together.
+    With,
+    /// The task follows up on the other one.
+    FollowUpOf,
+}
+
+/// A link to another task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TaskLink {
+    /// How they relate.
+    pub kind: TaskLinkKind,
+    /// The other task.
+    pub task: TaskId,
 }
 
 /// One decision about a task.

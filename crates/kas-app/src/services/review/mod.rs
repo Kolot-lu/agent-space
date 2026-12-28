@@ -6,6 +6,7 @@ mod close;
 mod decide;
 mod edit;
 mod edit_note;
+mod link;
 mod notes;
 mod notify;
 mod service;

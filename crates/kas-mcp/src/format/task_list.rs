@@ -1,7 +1,8 @@
 //! The task list's lines and the plain read of one task.
 
 use super::summary::format_task_status;
-use kas_domain::{Task, TaskId};
+use crate::handler::task_ref::MIN_PREFIX;
+use kas_domain::{Task, TaskId, TaskLinkKind};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -41,7 +42,12 @@ pub(crate) fn format_task_line(task: &Task, id: &str, assignee: Option<&str>) ->
 }
 
 /// What a task says about itself: no messages, diffs or hand-in summary.
-pub(crate) fn format_task_card(task: &Task, assignee: Option<&str>, phase: Option<&str>) -> String {
+pub(crate) fn format_task_card(
+    task: &Task,
+    assignee: Option<&str>,
+    phase: Option<&str>,
+    project: &[Task],
+) -> String {
     let assignee = match (task.assignee(), assignee) {
         (Some(id), Some(name)) => format!("{name} ({id})"),
         (Some(id), None) => id.to_string(),
@@ -62,6 +68,28 @@ pub(crate) fn format_task_card(task: &Task, assignee: Option<&str>, phase: Optio
         .and_then(|cancelled| cancelled.reason.as_deref())
     {
         let _ = write!(text, "\nCancelled: {reason}");
+    }
+    let short = short_task_ids(project, MIN_PREFIX);
+    for (heading, targets) in [
+        ("Needs", task.targets(TaskLinkKind::Needs)),
+        ("Together with", task.linked_with(project)),
+        ("Follow-up of", task.targets(TaskLinkKind::FollowUpOf)),
+    ] {
+        let named: Vec<String> = targets
+            .iter()
+            .filter_map(|id| project.iter().find(|other| other.id() == *id))
+            .map(|other| {
+                format!(
+                    "{} \"{}\" ({})",
+                    short.get(&other.id()).map_or("", String::as_str),
+                    other.title().as_str(),
+                    format_task_status(other.status())
+                )
+            })
+            .collect();
+        if !named.is_empty() {
+            let _ = write!(text, "\n{heading}: {}", named.join(", "));
+        }
     }
     let spec = task.spec();
     if !spec.description.trim().is_empty() {

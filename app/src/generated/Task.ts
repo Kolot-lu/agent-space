@@ -6,6 +6,7 @@ import type { TaskCancellation } from "./TaskCancellation";
 import type { TaskDecision } from "./TaskDecision";
 import type { TaskEdit } from "./TaskEdit";
 import type { TaskId } from "./TaskId";
+import type { TaskLink } from "./TaskLink";
 import type { TaskSpec } from "./TaskSpec";
 import type { TaskStatus } from "./TaskStatus";
 
@@ -74,4 +75,9 @@ cancellation?: TaskCancellation,
  * Their number in [`Command::RemoveTaskDecision`](crate::Command::RemoveTaskDecision)
  * counts from 1.
  */
-decisions?: Array<TaskDecision>, };
+decisions?: Array<TaskDecision>, 
+/**
+ * Links to other tasks besides `depends_on`, which is the `needs` kind; absent when
+ * there are none. A `with` link is stored on one of the two tasks and holds for both.
+ */
+links?: Array<TaskLink>, };

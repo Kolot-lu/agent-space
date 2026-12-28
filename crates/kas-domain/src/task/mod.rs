@@ -7,6 +7,7 @@ mod edit;
 mod estimate;
 mod hand_in;
 mod links;
+mod relation;
 mod status;
 
 pub use cancel::Cancellation;
@@ -15,6 +16,7 @@ pub use decision::TaskDecision;
 pub use edit::TaskEdit;
 pub use estimate::{Estimate, TaskSize};
 pub use hand_in::HandIn;
+pub use relation::{TaskLink, TaskLinkKind, change_link};
 pub use status::{ResumeStatus, TaskCommand, TaskStatus};
 
 use crate::{
@@ -71,6 +73,8 @@ pub struct Task {
     cancellation: Option<Cancellation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     decisions: Vec<TaskDecision>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    links: Vec<TaskLink>,
 }
 
 impl Task {
@@ -105,6 +109,7 @@ impl Task {
             text_changed: false,
             cancellation: None,
             decisions: Vec::new(),
+            links: Vec::new(),
         }
     }
 

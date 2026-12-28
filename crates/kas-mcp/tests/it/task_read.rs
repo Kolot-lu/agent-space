@@ -185,3 +185,52 @@ async fn decisions_are_part_of_every_view_of_a_task() {
     let card = call_coord_tool(&fx, "get_task", &id).await;
     assert!(!card.contains("passkeys"), "{card}");
 }
+
+#[tokio::test]
+async fn links_show_on_the_task_and_together_on_both() {
+    let fx = fixture("kas-mcp-task-links").await;
+    let api = seed_task(&fx, "Api", None).await;
+    let screen = seed_task(&fx, "Screen", None).await;
+    let link = |task, other, kind: &str, remove: bool| {
+        format!(r#"{{"task":"{task}","other":"{other}","kind":"{kind}","remove":{remove}}}"#)
+    };
+    let card = async |task| {
+        let args = format!(r#"{{"task":"{task}"}}"#);
+        call_worker_tool(&fx, "get_task", &args).await
+    };
+
+    for kind in ["needs", "with", "follow_up_of"] {
+        let linked = call_coord_tool(&fx, "link_tasks", &link(screen, api, kind, false)).await;
+        assert_eq!(linked, "linked", "{kind}");
+    }
+    let shown = card(screen).await;
+    for heading in ["Needs: ", "Together with: ", "Follow-up of: "] {
+        assert!(shown.contains(heading), "{shown}");
+    }
+    let other = card(api).await;
+    assert!(other.contains("Together with: "), "{other}");
+    assert!(other.contains("\"Screen\" (todo)"), "{other}");
+    assert!(!other.contains("Needs: "), "{other}");
+
+    let circle = call_coord_tool(&fx, "link_tasks", &link(api, screen, "needs", false)).await;
+    assert!(circle.contains("circle"), "{circle}");
+    let unknown = call_coord_tool(&fx, "link_tasks", &link(api, screen, "after", false)).await;
+    assert!(unknown.contains("unknown kind"), "{unknown}");
+    let gone = call_coord_tool(&fx, "link_tasks", &link(api, screen, "with", true)).await;
+    assert_eq!(gone, "unlinked");
+    assert!(!card(screen).await.contains("Together with"));
+
+    let (_git, elsewhere) = create_other_project(&fx).await;
+    let foreign = TaskService::new(fx.app.deps().clone())
+        .create(
+            elsewhere.id(),
+            TaskTitle::new("Elsewhere").expect("title"),
+            TaskSpec::default(),
+            RoleName::new("worker").expect("role"),
+        )
+        .await
+        .expect("create");
+    let across = link(screen, foreign.id(), "with", false);
+    let refused = call_coord_tool(&fx, "link_tasks", &across).await;
+    assert!(refused.contains("not found"), "{refused}");
+}

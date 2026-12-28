@@ -7,8 +7,8 @@ use crate::dto::{
     McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
     PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
     RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TemplateSourceDto,
-    UpdateSettings, UsageGroupDto, UsageWindowDto,
+    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TaskLinkKind,
+    TemplateSourceDto, UpdateSettings, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
@@ -536,6 +536,19 @@ pub enum Command {
         task: TaskId,
         /// Position in the task's decisions, counted from 1.
         number: u32,
+    },
+    /// Links two tasks of one project, or removes the link.
+    /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task) with `task`.
+    LinkTasks {
+        /// Task the link reads from.
+        task: TaskId,
+        /// The task it points to.
+        other: TaskId,
+        /// How they relate.
+        kind: TaskLinkKind,
+        /// Removes the link instead of adding it.
+        #[serde(default)]
+        remove: bool,
     },
     /// Changes a task's title, description or both. A field that is left out stays.
     /// Returns [`CommandOutput::Task`](crate::CommandOutput::Task).

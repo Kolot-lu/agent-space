@@ -12,10 +12,10 @@ use crate::resolve::{
 };
 use crate::tools::args::{
     AddTaskDecisionArgs, AssignTaskArgs, CreateTaskArgs, EditTaskArgs, GetTaskReviewArgs,
-    RemoveTaskDecisionArgs, UpdateTaskArgs,
+    LinkTasksArgs, RemoveTaskDecisionArgs, UpdateTaskArgs,
 };
 use kas_app::{CancelledTask, EditedTask};
-use kas_domain::{Sender, TaskCommand, TaskSpec};
+use kas_domain::{Sender, TaskCommand, TaskLinkKind, TaskSpec};
 
 #[tool_router(router = coord_tasks_router, vis = "pub(crate)")]
 impl McpHandler {
@@ -186,6 +186,38 @@ impl McpHandler {
                 let left = task.decisions_text().unwrap_or_else(|| "none left".into());
                 text_ok(format!("decision {} removed\n{left}", args.number))
             },
+        ))
+    }
+
+    /// Links two tasks of the project.
+    #[tool(
+        description = "Link two tasks: task needs other, belongs with other, or is a follow_up_of other. remove=true takes the link away. The links are information and do not stop an agent from starting."
+    )]
+    async fn link_tasks(
+        &self,
+        ctx: RequestContext<RoleServer>,
+        Parameters(args): Parameters<LinkTasksArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let caller = coord_writer!(self, ctx);
+        let kind = match args.kind.trim() {
+            "needs" => TaskLinkKind::Needs,
+            "with" => TaskLinkKind::With,
+            "follow_up_of" => TaskLinkKind::FollowUpOf,
+            other => {
+                return Ok(text_err(format!(
+                    "unknown kind `{other}`: needs, with or follow_up_of"
+                )));
+            }
+        };
+        let id = task_id(&self.app, caller.project_id, &args.task).await?;
+        let other = task_id(&self.app, caller.project_id, &args.other).await?;
+        let done = if args.remove { "unlinked" } else { "linked" };
+        Ok(map_app_result(
+            self.app
+                .review()
+                .link_tasks(project_scope(&caller), id, other, kind, args.remove)
+                .await,
+            |_| text_ok(done),
         ))
     }
 

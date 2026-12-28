@@ -160,6 +160,7 @@ classify!(
         SendBackTask { .. },
         AddTaskDecision { .. },
         RemoveTaskDecision { .. },
+        LinkTasks { .. },
         EditTask { .. },
         CancelTask { .. },
         ReopenTask { .. },

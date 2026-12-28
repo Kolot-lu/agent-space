@@ -175,7 +175,8 @@ pub use storage::{
 };
 pub use task::{
     Cancellation, Estimate, HandIn, ResumeStatus, Task, TaskCommand, TaskDecision, TaskEdit,
-    TaskSize, TaskSpec, TaskStatus, ambiguous_tasks, current_task,
+    TaskLink, TaskLinkKind, TaskSize, TaskSpec, TaskStatus, ambiguous_tasks, change_link,
+    current_task,
 };
 pub use tooling::{
     EnvBinding, EnvValue, McpServerConfig, McpServerInput, McpServerName, McpTransport, RoleFilter,

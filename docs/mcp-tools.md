@@ -15,7 +15,7 @@ for you, and coordinator tools reject worker tokens.
 Tools answer with short text. Parameters marked *required* must be sent; the rest are optional.
 Tools that are declared but not implemented yet are left out of this reference.
 
-Coordinator toolset: 124 tools. Worker toolset: 46 tools.
+Coordinator toolset: 125 tools. Worker toolset: 46 tools.
 
 ## Areas
 
@@ -238,7 +238,7 @@ No parameters.
 
 Roles: coordinator, worker.
 
-Read one task of the project: title, status, role, assignee, phase and description. Any task, not only your own; no messages or diffs.
+Read one task of the project: title, status, role, assignee, phase, links, decisions and description. Any task, not only your own; no messages or diffs.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -253,6 +253,19 @@ Get a short review summary for a task (branch, files, conflicts)
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `task` | string | yes | Task id, or its first 8 characters or more. |
+
+### link_tasks
+
+Roles: coordinator.
+
+Link two tasks: task needs other, belongs with other, or is a follow_up_of other. remove=true takes the link away. The links are information and do not stop an agent from starting.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | string | yes | `needs`, `with` or `follow_up_of`. |
+| `other` | string | yes | The task it points to, the same way. |
+| `remove` | boolean | no | Removes the link instead of adding it. |
+| `task` | string | yes | Task id the link reads from, or its first 8 characters or more. |
 
 ### list_tasks
 

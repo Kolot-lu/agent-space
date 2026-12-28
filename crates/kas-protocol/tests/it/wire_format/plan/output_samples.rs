@@ -164,6 +164,7 @@ fn sample_task() -> Task {
         text_changed_after_hand_in: None,
         cancellation: None,
         decisions: None,
+        links: None,
     }
 }
 

@@ -61,6 +61,7 @@ fn classify_tool(command: &Command) -> Option<Parity> {
         | Command::CancelTask { .. }
         | Command::ReopenTask { .. } => Parity::Tool("update_task"),
         Command::EditTask { .. } => Parity::Tool("edit_task"),
+        Command::LinkTasks { .. } => Parity::Tool("link_tasks"),
         Command::AddTaskDecision { .. } => Parity::Tool("add_task_decision"),
         Command::RemoveTaskDecision { .. } => Parity::Tool("remove_task_decision"),
         Command::GetTaskTimeline { .. } => Parity::UiOnly("Tasks timeline screen; UI-only"),
@@ -493,6 +494,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ApproveTask { .. } => "ApproveTask",
         Command::SendBackTask { .. } => "SendBackTask",
         Command::EditTask { .. } => "EditTask",
+        Command::LinkTasks { .. } => "LinkTasks",
         Command::AddTaskDecision { .. } => "AddTaskDecision",
         Command::RemoveTaskDecision { .. } => "RemoveTaskDecision",
         Command::CancelTask { .. } => "CancelTask",

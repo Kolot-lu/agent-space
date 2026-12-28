@@ -131,7 +131,7 @@ pub(crate) use storage::{
     build_output, cleanup_outcome, cleanup_request_in, storage_disk, storage_item_id_in,
     storage_report,
 };
-pub(crate) use task::task;
+pub(crate) use task::{task, task_link_kind};
 pub(crate) use templates::{apply_report, preview, template, template_source, template_summary};
 pub(crate) use timeline::task_timeline;
 pub(crate) use tooling::{

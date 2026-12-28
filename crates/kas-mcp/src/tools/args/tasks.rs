@@ -105,6 +105,20 @@ pub(crate) struct RemoveTaskDecisionArgs {
     pub number: u32,
 }
 
+/// `link_tasks` arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct LinkTasksArgs {
+    /// Task id the link reads from, or its first 8 characters or more.
+    pub task: String,
+    /// The task it points to, the same way.
+    pub other: String,
+    /// `needs`, `with` or `follow_up_of`.
+    pub kind: String,
+    /// Removes the link instead of adding it.
+    #[serde(default)]
+    pub remove: bool,
+}
+
 /// `get_task_review` arguments.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct GetTaskReviewArgs {

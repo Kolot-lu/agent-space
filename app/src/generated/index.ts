@@ -369,6 +369,8 @@ export * from "./TaskContextView";
 export * from "./TaskDecision";
 export * from "./TaskEdit";
 export * from "./TaskId";
+export * from "./TaskLink";
+export * from "./TaskLinkKind";
 export * from "./TaskReview";
 export * from "./TaskReviewRecordDto";
 export * from "./TaskSize";

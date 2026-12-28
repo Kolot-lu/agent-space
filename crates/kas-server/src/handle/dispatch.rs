@@ -114,6 +114,12 @@ impl Handler {
             Command::RemoveTaskDecision { task, number } => {
                 self.remove_task_decision(task, number).await
             }
+            Command::LinkTasks {
+                task,
+                other,
+                kind,
+                remove,
+            } => self.link_tasks(task, other, kind, remove).await,
             Command::EditTask {
                 task,
                 title,

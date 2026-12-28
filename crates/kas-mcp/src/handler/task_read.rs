@@ -168,7 +168,7 @@ impl McpHandler {
 
     /// Reads one task of the caller's project.
     #[tool(
-        description = "Read one task of the project: title, status, role, assignee, phase and description. Any task, not only your own; no messages or diffs."
+        description = "Read one task of the project: title, status, role, assignee, phase, links, decisions and description. Any task, not only your own; no messages or diffs."
     )]
     async fn get_task(
         &self,
@@ -203,6 +203,7 @@ impl McpHandler {
             task,
             assignee.as_deref(),
             phase.as_deref(),
+            &tasks,
         )))
     }
 }

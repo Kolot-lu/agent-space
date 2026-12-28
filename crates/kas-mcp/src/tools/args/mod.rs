@@ -29,7 +29,7 @@ pub(crate) use merge_queue::{CancelMergeArgs, MergeCheckArg, RetryMergeArgs, Set
 pub(crate) use tasks::{
     AddTaskDecisionArgs, AnswerPermissionArgs, AssignTaskArgs, CheckpointNumberArgs,
     CheckpointTaskArgs, CreateCheckpointArgs, CreateTaskArgs, EditTaskArgs, GetTaskArgs,
-    GetTaskReviewArgs, ListTasksArgs, RemoveTaskDecisionArgs, UpdateTaskArgs,
+    GetTaskReviewArgs, LinkTasksArgs, ListTasksArgs, RemoveTaskDecisionArgs, UpdateTaskArgs,
 };
 
 pub(crate) use project::{

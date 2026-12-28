@@ -58,6 +58,7 @@ import type { SettingsSectionDto } from "./SettingsSectionDto";
 import type { SkillInputDto } from "./SkillInputDto";
 import type { StatsWindowDto } from "./StatsWindowDto";
 import type { TaskId } from "./TaskId";
+import type { TaskLinkKind } from "./TaskLinkKind";
 import type { TemplateSourceDto } from "./TemplateSourceDto";
 import type { UpdateSettings } from "./UpdateSettings";
 import type { UploadId } from "./UploadId";
@@ -510,7 +511,23 @@ task: TaskId,
 /**
  * Position in the task's decisions, counted from 1.
  */
-number: number, } | { "type": "edit_task", 
+number: number, } | { "type": "link_tasks", 
+/**
+ * Task the link reads from.
+ */
+task: TaskId, 
+/**
+ * The task it points to.
+ */
+other: TaskId, 
+/**
+ * How they relate.
+ */
+kind: TaskLinkKind, 
+/**
+ * Removes the link instead of adding it.
+ */
+remove: boolean, } | { "type": "edit_task", 
 /**
  * Task to change.
  */

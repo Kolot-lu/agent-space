@@ -84,6 +84,35 @@ impl Handler {
         .await
     }
 
+    pub(super) async fn link_tasks(
+        &self,
+        task: kas_protocol::TaskId,
+        other: kas_protocol::TaskId,
+        kind: kas_protocol::TaskLinkKind,
+        remove: bool,
+    ) -> Outcome {
+        self.with_task(task, |id| async move {
+            self.with_task(other, |other| async move {
+                super::mapped(
+                    self.review
+                        .link_tasks(
+                            ProjectScope::Owner,
+                            id,
+                            other,
+                            mapping::task_link_kind(kind),
+                            remove,
+                        )
+                        .await,
+                    |task| CommandOutput::Task {
+                        task: mapping::task(&task),
+                    },
+                )
+            })
+            .await
+        })
+        .await
+    }
+
     pub(super) async fn edit_task(
         &self,
         task: kas_protocol::TaskId,

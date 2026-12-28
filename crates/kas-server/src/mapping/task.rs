@@ -3,8 +3,8 @@
 use super::time::unix_millis;
 use kas_domain::{self as domain};
 use kas_protocol::{
-    self as wire, ResumeStatus, Task, TaskCancellation, TaskDecision, TaskEdit, TaskSpec,
-    TaskStatus,
+    self as wire, ResumeStatus, Task, TaskCancellation, TaskDecision, TaskEdit, TaskLink,
+    TaskLinkKind, TaskSpec, TaskStatus,
 };
 
 /// Maps a domain task to the wire DTO.
@@ -33,6 +33,15 @@ pub(crate) fn task(task: &domain::Task) -> Task {
             by: super::message::sender(&cancellation.by),
             reason: cancellation.reason.clone(),
         }),
+        links: (!task.links().is_empty()).then(|| {
+            task.links()
+                .iter()
+                .map(|link| TaskLink {
+                    kind: link_kind_wire(link.kind),
+                    task: wire::TaskId::new(link.task.to_string()),
+                })
+                .collect()
+        }),
         decisions: (!task.decisions().is_empty()).then(|| {
             task.decisions()
                 .iter()
@@ -43,6 +52,23 @@ pub(crate) fn task(task: &domain::Task) -> Task {
                 })
                 .collect()
         }),
+    }
+}
+
+/// Maps the wire link kind to the domain one.
+pub(crate) fn task_link_kind(kind: TaskLinkKind) -> domain::TaskLinkKind {
+    match kind {
+        TaskLinkKind::Needs => domain::TaskLinkKind::Needs,
+        TaskLinkKind::With => domain::TaskLinkKind::With,
+        TaskLinkKind::FollowUpOf => domain::TaskLinkKind::FollowUpOf,
+    }
+}
+
+fn link_kind_wire(kind: domain::TaskLinkKind) -> TaskLinkKind {
+    match kind {
+        domain::TaskLinkKind::Needs => TaskLinkKind::Needs,
+        domain::TaskLinkKind::With => TaskLinkKind::With,
+        domain::TaskLinkKind::FollowUpOf => TaskLinkKind::FollowUpOf,
     }
 }
 
