@@ -33,7 +33,7 @@ pub async fn download_adapter(
     let staging = versions.join(format!(
         ".staging-{}-{}",
         plan.version,
-        uuid::Uuid::new_v4()
+        uuid::Uuid::now_v7()
     ));
     tokio::fs::create_dir_all(&staging)
         .await
