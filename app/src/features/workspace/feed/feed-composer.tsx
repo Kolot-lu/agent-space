@@ -1,11 +1,12 @@
 import { Text, View, type JSX } from "nsh";
 import type { DaemonClient } from "../../../api";
-import type { ProjectId } from "../../../generated";
+import type { Agent, ProjectId } from "../../../generated";
 import {
   AgentChatComposer,
   type AgentChatComposerProps,
 } from "../agent-chat-composer";
 import { ChatDropHost } from "../chat-drop-host";
+import { PAUSED_PLACEHOLDER, showsStoppedBar, StoppedAgentBar } from "../stopped-agent-bar";
 
 export type FeedComposerProps = Pick<
   AgentChatComposerProps,
@@ -26,6 +27,9 @@ export type FeedComposerProps = Pick<
   readonly projectId: ProjectId;
   readonly sendingVisible: boolean;
   readonly errorText: string | null;
+  readonly coordinator: Agent | null;
+  readonly startDisabled: boolean;
+  readonly onStart: () => void;
 };
 
 /**
@@ -50,7 +54,15 @@ export function FeedComposer(props: FeedComposerProps) {
           {props.errorText}
         </Text>
       </If>
-      <View class="px-5 py-3 border-t border-border flex-none">
+      <View class="px-5 py-3 border-t border-border flex-none gap-2">
+        <If when={props.coordinator != null && showsStoppedBar(props.coordinator)}>
+          <StoppedAgentBar
+            agent={props.coordinator!}
+            asking={false}
+            disabled={props.startDisabled}
+            onStart={props.onStart}
+          />
+        </If>
         <AgentChatComposer
           projectId={props.projectId}
           client={props.client}
@@ -67,7 +79,11 @@ export function FeedComposer(props: FeedComposerProps) {
           testID="feed-composer"
           sendTestID="feed-send"
           stopTestID="feed-composer-stop"
-          placeholder="Tell the coordinator what to change…"
+          placeholder={
+            props.coordinator?.status.type === "paused"
+              ? PAUSED_PLACEHOLDER
+              : "Tell the coordinator what to change…"
+          }
           accessibilityLabel="Message the coordinator"
           targetName="coordinator"
           agents={props.agents}

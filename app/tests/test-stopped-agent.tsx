@@ -18,6 +18,7 @@ function Harness() {
   const sent = signal<readonly string[]>([]);
   const failStart = signal(false);
   const busy = signal(false);
+  const offline = signal<string | null>(null);
   const error = signal<string | null>(null);
 
   const fake = createFakeWorkspaceClient((command: Command) => {
@@ -54,6 +55,8 @@ function Harness() {
           label="Fail agent"
           onPress={() => become({ type: "failed", reason: "the provider did not answer" })}
         />
+        <Button testID="stopped-harness-pause" label="Pause agent" onPress={() => become({ type: "paused" })} />
+        <Button testID="stopped-harness-offline" label="Go offline" onPress={() => offline.set("Sending is off.")} />
       </View>
       <Text testID="stopped-harness-sent" class="text-[11px] text-fg-3 flex-none">
         {`sent:${sent().join(",")}`}
@@ -63,6 +66,7 @@ function Harness() {
           agent={agent()}
           client={fake.client}
           busy={busy()}
+          offline={offline()}
           onResume={async (target) => {
             if (failStart()) {
               failStart.set(false);

@@ -22,7 +22,7 @@ import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { AgentSidePanel } from "./agent-side-panel";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
-import { StoppedAgentBar } from "./stopped-agent-bar";
+import { PAUSED_PLACEHOLDER, showsStoppedBar, StoppedAgentBar } from "./stopped-agent-bar";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
 export type { AgentDetailProps } from "./agent-detail-props";
@@ -233,11 +233,15 @@ export function AgentDetail(props: AgentDetailProps) {
                   disabled={props.busy === true}
                 />
               </If>
-              <If when={isTerminalAgentStatus(agentSig().status)}>
+              <If when={showsStoppedBar(agentSig())}>
                 <StoppedAgentBar
                   agent={agentSig()}
                   asking={asking()?.agentId === agentSig().id}
-                  disabled={props.busy === true || starting() === agentSig().id}
+                  disabled={
+                    props.busy === true ||
+                    props.offline != null ||
+                    starting() === agentSig().id
+                  }
                   onStart={
                     props.onResume != null
                       ? () => void runAction(props.onResume, agentSig())
@@ -263,7 +267,11 @@ export function AgentDetail(props: AgentDetailProps) {
                   submitSend(agentSig(), text, attachments)
                 }
                 placeholder={
-                  agentSig().status.type === "asleep" ? "Message to wake this agent" : undefined
+                  agentSig().status.type === "asleep"
+                    ? "Message to wake this agent"
+                    : agentSig().status.type === "paused"
+                      ? PAUSED_PLACEHOLDER
+                      : undefined
                 }
                 sending={props.busy === true || starting() === agentSig().id}
                 sendBlocked={props.offline}

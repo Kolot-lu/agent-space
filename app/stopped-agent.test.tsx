@@ -72,3 +72,29 @@ test("cancel or an edit withdraws the question and nothing is sent", async () =>
   expect(screenTexts(app)).toContain("backend is stopped.");
   expect(actions(app)).toEqual([]);
 });
+
+test("a paused agent says so next to the field and goes on with Continue", async () => {
+  const app = await openStopped();
+  await app.press("id:stopped-harness-pause");
+  expect(screenTexts(app)).toContain("backend is paused. Write a message to continue.");
+  expect(screenTexts(app).join()).toContain("Message to continue");
+  await app.press("id:workspace-continue");
+  await app.waitFor("id:workspace-stopped", { state: "gone" });
+  expect(actions(app)).toEqual(["resume_agent"]);
+});
+
+test("offline, a paused agent cannot be continued", async () => {
+  const app = await openStopped();
+  await app.press("id:stopped-harness-pause");
+  await app.press("id:stopped-harness-offline");
+  expect(app.accessibility("id:workspace-continue")?.disabled).toBe(true);
+});
+
+test("a message to a paused agent is sent without a question", async () => {
+  const app = await openStopped();
+  await app.press("id:stopped-harness-pause");
+  await app.type(FIELD, "carry on");
+  await app.press("id:workspace-send");
+  await app.waitUntil(() => actions(app).length === 1);
+  expect(actions(app)).toEqual(["send_input:carry on"]);
+});

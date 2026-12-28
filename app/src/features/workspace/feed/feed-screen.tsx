@@ -4,6 +4,7 @@ import {
   isBusyAgentStatus,
   watchLink,
   pauseAgent,
+  resumeAgent,
   type DaemonClient,
 } from "../../../api";
 import type {
@@ -176,6 +177,24 @@ export function FeedScreen(props: FeedScreenProps) {
     }
   }
 
+  const resuming = signal(false);
+
+  async function resumeCoordinator(): Promise<void> {
+    const coord = props.coordinator;
+    if (coord == null) {
+      return;
+    }
+    localError.set(null);
+    resuming.set(true);
+    try {
+      await resumeAgent(props.client, coord.id);
+    } catch (err) {
+      localError.set(errorMessage(err));
+    } finally {
+      resuming.set(false);
+    }
+  }
+
   const showEmpty = (): boolean =>
     props.coordinator == null &&
     props.agentsLoaded !== false &&
@@ -279,6 +298,9 @@ export function FeedScreen(props: FeedScreenProps) {
           onStop={() => void stopCoordinator()}
           pickFiles={props.pickFiles}
           errorText={errorText()}
+          coordinator={props.coordinator}
+          startDisabled={resuming() || isSending() || props.offline != null}
+          onStart={() => void resumeCoordinator()}
           onBindDrop={(add) => {
             dropPaths = add;
           }}
