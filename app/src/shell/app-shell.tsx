@@ -49,8 +49,11 @@ export function AppShell(props: { readonly session: AppSession }) {
   const projectSwitcherOpen = signal(false);
   const needsYou = createHeaderNeedsYou({
     devices: session.devices,
-    localCount: () => session.pendingPermissionCount(),
-    openLocal: () => session.openFirstPendingPermission(),
+    current: () => {
+      const project = session.currentProjectId();
+      return project == null ? null : { device: session.activeDevice(), project };
+    },
+    openCurrent: () => session.openFirstPendingPermission(),
   });
   const panic = createPanicController({
     getClient: () => session.clientRef(),
@@ -155,7 +158,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onPermissions={needsYou.press}
         onPanic={() => void panic.openDialog()}
       />
-      <NotifyHint host={session.devices.notifyHost} waiting={session.devices.needsYou().length} />
+      <NotifyHint host={session.devices.notifyHost} waiting={needsYou.count()} />
       <LinkBanners
         notices={linkNotices()}
         onReconnect={(id) => {

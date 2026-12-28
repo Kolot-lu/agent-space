@@ -15,7 +15,7 @@ async function launch(os: "default" | "granted"): Promise<App> {
 const headerCount = (app: App): string =>
   app.accessibility("id:top-bar-permissions")?.label ?? "";
 
-test("the icon badge counts every connected device and follows it, like Needs you with remote devices", async () => {
+test("the icon badge counts every connected device and follows it, like Needs you", async () => {
   const app = await launch("granted");
   expect(headerCount(app)).toContain("3");
   await app.press("id:ask-more");

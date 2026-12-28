@@ -129,8 +129,8 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
     });
     const header = createHeaderNeedsYou({
       devices,
-      localCount: () => 0,
-      openLocal: () => log.set("open-local"),
+      current: () => null,
+      openCurrent: () => log.set("open-current"),
     });
     const projects: Project[] = [LOCAL_PROJECT, VPS_PROJECT, HOME_PROJECT];
     const deviceIds: Record<string, string> = {

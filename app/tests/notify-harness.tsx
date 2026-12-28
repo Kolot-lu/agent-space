@@ -19,27 +19,44 @@ const project = (id: string, name: string): Project => ({
   repos: [],
 });
 const LOCAL_PROJECT = project("10000000-0000-4000-8000-000000000000", "desk");
+const SECOND_PROJECT = project("30000000-0000-4000-8000-000000000000", "site");
 const REMOTE_PROJECT = project("20000000-0000-4000-8000-000000000000", "shop-api");
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 /** The app with a question on this computer and a permission and a question on another. */
-export function mountNotify(os: NotificationPermission): void {
+export function mountNotify(
+  os: NotificationPermission,
+  /** Projects of this computer, each with one question; no other device when set. */
+  onlyLocal?: number,
+): void {
   function Harness() {
     const ready = signal(false);
     const badge = signal("none");
     const asked = signal(0);
     const questions = {
-      local: [question("q-local", LOCAL_PROJECT.id, "Which port?", 1_000)] as QuestionDto[],
+      local: [
+        question("q-local", LOCAL_PROJECT.id, "Which port?", 1_000),
+        ...(onlyLocal === 2 ? [question("q-site", SECOND_PROJECT.id, "Which domain?", 1_500)] : []),
+      ] as QuestionDto[],
       vps: [question("q-vps", REMOTE_PROJECT.id, "Which region?", 2_000)] as QuestionDto[],
     };
     const daemon = (where: "local" | "vps", own: Project) => (command: Command): CommandOutput => {
       switch (command.type) {
         case "list_projects":
-          return { type: "projects", projects: [own] };
+          return {
+            type: "projects",
+            projects: where === "local" && onlyLocal != null ? [own, SECOND_PROJECT] : [own],
+          };
         case "list_questions":
-          return { type: "questions", questions: questions[where] };
+          return {
+            type: "questions",
+            questions: questions[where].filter((q) => q.project === command.project),
+          };
         case "list_pending_permissions":
+          if (command.project !== own.id) {
+            return { type: "permissions", requests: [] };
+          }
           return {
             type: "permissions",
             requests: where === "vps" ? [permission("p1", "agent-1", "Run tests", 3_000)] : [],
@@ -62,7 +79,7 @@ export function mountNotify(os: NotificationPermission): void {
     const session = createAppSession(
       undefined,
       {
-        connect: async () => ({ sidecar, token: "t" }),
+        connect: async () => (onlyLocal == null ? { sidecar, token: "t" } : null),
         createClient: (device, hooks) =>
           start(
             createFakeDevice({
@@ -118,6 +135,12 @@ export function mountNotify(os: NotificationPermission): void {
               questions.local = [...questions.local, question("q-2", LOCAL_PROJECT.id, "And TLS?", 4_000)];
               local.push({ type: "question_changed", question: questions.local[1] });
             }}
+          />
+          <Button
+            label="Open desk"
+            size="sm"
+            testID="open-desk"
+            onPress={() => session.openProject(LOCAL_PROJECT)}
           />
           <Button
             label="Lose"
