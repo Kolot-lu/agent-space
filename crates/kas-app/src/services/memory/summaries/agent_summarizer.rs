@@ -65,7 +65,9 @@ impl AgentSummarizer {
 #[async_trait::async_trait]
 impl Summarizer for AgentSummarizer {
     async fn summarize(&self, request: SummaryRequest) -> AppResult<String> {
-        let spec = self.launch_spec(&request).await?;
+        let mut spec = self.launch_spec(&request).await?;
+        // The same adapter, chosen CLI and API key as any other session.
+        self.deps.launch.prepare(&mut spec).await?;
         let sink = Arc::new(CollectSink::new());
         let session = self
             .connector

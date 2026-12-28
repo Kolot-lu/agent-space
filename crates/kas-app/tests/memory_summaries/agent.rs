@@ -2,8 +2,8 @@
 
 use super::support::fixture;
 use kas_app::ports::{
-    AgentConnector, AgentSession, EventSink, LaunchSpec, PermissionPrompt, ProviderHealth,
-    ProviderInfo, Summarizer, SummaryRequest,
+    AgentConnector, AgentSession, EventSink, LaunchPrep, LaunchSpec, PermissionPrompt,
+    ProviderHealth, ProviderInfo, Summarizer, SummaryRequest,
 };
 use kas_app::services::AgentSummarizer;
 use kas_app::testing::{FakeConnector, FakeSession, FakeSettingsRepo};
@@ -224,4 +224,40 @@ async fn the_project_overview_is_not_asked_for_as_a_module() {
     );
     assert!(!prompts.contains("this module"), "{prompts}");
     assert!(prompts.contains("do not address"), "{prompts}");
+}
+
+struct MarkingPrep;
+
+#[async_trait::async_trait]
+impl LaunchPrep for MarkingPrep {
+    async fn prepare(&self, spec: &mut LaunchSpec) -> AppResult<()> {
+        spec.binary_override = Some("/prepared/adapter".into());
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_summary_is_launched_like_a_session() {
+    let mut fx = fixture().await;
+    fx.deps.launch = Arc::new(MarkingPrep);
+    let connector = Arc::new(Scripted::new(Script::Text));
+    let settings = Arc::new(load_settings(&fx, &connector).await);
+    let summarizer = AgentSummarizer::with_timeout(
+        fx.deps.clone(),
+        settings,
+        Arc::clone(&connector) as Arc<dyn AgentConnector>,
+        Duration::from_secs(2),
+    );
+    let asked = FixtureLike {
+        project: fx.project,
+        repo: fx.repo,
+    };
+
+    summarizer.summarize(request(&asked)).await.expect("text");
+
+    let launched = connector.inner.launches().pop().expect("launch");
+    assert_eq!(
+        launched.binary_override.as_deref(),
+        Some(std::path::Path::new("/prepared/adapter"))
+    );
 }
