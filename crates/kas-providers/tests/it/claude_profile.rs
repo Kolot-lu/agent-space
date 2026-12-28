@@ -3,12 +3,14 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use agent_client_protocol::v1::schema::NewSessionRequest;
-use kas_app::AgentConnector;
+use kas_app::testing::FakeSettingsRepo;
+use kas_app::{AgentConnector, SettingsRepo};
 use kas_domain::ProviderId;
 use kas_providers::{ProviderProfile, ProviderRegistry, session_additional_directories};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[test]
 fn registry_resolves_claude() {
@@ -30,8 +32,15 @@ async fn check_claude_without_live_env_skips_login() {
         Vec::new(),
         BTreeMap::new(),
     ));
-    let connector = crate::common::connector(registry);
     let id = ProviderId::new("claude").unwrap();
+    // A chosen CLI, so the result does not depend on a Claude Code on this computer.
+    let cli = crate::common::write_version_stub(dir.path(), "claude", "stub-cli");
+    let settings = Arc::new(FakeSettingsRepo::new());
+    settings
+        .save_provider_binary(&id, &cli)
+        .await
+        .expect("chosen CLI");
+    let connector = crate::common::connector(registry).with_settings(settings);
     let health = connector.check(&id).await;
     crate::common::assert_skipped_login_health(&health, "stub-1.0.0");
 }
