@@ -37,6 +37,9 @@ pub struct ServiceInstallArgs {
     /// Print the unit and the commands, and change nothing.
     #[arg(long)]
     pub dry_run: bool,
+    /// Accept a system service that runs as root (`--system` under sudo).
+    #[arg(long)]
+    pub allow_root: bool,
 }
 
 /// A data directory for the subcommands that read the service files.

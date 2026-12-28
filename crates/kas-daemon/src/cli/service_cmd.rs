@@ -19,6 +19,10 @@ const TOKEN_REFUSED: &str = "--token is not stored in a service. Set KAS_UI_TOKE
 service environment instead (Linux: put KAS_UI_TOKEN=<token> in service.env inside the data \
 directory), or leave it unset so the daemon creates one.";
 
+const ROOT_REFUSED: &str = "this system service would run as root and give every agent full \
+control of the machine: run `kas service install` as a normal user instead (without --system or \
+sudo), or add --allow-root to install it anyway.";
+
 /// Everything `kas service` needs from the machine; tests pass their own.
 pub struct ServiceContext<'a> {
     /// Format of the unit to write.
@@ -119,6 +123,10 @@ fn install_cmd(
 ) -> Result<u8, String> {
     if install.serve.token.is_some() && install.serve.token != ctx.env_token {
         return Err(TOKEN_REFUSED.to_owned());
+    }
+    let as_root = ctx.kind == ServiceKind::SystemdSystem && ctx.env.user == "root";
+    if as_root && !install.allow_root {
+        return Err(ROOT_REFUSED.to_owned());
     }
     let data_dir = data_dir(install.serve.data_dir.as_ref(), ctx);
     let log_dir = data_dir.join("logs");

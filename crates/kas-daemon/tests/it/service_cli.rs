@@ -122,6 +122,33 @@ fn dry_run_prints_each_os_format_and_runs_nothing() {
 }
 
 #[test]
+fn a_system_service_as_root_needs_allow_root() {
+    let (dir, exec) = setup();
+    let mut ctx = context(ServiceKind::SystemdSystem, &exec, dir.path(), None);
+    ctx.env.user = "root".into();
+    for line in [
+        "service install --system",
+        "service install --system --dry-run",
+    ] {
+        let (code, out, err) = run(line, &ctx);
+        assert_eq!((code, out.as_str()), (2, ""), "{line}");
+        assert!(
+            err.contains("as root") && err.contains("--allow-root"),
+            "{err}"
+        );
+    }
+    assert!(exec.calls.borrow().is_empty());
+    let (code, out, err) = run("service install --system --dry-run --allow-root", &ctx);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("User=root"), "{out}");
+
+    // A user unit of a root login is what that person asked for.
+    let mut ctx = context(ServiceKind::SystemdUser, &exec, dir.path(), None);
+    ctx.env.user = "root".into();
+    assert_eq!(run("service install --dry-run", &ctx).0, 0);
+}
+
+#[test]
 fn serve_flags_are_carried_into_the_unit() {
     let line = "service install --dry-run --bind 0.0.0.0:7420 --allow-remote --iroh \
                 --iroh-relay https://relay.example --iroh-no-default-relays --provider codex \

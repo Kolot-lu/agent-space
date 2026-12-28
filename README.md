@@ -191,7 +191,8 @@ kas service uninstall     # keeps the data in ~/.local/share/kas
 ```
 
 `kas service install --system` creates a system-wide unit that runs as the user who runs
-the command, so with `sudo` the agents run as root. Prefer the user service.
+the command. Under `sudo` that is root, so it is refused unless you add `--allow-root`,
+which lets the agents control the whole machine. Prefer the user service.
 
 ### 5. Connect from the app
 
