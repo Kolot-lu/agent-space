@@ -26,6 +26,8 @@ export type DevicesController = {
 export function createDevicesController(
   sidecar: SidecarClient,
   ops: DeviceOps,
+  /** Called after a device was added, renamed, removed or got another connection. */
+  onChanged: () => void = () => undefined,
 ): DevicesController {
   const devices = signal<DeviceRecord[]>([]);
   const statuses = signal<Record<string, DeviceStatus>>({});
@@ -73,6 +75,7 @@ export function createDevicesController(
   };
   const replaceRecord = (next: DeviceRecord): void => {
     devices.set(devices().map((d) => (d.id === next.id ? next : d)));
+    onChanged();
   };
 
   return {
@@ -99,6 +102,7 @@ export function createDevicesController(
       const done = await attempt(device, () => ops.remove(device, revokeRemote));
       if (done !== null) {
         devices.set(devices().filter((d) => d.id !== device));
+        onChanged();
       }
       return done !== null;
     },
@@ -112,6 +116,7 @@ export function createDevicesController(
     },
     added: (device) => {
       devices.set([...devices().filter((d) => d.id !== device.id), device]);
+      onChanged();
       void ops.statuses().then(
         (entries) => {
           if (alive) {

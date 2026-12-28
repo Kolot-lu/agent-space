@@ -33,6 +33,8 @@ export type DevicesSettingsProps = {
   /** Update stores, with the client of each remote device, for the update row of its card. */
   readonly updateHub?: UpdateHub;
   readonly clientOfDevice?: (deviceId: string) => DaemonClient | null;
+  /** The device list changed here: the rest of the app reads it again. */
+  readonly onDevicesChanged?: () => void;
 };
 
 function DevicesBody(props: {
@@ -42,9 +44,12 @@ function DevicesBody(props: {
   readonly extra?: JSX.Element;
   readonly updateHub?: UpdateHub;
   readonly clientOfDevice?: (deviceId: string) => DaemonClient | null;
+  readonly onDevicesChanged?: () => void;
 }) {
   const ops = deviceOps(props.sidecar);
-  const devices: DevicesController = createDevicesController(props.sidecar, ops);
+  const devices: DevicesController = createDevicesController(props.sidecar, ops, () =>
+    props.onDevicesChanged?.(),
+  );
   const add = createAddDeviceController(ops, {
     onAdded: devices.added,
     onRenamed: devices.renamed,
@@ -192,6 +197,7 @@ export function DevicesSettings(props: DevicesSettingsProps) {
               extra={props.extra}
               updateHub={props.updateHub}
               clientOfDevice={props.clientOfDevice}
+              onDevicesChanged={props.onDevicesChanged}
             />
           )}
         </If>

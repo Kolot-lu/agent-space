@@ -24,6 +24,7 @@ export function AppSettingsPage(props: { readonly session: AppSession }) {
       {(client) => (
         <AppSettingsShell
           client={client()}
+          localClient={session.localClient() ?? undefined}
           commands={session.commands}
           section={session.settingsSection()}
           onSectionChange={session.settingsSection.set}
@@ -40,6 +41,7 @@ export function AppSettingsPage(props: { readonly session: AppSession }) {
           reconnectDaemon={() => session.connectDaemon({ replaceClient: true })}
           projects={session.projects()}
           devices={{
+            onDevicesChanged: session.refreshProjects,
             extra: (
               <DevicesNeedsYou
                 devices={session.devices}

@@ -117,12 +117,14 @@ test("add device over P2P: method, connect, done with a new name", async () => {
   await app.type("id:add-device-code", "abcde12345");
   await app.press("id:add-device-next");
   await app.waitFor("id:add-device-done");
+  expect(hasText(app, "changes:1")).toBe(true);
   expect(hasText(app, "Full control")).toBe(true);
   await app.clear("id:add-device-name");
   await app.type("id:add-device-name", "studio-pc");
   await app.press("id:add-device-next");
   await app.waitUntil(() => app.shows("id:devices-grid"));
   expect(hasText(app, "studio-pc")).toBe(true);
+  expect(hasText(app, "changes:2")).toBe(true);
   const log = logOf(app);
   expect(log).toContain('"type":"add_device"');
   expect(log).toContain('"kind":"iroh"');

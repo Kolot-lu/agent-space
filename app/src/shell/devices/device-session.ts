@@ -72,6 +72,7 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   let token = "";
   let sidecar: SidecarClient | null = null;
   let unlink: (() => void) | null = null;
+  let starting: Promise<void> | null = null;
   const forwards = signal<ForwardOps | undefined>(undefined);
 
   const registry: DeviceRegistry = createDeviceRegistry({
@@ -172,26 +173,36 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   /** Restarts the sidecar after it exited: now, then with a growing wait while it keeps failing. */
   const respawn = createSidecarRespawn({ attempt: revive, clock: options.respawnClock });
 
-  async function start(): Promise<void> {
+  /** Connects to the sidecar once, also when the daemon and a screen ask at the same time. */
+  function start(): Promise<void> {
     options.onStart?.();
-    if (sidecar != null) {
-      return respawn.runNow();
+    if (starting == null) {
+      if (sidecar != null) {
+        return respawn.runNow();
+      }
+      starting = link().finally(() => {
+        starting = null;
+      });
     }
+    return starting;
+  }
+
+  async function link(): Promise<void> {
     try {
-      const link = await (options.connect ?? connectIfDevices)();
-      if (link == null) {
+      const found = await (options.connect ?? connectIfDevices)();
+      if (found == null) {
         return;
       }
-      sidecar = link.sidecar;
-      forwards.set(forwardOps(link.sidecar));
-      token = link.token;
+      sidecar = found.sidecar;
+      forwards.set(forwardOps(found.sidecar));
+      token = found.token;
       linkError.set(null);
-      unlink = link.sidecar.onLink((up) => {
+      unlink = found.sidecar.onLink((up) => {
         if (!up) {
           respawn.trigger();
         }
       });
-      await registry.attach(link.sidecar, deviceOps(link.sidecar));
+      await registry.attach(found.sidecar, deviceOps(found.sidecar));
     } catch (error) {
       linkError.set(errorMessage(error));
     }
@@ -199,10 +210,14 @@ export function createDeviceSession(options: DeviceSessionOptions) {
 
   /** Re-reads devices (after the Devices screen changed them); starts the sidecar if needed. */
   async function refresh(): Promise<void> {
+    await starting;
     if (sidecar == null) {
       await start();
     } else {
       await registry.reload().catch(() => undefined);
+    }
+    if (filter() !== ALL_DEVICES && registry.entry(filter()) == null) {
+      filter.set(ALL_DEVICES);
     }
   }
 

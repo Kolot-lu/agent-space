@@ -81,7 +81,10 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     localClient: () => localClient(),
     localVersion: () => localVersion(),
     onMismatch: (id, client) => void updates.hub.mismatches.begin(id, client),
-    onMatch: (id) => updates.hub.mismatches.clear(id),
+    onMatch: (id) => {
+      updates.hub.mismatches.clear(id);
+      void projectDevices.loadAll();
+    },
   }, () => ({ projects, projectDeviceNote: projectDevices.note, openProject: openWorkspace,
     openAgent: pending.openAgent, openQuestion: pending.openQuestion, openDevices: () => openSettings("devices") }));
   const projectDevices = createProjectDevices({
@@ -149,7 +152,22 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   }
 
   function refreshProjects(): void {
-    void devices.refresh().then(() => projectDevices.loadAll());
+    void devices.refresh().then(() => {
+      if (devices.registry.entry(activeDevice()) == null) {
+        leaveRemovedDevice();
+      }
+      if (devices.registry.entry(newProjectDevice()) == null) {
+        newProjectDevice.set(LOCAL_DEVICE);
+      }
+      return projectDevices.loadAll();
+    });
+  }
+
+  /** The open project's device was removed: the workspace goes back to this computer. */
+  function leaveRemovedDevice(): void {
+    currentProjectId.set(null);
+    pending.reset();
+    activateDevice(LOCAL_DEVICE);
   }
 
   /** Makes `device` the one the workspace talks to. */

@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
-import { createFakeSidecar, type DaemonClient } from "../../api";
+import { createFakeSidecar, deviceOps, type DaemonClient } from "../../api";
 import { createDeviceSession } from "./device-session";
+import { ALL_DEVICES } from "./model";
 import { createFakeDevice } from "./fake-device";
 import { VPS } from "./fixtures";
 
@@ -103,4 +104,41 @@ test("after the local client is replaced, permission and question changes are wa
   }
   session.dispose();
   second.client.dispose();
+});
+
+test("a refresh after a device was removed drops it and shows all devices again", async () => {
+  const { session, sidecar } = sessionWithSidecar();
+  await session.start();
+  session.select(VPS.id);
+  await deviceOps(sidecar).remove(VPS.id, false);
+  await session.refresh();
+  expect(session.hasRemote()).toBe(false);
+  expect(session.filter()).toBe(ALL_DEVICES);
+  session.dispose();
+});
+
+test("the first device appears after a refresh, and overlapping refreshes connect once", async () => {
+  const sidecar = createFakeSidecar({ devices: [VPS] });
+  let stored = false;
+  let connects = 0;
+  const session = createDeviceSession({
+    localName: "This Mac",
+    localClient: () => ({ status: "closed" }) as DaemonClient,
+    localVersion: () => null,
+    connect: async () => {
+      connects += 1;
+      await settle();
+      return stored ? { sidecar, token: "t" } : null;
+    },
+    createClient: (device) => createFakeDevice({ device: device.id, answer: () => ({ type: "done" }) }).client,
+  });
+  await session.start();
+  expect(session.hasRemote()).toBe(false);
+
+  stored = true;
+  connects = 0;
+  await Promise.all([session.refresh(), session.start(), session.refresh()]);
+  expect(session.hasRemote()).toBe(true);
+  expect(connects).toBe(1);
+  session.dispose();
 });

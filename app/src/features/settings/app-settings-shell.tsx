@@ -43,7 +43,9 @@ export type AppSettingsShellProps = {
   /** The local KAS service card on the Resources page. */
   readonly background?: ResourcesSettingsProps["background"];
   /** Injected sidecar and access for tests / screenshots. */
-  readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra">;
+  readonly devices?: Pick<DevicesSettingsProps, "sidecar" | "access" | "extra" | "onDevicesChanged">;
+  /** Client of this computer's daemon, when `client` may be a remote device. */
+  readonly localClient?: DaemonClient;
   /** Notification switches: per-device OS state of this laptop and per-daemon events. */
   readonly notifications?: NotifySettingsHost;
   /** Update status of this device (Data page) and of remote devices (Devices page). */
@@ -150,11 +152,12 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
         </If>
         <If when={props.section === "devices"}>
           <DevicesSettings
-            client={props.client}
+            client={props.localClient ?? props.client}
             nowMs={props.nowMs}
             sidecar={props.devices?.sidecar}
             access={props.devices?.access}
             extra={props.devices?.extra}
+            onDevicesChanged={props.devices?.onDevicesChanged}
             updateHub={props.updates?.hub}
             clientOfDevice={props.clientOfDevice}
           />

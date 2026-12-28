@@ -19,6 +19,8 @@ export type ProjectDevicesDeps = {
 export function createProjectDevices(deps: ProjectDevicesDeps) {
   const deviceByProject = signal<Readonly<Record<string, string>>>({});
 
+  let latest = 0;
+
   const deviceOf = (project: ProjectId): string =>
     deviceByProject()[project] ?? LOCAL_DEVICE;
 
@@ -28,6 +30,8 @@ export function createProjectDevices(deps: ProjectDevicesDeps) {
 
   /** Lists projects of every online device; one failing device never hides the others. */
   async function loadAll(): Promise<void> {
+    latest += 1;
+    const run = latest;
     deps.projectsLoading.set(true);
     deps.projectsError.set(null);
     const online = deps.entries().filter((e) => e.state === "online");
@@ -44,6 +48,9 @@ export function createProjectDevices(deps: ProjectDevicesDeps) {
         }
       }),
     );
+    if (run !== latest) {
+      return; // a newer load sees devices this one missed
+    }
     const map: Record<string, string> = {};
     const all: Project[] = [];
     for (const result of results) {

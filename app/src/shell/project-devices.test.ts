@@ -52,3 +52,26 @@ test("projects of every device are combined, tagged and filtered by the switcher
   local.dispose();
   remote.dispose();
 });
+
+test("a slow older load does not hide projects a newer load found", async () => {
+  const local = await open([project("p-local", "agent-space", "/Users/me/agent-space")]);
+  const remote = await open([project("p-remote", "shop-api", "/srv/shop-api")]);
+  const entries = signal<DeviceEntry[]>([entry(LOCAL_DEVICE, true)]);
+  const projects = signal<Project[] | null>(null);
+  const loading = signal(false);
+  const devices = createProjectDevices({
+    entries,
+    clientOf: (id) => (id === LOCAL_DEVICE ? local : remote),
+    filter: signal(ALL_DEVICES),
+    projects,
+    projectsError: signal<string | null>(null),
+    projectsLoading: loading,
+  });
+  const older = devices.loadAll();
+  entries.set([entry(LOCAL_DEVICE, true), entry("vps", false)]);
+  const newer = devices.loadAll();
+  await newer;
+  await older;
+  expect(projects()?.map((p) => p.id)).toEqual(["p-local", "p-remote"]);
+  expect(loading()).toBe(false);
+});
