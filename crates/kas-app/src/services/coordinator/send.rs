@@ -24,13 +24,14 @@ impl CoordinatorService {
                 | AgentStatus::Asleep
                 | AgentStatus::Running
                 | AgentStatus::WaitingPermission
+                | AgentStatus::Paused
         ) {
             return self
                 .agents
                 .send_user_input(scope, agent.id(), text, Vec::new())
                 .await;
         }
-        // Paused, waiting for a limit, …: the mailbox holds it until the coordinator can work.
+        // Waiting for a limit, …: the mailbox holds it until the coordinator can work.
         self.agents.record_user_message(agent.id(), &text).await?;
         self.mailbox
             .send(

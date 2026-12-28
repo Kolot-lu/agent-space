@@ -285,6 +285,8 @@ mod exec_env;
 mod lifecycle;
 #[path = "agent_service/model_switch.rs"]
 mod model_switch;
+#[path = "agent_service/paused.rs"]
+mod paused;
 #[path = "agent_service/permission_mode.rs"]
 mod permission_mode;
 #[path = "agent_service/permissions.rs"]

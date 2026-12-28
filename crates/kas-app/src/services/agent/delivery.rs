@@ -59,6 +59,10 @@ impl EventSink for AgentEventSink {
                 if let Some(active) = self.turn.finish(at) {
                     add_assignee_active_time(&self.deps, self.agent_id, active).await;
                 }
+                // The end of a turn a pause cancelled: whatever runs by now is another.
+                if self.liveness.cancelled_turn_ended(self.agent_id) {
+                    return;
+                }
                 if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
                     && matches!(agent.status(), AgentStatus::WaitingLimit { .. })
                 {

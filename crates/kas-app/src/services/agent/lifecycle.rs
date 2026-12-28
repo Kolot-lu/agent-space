@@ -122,6 +122,9 @@ impl AgentService {
         let gate = self.liveness.session_lock(id);
         let held = gate.lock().await;
         let mut agent = self.load_present_agent(id).await?;
+        if matches!(agent.status(), AgentStatus::Paused | AgentStatus::Pausing) {
+            return Err(AppError::Busy("the agent is paused".to_owned()));
+        }
         if needs_start(agent.status()) {
             let kind = match agent.status() {
                 AgentStatus::Created => QueuedKind::Spawn,

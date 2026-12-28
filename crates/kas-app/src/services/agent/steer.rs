@@ -45,16 +45,23 @@ impl AgentService {
     /// Routes one message: direct prompt when no turn runs, else steering or the queue.
     ///
     /// A message sent while older ones wait (for example after Stop) joins them, and they all
-    /// go out together.
+    /// go out together. A message from the user makes a paused agent go on; other input
+    /// waits for that.
     pub(super) async fn deliver(
         &self,
         id: AgentId,
         incoming: Incoming,
     ) -> AppResult<PromptDelivery> {
         self.refuse_while_draining(Some(id))?;
+        if incoming.record {
+            self.unpause(id).await?;
+        }
         let gate = self.liveness.session_lock(id);
         let held = gate.lock().await;
         let agent = self.load_agent(id).await?;
+        if matches!(agent.status(), AgentStatus::Paused) {
+            return self.queue_for_turn(id, incoming).await;
+        }
         if turn_in_flight(agent.status()) {
             let delivery = self.steer_or_queue(&agent, incoming).await;
             drop(held);

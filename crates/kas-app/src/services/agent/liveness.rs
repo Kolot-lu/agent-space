@@ -1,10 +1,12 @@
-//! Idle clock and per-agent session locks shared by the service and its event sinks.
+//! Idle clock, per-agent session locks and cancelled turns, shared by the service and its
+//! event sinks.
 
 use super::lock;
 use kas_domain::{Agent, AgentId, AgentStatus};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use time::OffsetDateTime;
+use tokio::sync::watch;
 
 /// When each agent last became idle (`Idle` or `WaitingLimit`), plus one async lock per agent.
 ///
@@ -14,6 +16,9 @@ use time::OffsetDateTime;
 pub(crate) struct Liveness {
     idle_since: Mutex<HashMap<AgentId, OffsetDateTime>>,
     locks: Mutex<HashMap<AgentId, Arc<tokio::sync::Mutex<()>>>>,
+    /// Turns a pause cancelled whose end is still to come. Dropping the sender wakes the
+    /// waiters.
+    cancelling: Mutex<HashMap<AgentId, watch::Sender<()>>>,
 }
 
 impl Liveness {
@@ -34,6 +39,24 @@ impl Liveness {
             .iter()
             .map(|(id, at)| (*id, *at))
             .collect()
+    }
+
+    /// Notes that the running turn of `agent` is being cancelled.
+    pub(crate) fn expect_cancelled_turn(&self, agent: AgentId) {
+        lock(&self.cancelling).insert(agent, watch::channel(()).0);
+    }
+
+    /// Takes the end of a cancelled turn; `false` when none was expected.
+    pub(crate) fn cancelled_turn_ended(&self, agent: AgentId) -> bool {
+        lock(&self.cancelling).remove(&agent).is_some()
+    }
+
+    /// Changes (with an error) when the cancelled turn of `agent` ends; `None` when none is
+    /// waited for.
+    pub(crate) fn cancelled_turn(&self, agent: AgentId) -> Option<watch::Receiver<()>> {
+        lock(&self.cancelling)
+            .get(&agent)
+            .map(watch::Sender::subscribe)
     }
 
     /// The async session lock of `agent`.

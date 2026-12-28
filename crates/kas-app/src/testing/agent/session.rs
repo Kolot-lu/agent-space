@@ -39,6 +39,9 @@ pub struct FakeSession {
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
     pub(super) fail_next_set_model: Mutex<bool>,
     pub(super) hang_close: Mutex<bool>,
+    /// The turn stays open after a cancel until the test ends it, like a provider that
+    /// answers late.
+    pub(super) hold_cancelled_turn: Mutex<bool>,
     /// `Some`: the session steers and [`AgentSession::steer`] answers with this outcome.
     pub(super) steering: Mutex<Option<SteerOutcome>>,
 }
@@ -47,6 +50,21 @@ impl FakeSession {
     /// Makes [`AgentSession::close`] never return, like a provider that does not answer.
     pub fn hang_close(&self) {
         *lock(&self.hang_close) = true;
+    }
+
+    /// Makes [`AgentSession::cancel`] return without ending the turn; the test ends it
+    /// with [`Self::emit_cancelled_turn`], or never does.
+    pub fn hold_cancelled_turn(&self) {
+        *lock(&self.hold_cancelled_turn) = true;
+    }
+
+    /// Ends the turn as cancelled.
+    pub async fn emit_cancelled_turn(&self) {
+        use kas_domain::{AgentEventKind, StopReason};
+        self.emit(AgentEventKind::TurnFinished {
+            stop_reason: StopReason::Cancelled,
+        })
+        .await;
     }
 
     /// Snapshot of recorded session calls.
@@ -154,8 +172,14 @@ impl AgentSession for FakeSession {
                 ));
             }
         }
-        let mut record = lock(&self.record);
-        record.cancels = record.cancels.saturating_add(1);
+        {
+            let mut record = lock(&self.record);
+            record.cancels = record.cancels.saturating_add(1);
+        }
+        let held = *lock(&self.hold_cancelled_turn);
+        if !held {
+            self.emit_cancelled_turn().await;
+        }
         Ok(())
     }
 

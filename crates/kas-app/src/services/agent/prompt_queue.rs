@@ -68,7 +68,7 @@ impl AgentService {
         self.publish_prompt_queue(agent).await.map(|_| ())
     }
 
-    /// Sends the queued prompts now (after Stop, when they wait on an idle agent).
+    /// Sends the queued prompts now (after Stop, when they wait on an idle or paused agent).
     ///
     /// # Errors
     /// [`AppError::Validation`] while a turn runs (they go out when it ends) or when nothing
@@ -83,6 +83,10 @@ impl AgentService {
             return Err(AppError::Validation(
                 "the agent is working; queued messages go out when its turn ends".to_owned(),
             ));
+        }
+        // Sending is the user going on with a paused agent.
+        if !self.deps.prompt_queue.list(agent).await?.is_empty() {
+            self.unpause(agent).await?;
         }
         self.drain_prompt_queue(agent)
             .await?

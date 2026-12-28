@@ -82,7 +82,8 @@ pub enum AgentCommand {
     /// Close the session of an idle agent (Idle → Asleep).
     Sleep,
     /// The session is gone but the agent was not stopped: it sleeps until the next message.
-    /// Used when the daemon stops, and to start a stopped or failed agent again.
+    /// Used when the daemon stops, to start a stopped or failed agent again, and for a
+    /// paused agent that goes on without a live session.
     Suspend,
 }
 
@@ -106,16 +107,18 @@ impl AgentStatus {
                 | Self::Running
                 | Self::WaitingPermission
                 | Self::Pausing
+                | Self::Paused
                 | Self::Stopped
                 | Self::Failed { .. },
                 AgentCommand::Suspend,
             ) => Ok(Self::Asleep),
+            // A resumed agent has no turn yet: the prompt that follows starts one.
             (Self::Starting, AgentCommand::SessionReady)
-            | (Self::Running, AgentCommand::TurnFinished) => Ok(Self::Idle),
+            | (Self::Running, AgentCommand::TurnFinished)
+            | (Self::Paused, AgentCommand::Resume) => Ok(Self::Idle),
             (Self::Starting | Self::Idle, AgentCommand::TurnStarted)
             | (Self::WaitingPermission, AgentCommand::PermissionResolved)
-            | (Self::WaitingLimit { .. }, AgentCommand::LimitReset)
-            | (Self::Paused, AgentCommand::Resume) => Ok(Self::Running),
+            | (Self::WaitingLimit { .. }, AgentCommand::LimitReset) => Ok(Self::Running),
             (Self::Running, AgentCommand::PermissionRequested) => Ok(Self::WaitingPermission),
             (
                 Self::Running,
@@ -231,7 +234,8 @@ mod tests {
             (AgentStatus::WaitingPermission, AgentCommand::Pause, AgentStatus::Pausing),
             (limit(None), AgentCommand::Pause, AgentStatus::Paused),
             (AgentStatus::Pausing, AgentCommand::PauseCompleted, AgentStatus::Paused),
-            (AgentStatus::Paused, AgentCommand::Resume, AgentStatus::Running),
+            (AgentStatus::Paused, AgentCommand::Resume, AgentStatus::Idle),
+            (AgentStatus::Paused, AgentCommand::Suspend, AgentStatus::Asleep),
             (AgentStatus::Idle, AgentCommand::Stop, AgentStatus::Stopped),
             (AgentStatus::Running, AgentCommand::Fail { reason: "boom".into() }, AgentStatus::Failed { reason: "boom".into() }),
             (AgentStatus::Stopped, AgentCommand::Fail { reason: "late".into() }, AgentStatus::Failed { reason: "late".into() }),

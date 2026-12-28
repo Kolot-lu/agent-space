@@ -238,3 +238,36 @@ async fn send_keeps_existing_coordinator_mode() {
         .expect("exists");
     assert_eq!(again.permission_mode(), PermissionMode::Manual);
 }
+
+#[tokio::test]
+async fn send_to_a_paused_coordinator_makes_it_go_on() {
+    let fx = fixture("fake-default").await;
+    let (_git, project, agent) = ensure_idle_coordinator(&fx, "paused-coordinator").await;
+    let scope = ProjectScope::Project(project.id());
+    fx.agents
+        .send_input(scope, agent.id(), "working".to_owned())
+        .await
+        .expect("prompt");
+    fx.agents.pause(scope, agent.id()).await.expect("pause");
+
+    fx.coordinator
+        .send(project.id(), "are you there".to_owned(), None)
+        .await
+        .expect("send");
+
+    let coordinator = coordinator_on(&fx, project.id()).await;
+    assert_eq!(coordinator.status(), &kas_domain::AgentStatus::Running);
+    let prompts = fx
+        .connector
+        .session(agent.id())
+        .expect("session")
+        .record()
+        .prompts;
+    assert!(
+        prompts
+            .last()
+            .is_some_and(|last| last.contains("are you there")),
+        "{prompts:?}"
+    );
+    assert_eq!(inbox_bodies(&fx, agent.id()).await, Vec::<String>::new());
+}

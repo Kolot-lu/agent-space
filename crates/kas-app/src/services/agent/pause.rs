@@ -1,8 +1,20 @@
 //! Pause, resume and device-wide [`AgentService::pause_all`].
+//!
+//! A paused agent goes on when it is resumed or the user writes to it. Mail and input from
+//! other agents wait until then.
 
 use super::{AgentService, PauseAll};
+use crate::ports::PromptInput;
 use crate::{AppError, AppResult, ProjectScope};
-use kas_domain::{Agent, AgentCommand, AgentId, AgentStatus};
+use kas_domain::{Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, SleepReason};
+use std::time::Duration;
+
+/// What a resumed agent is told when nothing else waits for it.
+const RESUME_PROMPT: &str = "You were paused and are resumed now. Go on with what you were doing.";
+
+/// How long going on waits for the turn the pause cancelled, before it gives up on the
+/// session.
+const CANCEL_LIMIT: Duration = Duration::from_secs(10);
 
 impl AgentService {
     /// Cancels the live turn and moves Running/WaitingPermission → Pausing → Paused.
@@ -14,6 +26,9 @@ impl AgentService {
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures.
     pub async fn pause(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
+        // Held to the end: input waits for the pause instead of meeting a half-made one.
+        let gate = self.liveness.session_lock(id);
+        let _held = gate.lock().await;
         let mut agent = self.load_scoped_agent(scope, id).await?;
         if matches!(agent.status(), AgentStatus::Asleep) {
             return Err(AppError::Validation("agent is asleep".to_owned()));
@@ -25,7 +40,14 @@ impl AgentService {
                 | AgentStatus::WaitingPermission
                 | AgentStatus::WaitingLimit { .. }
         );
+        let cancels_turn = matches!(
+            agent.status(),
+            AgentStatus::Running | AgentStatus::WaitingPermission
+        );
         agent.apply(AgentCommand::Pause)?;
+        if cancels_turn {
+            self.liveness.expect_cancelled_turn(id);
+        }
         agent = self.save_agent(agent).await?;
         if matches!(agent.status(), AgentStatus::Paused) {
             if turn_live {
@@ -33,14 +55,18 @@ impl AgentService {
             }
             return Ok(agent);
         }
-        session.cancel().await?;
+        if let Err(err) = session.cancel().await {
+            self.liveness.cancelled_turn_ended(id);
+            return Err(err);
+        }
         agent.apply(AgentCommand::PauseCompleted)?;
         self.save_agent(agent).await
     }
 
-    /// Resumes a paused agent to [`AgentStatus::Running`] without prompting, or starts a
-    /// stopped or failed one again like a sleeping agent: it reloads its session when it can
-    /// and gets its waiting mail. With the session cap full it is queued.
+    /// Makes a paused agent go on: it gets its queued prompts and held mail, or is told to
+    /// continue when nothing waits. Starts a stopped or failed one again like a sleeping
+    /// agent: it reloads its session when it can and gets its waiting mail. Without a live
+    /// session and with the session cap full, the agent is queued.
     ///
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider failures of the
@@ -57,8 +83,93 @@ impl AgentService {
             self.save_agent(agent).await?;
             return self.wake(scope, id).await;
         }
+        if matches!(agent.status(), AgentStatus::Paused) {
+            self.go_on(id).await?;
+            return self.load_agent(id).await;
+        }
+        // Any other status refuses.
         agent.apply(AgentCommand::Resume)?;
         self.save_agent(agent).await
+    }
+
+    async fn go_on(&self, id: AgentId) -> AppResult<()> {
+        if !self.unpause(id).await? || self.drain_prompt_queue(id).await?.is_some() {
+            return Ok(());
+        }
+        if self.send_held_mail(id).await? {
+            return Ok(());
+        }
+        self.prompt_session(id, PromptInput::text(RESUME_PROMPT), true)
+            .await
+            .map(|_| ())
+    }
+
+    /// Sends the mail that waited while the agent was paused. `true` when some goes out, now
+    /// or once the agent gets a slot.
+    async fn send_held_mail(&self, id: AgentId) -> AppResult<bool> {
+        let waiting = self.mailbox.inbox(id, true).await?.len();
+        if waiting == 0 {
+            return Ok(false);
+        }
+        let agent = self.load_agent(id).await?;
+        if matches!(agent.status(), AgentStatus::Asleep) {
+            self.wake(ProjectScope::Project(agent.project_id()), id)
+                .await?;
+            if super::lock(&self.slots).is_queued(id) {
+                return Ok(true);
+            }
+        } else if let Err(err) = self.mailbox.deliver_pending(id).await {
+            tracing::warn!(agent_id = %id, %err, "held mail after a resume failed");
+        }
+        Ok(self.mailbox.inbox(id, true).await?.len() < waiting)
+    }
+
+    /// Makes a paused agent ready for input: idle on its live session, or asleep without one
+    /// so that the next prompt starts it. `false` when it was not paused.
+    pub(super) async fn unpause(&self, id: AgentId) -> AppResult<bool> {
+        let gate = self.liveness.session_lock(id);
+        let _held = gate.lock().await;
+        if !matches!(self.load_agent(id).await?.status(), AgentStatus::Paused) {
+            return Ok(false);
+        }
+        // A prompt before the cancelled turn has ended would be refused.
+        let stuck = match self.liveness.cancelled_turn(id) {
+            Some(mut ended) => tokio::time::timeout(CANCEL_LIMIT, ended.changed())
+                .await
+                .is_err(),
+            None => false,
+        };
+        // Read again: the session may have failed meanwhile.
+        let mut agent = self.load_agent(id).await?;
+        if !matches!(agent.status(), AgentStatus::Paused) {
+            return Ok(false);
+        }
+        let dropped = if stuck { self.take_session(id) } else { None };
+        let command = if super::session_from_map(&self.sessions, id).is_some() {
+            AgentCommand::Resume
+        } else {
+            AgentCommand::Suspend
+        };
+        agent.apply(command)?;
+        // Saved first: the closing session's exit is then not taken for a crash.
+        self.save_agent(agent).await?;
+        if let Some(session) = dropped {
+            tracing::warn!(agent_id = %id, "the cancelled turn did not end; closing the session");
+            if let Err(err) = session.close().await {
+                tracing::warn!(agent_id = %id, %err, "closing a stuck session failed");
+            }
+            self.deps.mcp.revoke(id)?;
+            // The user's Stop did not end the turn, so this closes the session for them.
+            self.append_event(
+                id,
+                AgentEventKind::SessionClosed {
+                    reason: SleepReason::Manual,
+                },
+            )
+            .await;
+            self.publish_slots();
+        }
+        Ok(true)
     }
 
     /// Live agents whose status allows [`AgentCommand::Pause`] (for the panic preview).

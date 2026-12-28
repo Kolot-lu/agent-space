@@ -173,6 +173,8 @@ impl AgentService {
     }
 
     fn take_session(&self, id: AgentId) -> Option<Arc<dyn AgentSession>> {
+        // A session that is gone ends no more turns.
+        self.liveness.cancelled_turn_ended(id);
         self.sessions
             .lock()
             .ok()

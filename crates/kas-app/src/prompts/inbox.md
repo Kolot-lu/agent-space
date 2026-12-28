@@ -18,7 +18,8 @@ Unread mailbox items were delivered into this turn. Process them before new work
 - **Broadcast:** apply only what concerns your role; ignore the rest.
 
 ## Delivery rules (daemon)
-- Idle → delivered immediately; Running → after your turn ends; Paused/Stopped → held until resume.
+- Idle → delivered immediately; Running → after your turn ends; Paused/Stopped → held until resumed
+  (a message from the user resumes a paused agent).
 - Two agents that only write to each other, with no work in between, get their mail held for a
   while. Do the work, or stop replying; reports, questions, answers and results always arrive.
 
