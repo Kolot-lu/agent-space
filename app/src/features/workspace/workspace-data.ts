@@ -74,8 +74,32 @@ export function syncUnreadFromMessages(store: WorkspaceSignals): void {
   );
 }
 
+type BoardRead = { readonly project: Project["id"]; readonly done: Promise<void> };
+
+/** The latest task list read of a screen that is still on its way. */
+const boardReads = new WeakMap<WorkspaceSignals, BoardRead>();
+
+/** Reads the task list. Only the latest read counts: the screen may show another project by now. */
+function readTasks(client: DaemonClient, project: Project, store: WorkspaceSignals): Promise<void> {
+  const latest = (): boolean => boardReads.get(store) === read;
+  const done = listTasks(client, project.id)
+    .then((list) => {
+      if (latest()) {
+        store.tasks.set(list);
+      }
+    })
+    .finally(() => {
+      if (latest()) {
+        boardReads.delete(store);
+      }
+    });
+  const read: BoardRead = { project: project.id, done };
+  boardReads.set(store, read);
+  return done;
+}
+
 /**
- * Reloads agents, messages and pending permissions for the project. A failure shows the
+ * Reloads agents, tasks, messages and pending permissions for the project. A failure shows the
  * error and keeps what was already loaded.
  */
 export async function refreshWorkspace(
@@ -85,6 +109,9 @@ export async function refreshWorkspace(
 ): Promise<void> {
   store.loading.set(true);
   store.error.set(null);
+  // Asked for at once: the Feed names tasks on its report cards.
+  const board = readTasks(client, project, store);
+  board.catch(() => undefined);
   try {
     const all = await listAgents(client, project.id, true);
     const list = sortAgents(all.filter((agent) => agent.removed_at == null));
@@ -96,9 +123,7 @@ export async function refreshWorkspace(
     }
     await refreshMessages(client, project, store);
     await refreshPermissions(client, project, store);
-    if (untracked(() => store.tasks()) != null) {
-      store.tasks.set(await listTasks(client, project.id));
-    }
+    await board;
   } catch (err) {
     // A slow daemon is no reason to empty the sidebar: agents of this project stay.
     const shown = untracked(() => store.agents());
@@ -112,7 +137,7 @@ export async function refreshWorkspace(
 }
 
 /**
- * Loads tasks once (no-op when already loaded).
+ * Loads tasks once (no-op when already loaded); a read already on its way is waited for.
  */
 export async function ensureTasksLoaded(
   client: DaemonClient,
@@ -125,7 +150,8 @@ export async function ensureTasksLoaded(
   store.tasksLoading.set(true);
   store.error.set(null);
   try {
-    store.tasks.set(await listTasks(client, project.id));
+    const coming = boardReads.get(store);
+    await (coming?.project === project.id ? coming.done : readTasks(client, project, store));
   } catch (err) {
     store.error.set(errorMessage(err));
   } finally {

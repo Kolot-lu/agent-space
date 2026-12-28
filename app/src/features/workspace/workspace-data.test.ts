@@ -5,7 +5,7 @@ import type { Agent, Command, Message, Task } from "../../generated";
 import { createPendingPermissionsStore } from "../permissions";
 import type { WorkspaceSelection } from "./agents-sidebar";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "./sample-agents";
-import { refreshWorkspace, type WorkspaceSignals } from "./workspace-data";
+import { ensureTasksLoaded, refreshWorkspace, type WorkspaceSignals } from "./workspace-data";
 
 const PROJECT = SAMPLE_WORKSPACE_PROJECT;
 const AGENTS = SAMPLE_AGENTS.map((agent) => ({ ...agent, project_id: PROJECT.id }));
@@ -70,4 +70,50 @@ test("a failed first load, or one for another project, shows no agents", async (
   state.fail = true;
   await refreshWorkspace(client, { ...PROJECT, id: "another-project" }, store);
   expect(store.agents()).toBe(null);
+});
+
+/** A client that answers `list_tasks` only when told to, in any order. */
+function slowBoard() {
+  const answers: ((titles: readonly string[]) => void)[] = [];
+  const client = {
+    request: (command: Command) =>
+      command.type === "list_tasks"
+        ? new Promise((resolve) => {
+            answers.push((titles) => {
+              const tasks = titles.map((title) => ({ id: title, title }));
+              resolve({ status: "success", output: { type: "tasks", tasks } });
+            });
+          })
+        : daemon().client.request(command),
+  } as unknown as DaemonClient;
+  return { client, answers };
+}
+
+const titles = (store: WorkspaceSignals): string[] | undefined =>
+  store.tasks()?.map((task) => task.title);
+
+test("a late task list of the project left behind does not replace the current one", async () => {
+  const { client, answers } = slowBoard();
+  const store = workspaceStore();
+  const left = refreshWorkspace(client, PROJECT, store);
+  const current = refreshWorkspace(client, { ...PROJECT, id: "another-project" }, store);
+  answers[1]!(["current"]);
+  await current;
+  answers[0]!(["left behind"]);
+  await left;
+  expect(titles(store)).toEqual(["current"]);
+});
+
+test("opening Tasks waits for the list already asked for; another screen asks for its own", async () => {
+  const { client, answers } = slowBoard();
+  const [first, second] = [workspaceStore(), workspaceStore()];
+  const reads = [
+    refreshWorkspace(client, PROJECT, first),
+    ensureTasksLoaded(client, PROJECT, first),
+    refreshWorkspace(client, PROJECT, second),
+  ];
+  expect(answers).toHaveLength(2);
+  answers.forEach((answer) => answer(["task"]));
+  await Promise.all(reads);
+  expect([titles(first), titles(second)]).toEqual([["task"], ["task"]]);
 });
