@@ -33,6 +33,7 @@ pub(crate) struct DeviceConn {
 /// What a successful pairing returned.
 pub(crate) struct Paired {
     pub(crate) daemon_key: ClientKey,
+    pub(crate) daemon_name: String,
     pub(crate) permission: DevicePermission,
 }
 
@@ -143,10 +144,11 @@ pub(crate) async fn pair(
     match recv(&mut ws).await?.1 {
         ServerMessage::PairAccepted {
             daemon_key,
+            daemon_name,
             permission,
-            ..
         } => Ok(Paired {
             daemon_key: ClientKey::from_bytes(decode(&daemon_key)?),
+            daemon_name,
             permission,
         }),
         ServerMessage::Rejected { error } => Err(rejected(&error)),

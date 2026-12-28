@@ -6,7 +6,7 @@ mod forward;
 
 pub use control::{
     ControlClientMessage, ControlEvent, ControlOutcome, ControlOutput, ControlRequest,
-    ControlServerMessage, DeviceStatusEntry,
+    ControlServerMessage, DeviceStatusEntry, UNNAMED_DAEMON_NAME,
 };
 pub use device::{ConnectPath, DEFAULT_REMOTE_PORT, DeviceRecord, DeviceStatus, Transport};
 pub use forward::{

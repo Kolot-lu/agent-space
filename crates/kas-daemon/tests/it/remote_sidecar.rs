@@ -71,6 +71,20 @@ pub(crate) async fn pairing_code(daemon: &Daemon, permission: DevicePermission) 
     }
 }
 
+/// What the daemon calls itself, as a pairing code reports it.
+async fn daemon_name(daemon: &Daemon) -> String {
+    let mut ws = local_session(daemon).await;
+    let command = Command::CreatePairingCode {
+        permission: DevicePermission::Full,
+        name: None,
+    };
+    send_request(&mut ws, RequestId(1), command).await;
+    match await_response(&mut ws, RequestId(1), &mut VecDeque::new()).await {
+        CommandOutput::PairingCode { code } => code.daemon_name,
+        other => panic!("expected a code, got {other:?}"),
+    }
+}
+
 pub(crate) async fn pair(
     daemon: &Daemon,
     rig: &Rig,
@@ -129,6 +143,30 @@ async fn proxied_responses_and_events_equal_the_local_ones() {
         }
     }
     rig.stop().await;
+}
+
+#[tokio::test]
+async fn a_new_device_takes_the_daemons_name_unless_one_was_typed() {
+    let daemon = start_daemon().await;
+    let url = format!("ws://{}", daemon.addr);
+    let offered = daemon_name(&daemon).await;
+
+    let unnamed = Rig::start().await;
+    let code = pairing_code(&daemon, DevicePermission::Full).await;
+    let record = device_of(unnamed.control().await.add("", &url, &code).await);
+    let expected = if offered == kas_protocol::UNNAMED_DAEMON_NAME {
+        "Remote device"
+    } else {
+        offered.as_str()
+    };
+    assert_eq!(record.name, expected);
+    unnamed.stop().await;
+
+    let typed = Rig::start().await;
+    let code = pairing_code(&daemon, DevicePermission::Full).await;
+    let record = device_of(typed.control().await.add("studio-pc", &url, &code).await);
+    assert_eq!(record.name, "studio-pc");
+    typed.stop().await;
 }
 
 #[tokio::test]

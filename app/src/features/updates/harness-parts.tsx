@@ -16,6 +16,7 @@ export type PartsView =
   | "mismatch-newer"
   | "device-full"
   | "device-view-only"
+  | "device-offline"
   | "device-incompatible"
   | "device-incompatible-relayed";
 
@@ -65,6 +66,10 @@ function mismatchedClient(serverProtocol: number) {
 const DEVICE: Record<string, { record: DeviceRecord; status: DeviceStatus }> = {
   "device-full": { record: DEVICE_VPS, status: STATUSES["dev-build"]! },
   "device-view-only": { record: { ...DEVICE_HOME, last_seen: NOW - 60_000 }, status: STATUSES["dev-build"]! },
+  "device-offline": {
+    record: DEVICE_HOME,
+    status: { state: "offline", since: NOW - 60_000, error: "ssh: connect to host home: Connection refused" },
+  },
   "device-incompatible": { record: DEVICE_OLD, status: STATUSES["dev-old"]! },
   "device-incompatible-relayed": { record: DEVICE_OLD, status: STATUSES["dev-old"]! },
 };

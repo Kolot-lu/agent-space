@@ -47,6 +47,8 @@ test("a pasted link fills code, endpoint and relay", () => {
   expect(result.ok).toBe(true);
   if (result.ok) {
     expect(result.transport).toEqual({ kind: "iroh", endpoint_id: ENDPOINT, relay: "https://relay.example.invalid" });
+    // No name suggested: the sidecar takes the one the daemon reports.
+    expect(result.name).toBe("");
   }
   expect(buildFromDraft({ ...emptyDraft("p2p"), link: "kas://pair?fp=A" }, true).ok).toBe(false);
 });

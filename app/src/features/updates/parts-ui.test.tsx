@@ -38,3 +38,10 @@ test("a remote mismatch the sidecar relays offers Update daemon instead of the f
   await app.press("id:device-update-daemon-dev-old");
   expect(texts(app)).not.toContain("kas update");
 });
+
+test("an offline device card shows the reason alone, without an update line", async () => {
+  const app = await openShot("device-offline", "id:device-detail-dev-home");
+  expect(texts(app)).toContain("ssh: connect to host home: Connection refused");
+  expect(app.shows("id:device-update-row-dev-home")).toBe(false);
+  expect(app.shows("id:device-error-dev-home")).toBe(false);
+});

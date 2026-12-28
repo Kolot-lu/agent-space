@@ -18,6 +18,8 @@ export type FakeSidecarOptions = {
   readonly addError?: string;
   /** Permission the daemon grants a newly added device. */
   readonly grant?: DevicePermission;
+  /** What a newly added daemon calls itself. */
+  readonly daemonName?: string;
   /** Forwards that exist from the start. */
   readonly forwards?: readonly ForwardRecord[];
   /** Makes `open_forward` / `close_forward` fail with this sidecar-style message. */
@@ -80,7 +82,8 @@ export function createFakeSidecar(options: FakeSidecarOptions = {}): FakeSidecar
         }
         const device: DeviceRecord = {
           id: `fake-device-${nextId++}`,
-          name: request.name,
+          // As the sidecar does: no label means the daemon's own name.
+          name: request.name === "" ? (options.daemonName ?? "build-box") : request.name,
           daemon_key: "ZmFrZS1kYWVtb24ta2V5",
           transport: request.transport,
           permission: options.grant ?? "full",

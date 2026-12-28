@@ -161,6 +161,7 @@ export type DraftResult =
       readonly transport: Transport;
       /** Normalised `XXXXX-XXXXX`; empty when the draft carries no code. */
       readonly code: string;
+      /** Empty when the draft suggests none: the device then takes its daemon's name. */
       readonly name: string;
     }
   | { readonly ok: false; readonly error: string };
@@ -205,7 +206,7 @@ export function buildFromDraft(draft: TransportDraft, needCode: boolean): DraftR
     ok: true,
     transport,
     code,
-    name: name === "" ? "Remote device" : name,
+    name,
   });
   if (draft.method === "ssh") {
     return buildSsh(draft, withCode);
@@ -224,7 +225,7 @@ export function buildFromDraft(draft: TransportDraft, needCode: boolean): DraftR
   }
   return withCode(
     { kind: "iroh", endpoint_id: endpoint, ...(relay !== "" ? { relay } : {}) },
-    "Remote device",
+    "",
   );
 }
 

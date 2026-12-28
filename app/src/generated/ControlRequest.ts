@@ -7,7 +7,7 @@ import type { Transport } from "./Transport";
  */
 export type ControlRequest = { "type": "list_devices" } | { "type": "add_device", 
 /**
- * Label for the device.
+ * Label for the device; empty to take the name the daemon reports.
  */
 name: string, 
 /**

@@ -30,6 +30,9 @@ pub enum ControlClientMessage {
     },
 }
 
+/// What a daemon calls itself when it cannot learn its host name; no name worth showing.
+pub const UNNAMED_DAEMON_NAME: &str = "kas daemon";
+
 /// Device management requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -39,7 +42,7 @@ pub enum ControlRequest {
     /// Pairs with a daemon using a one-time code and stores it. Returns
     /// [`ControlOutput::Device`].
     AddDevice {
-        /// Label for the device.
+        /// Label for the device; empty to take the name the daemon reports.
         name: String,
         /// How to reach it.
         transport: Transport,

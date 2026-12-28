@@ -121,7 +121,8 @@ export function DeviceCard(props: DeviceCardProps) {
       <If when={props.status?.state === "incompatible"}>
         <RemoteMismatchActions deviceId={id} controller={props.mismatch} />
       </If>
-      <If when={props.updateStore}>
+      {/* Only a connected device can say anything about its updates; else the reason above is all. */}
+      <If when={props.status?.state === "online" ? props.updateStore : null}>
         {(store) => (
           <DeviceUpdateRow deviceId={id} store={store()} permission={props.device.permission} />
         )}

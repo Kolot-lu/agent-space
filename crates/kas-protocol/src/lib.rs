@@ -111,6 +111,7 @@ pub use remote::{
     ConnectPath, ControlClientMessage, ControlEvent, ControlOutcome, ControlOutput, ControlRequest,
     ControlServerMessage, DEFAULT_REMOTE_PORT, DeviceRecord, DeviceStatus, DeviceStatusEntry,
     FORWARD_HEADER_LIMIT, ForwardHeader, ForwardRecord, ForwardState, ForwardStatus, Transport,
+    UNNAMED_DAEMON_NAME,
 };
 
 /// Wire protocol version spoken by this crate.

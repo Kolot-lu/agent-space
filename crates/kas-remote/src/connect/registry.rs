@@ -10,12 +10,14 @@ use super::transport::{TransportError, check_transport as check};
 use crate::{DeviceId, DeviceKeys};
 use kas_protocol::{
     ApiError, ControlOutcome, ControlOutput, ControlRequest, DeviceRecord, ErrorCode,
-    SensitiveString, Transport,
+    SensitiveString, Transport, UNNAMED_DAEMON_NAME,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 const NAME_LIMIT: usize = 64;
+/// Label of a device whose daemon reports no usable name.
+const FALLBACK_NAME: &str = "Remote device";
 
 mod dial;
 mod forwarding;
@@ -57,6 +59,21 @@ fn clean_name(name: &str) -> Result<String, ApiError> {
         ));
     }
     Ok(name.to_owned())
+}
+
+/// The label for a device the user gave no name: what its daemon calls itself.
+fn reported_name(daemon_name: &str) -> String {
+    let name: String = daemon_name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(NAME_LIMIT)
+        .collect();
+    let name = name.trim();
+    if name.is_empty() || name == UNNAMED_DAEMON_NAME {
+        FALLBACK_NAME.to_owned()
+    } else {
+        name.to_owned()
+    }
 }
 
 fn check_transport(transport: &Transport) -> Result<(), ApiError> {
@@ -182,7 +199,11 @@ impl Registry {
     }
 
     async fn add(&self, name: &str, transport: Transport, code: &SensitiveString) -> Reply {
-        let name = clean_name(name)?;
+        let typed = if name.trim().is_empty() {
+            None
+        } else {
+            Some(clean_name(name)?)
+        };
         check_transport(&transport)?;
         let opened = self
             .ctx
@@ -199,6 +220,7 @@ impl Registry {
         .await
         .map_err(|err| pairing_error(&opened.explain(err)))?;
         drop(opened);
+        let name = typed.unwrap_or_else(|| reported_name(&paired.daemon_name));
         let record = DeviceRecord {
             id: DeviceId::from_key(&paired.daemon_key).to_string(),
             name,
@@ -295,4 +317,21 @@ fn lock(store: &Mutex<DeviceStore>) -> std::sync::MutexGuard<'_, DeviceStore> {
     store
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FALLBACK_NAME, reported_name};
+
+    #[test]
+    fn a_reported_name_is_trimmed_and_cut() {
+        assert_eq!(reported_name("  build-box\n"), "build-box");
+        assert_eq!(reported_name(&"a".repeat(200)), "a".repeat(64));
+    }
+
+    #[test]
+    fn a_daemon_without_a_name_gets_the_fallback() {
+        assert_eq!(reported_name(""), FALLBACK_NAME);
+        assert_eq!(reported_name("kas daemon"), FALLBACK_NAME);
+    }
 }

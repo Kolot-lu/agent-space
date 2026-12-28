@@ -119,6 +119,8 @@ test("add device over P2P: method, connect, done with a new name", async () => {
   await app.waitFor("id:add-device-done");
   expect(hasText(app, "changes:1")).toBe(true);
   expect(hasText(app, "Full control")).toBe(true);
+  // Nothing typed yet: the device is named after its daemon.
+  expect(app.value("id:add-device-name")).toBe("build-box");
   await app.clear("id:add-device-name");
   await app.type("id:add-device-name", "studio-pc");
   await app.press("id:add-device-next");

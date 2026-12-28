@@ -2,6 +2,7 @@
 
 use crate::config::Config;
 use kas_app::{Deps, RemoteAccessService};
+use kas_protocol::UNNAMED_DAEMON_NAME;
 use kas_remote::{DeviceKeys, Ed25519DeviceCrypto};
 use kas_store::Store;
 use std::sync::Arc;
@@ -37,11 +38,45 @@ pub(super) fn build_remote(
     Ok(remote)
 }
 
+/// The name devices pairing with this daemon see.
 fn host_label() -> String {
-    ["HOSTNAME", "COMPUTERNAME"]
+    let env = ["HOSTNAME", "COMPUTERNAME"]
         .iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .map(|value| value.trim().to_owned())
-        .find(|value| !value.is_empty())
-        .unwrap_or_else(|| "kas daemon".to_owned())
+        .filter_map(|name| std::env::var(name).ok());
+    // A systemd service has neither variable, so the system is asked too.
+    pick_host_label(env, || sysinfo::System::host_name().ok())
+}
+
+fn pick_host_label(
+    env: impl IntoIterator<Item = String>,
+    system: impl FnOnce() -> Option<String>,
+) -> String {
+    let clean = |value: String| {
+        let value = value.trim().to_owned();
+        (!value.is_empty()).then_some(value)
+    };
+    env.into_iter()
+        .find_map(clean)
+        .or_else(|| system().and_then(clean))
+        .unwrap_or_else(|| UNNAMED_DAEMON_NAME.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_host_label;
+
+    #[test]
+    fn the_environment_wins_over_the_system() {
+        let env = ["  ".to_owned(), "from-env".to_owned()];
+        assert_eq!(pick_host_label(env, || Some("system".into())), "from-env");
+    }
+
+    #[test]
+    fn an_empty_environment_falls_back_to_the_system_name() {
+        assert_eq!(
+            pick_host_label([String::new()], || Some("build-box\n".into())),
+            "build-box"
+        );
+        assert_eq!(pick_host_label([], || None), "kas daemon");
+    }
 }
