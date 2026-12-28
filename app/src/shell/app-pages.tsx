@@ -64,7 +64,12 @@ export function AppPages(props: { readonly session: AppSession }) {
           }
         >
           {(client) => (
-            <CommandsScreen client={client()} store={session.commands} projects={session.projects()} />
+            <CommandsScreen
+              client={client()}
+              store={session.commands}
+              projects={session.projects()}
+              deviceName={session.devices.registry.entry(session.activeDevice())?.name}
+            />
           )}
         </If>
       </If>

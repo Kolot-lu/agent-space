@@ -24,6 +24,13 @@ const SAMPLE_PROJECT: Project = {
 export type SheetHarnessOptions = {
   readonly folderPath?: string | null;
   readonly scan?: FolderScan;
+  /**
+   * Inspects `folderPath` shortly after the sheet opens, the way a folder chosen on
+   * another device is applied; the sheet is not filled in up front.
+   */
+  readonly inspect?: (path: string) => Promise<FolderScan>;
+  /** Another scan of the same folder, shown in place of the first. */
+  readonly rescan?: FolderScan;
   readonly open?: boolean;
   readonly apis?: CreateProjectApis;
   readonly onLog?: (line: string) => void;
@@ -62,12 +69,12 @@ export function mountCreateSheetHarness(options: SheetHarnessOptions = {}): void
     };
     const sheet = createProjectSheetState({
       apis,
-      inspectFolder: async (path) => {
+      inspectFolder: options.inspect ?? (async (path) => {
         if (options.scan == null) {
           throw new Error("No scan fixture");
         }
         return { ...options.scan, root: path };
-      },
+      }),
       pickFolder: async () => folderPath,
       existingProjects: () => options.existingProjects ?? [],
       onOpenExisting: (project) => {
@@ -84,6 +91,12 @@ export function mountCreateSheetHarness(options: SheetHarnessOptions = {}): void
       sheet.openSheet();
       if (folderPath != null && options.scan != null) {
         sheet.seedReady(folderPath, { ...options.scan, root: folderPath });
+        if (options.rescan != null) {
+          const next = { ...options.rescan, root: folderPath };
+          setTimeout(() => sheet.seedReady(folderPath, next), 300);
+        }
+      } else if (folderPath != null && options.inspect != null) {
+        setTimeout(() => void sheet.applyFolder(folderPath), 200);
       }
     }
     return (

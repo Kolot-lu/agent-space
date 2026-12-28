@@ -1,9 +1,11 @@
-import { createProjectIconCache, type DaemonClient, type ProjectIconCache } from "../api";
+import type { DaemonClient, ProjectIconCache } from "../api";
 import type { createCommandsStore } from "../features/commands";
 import type { createGitSetupStore, createProviderSetupStore } from "../features/providers";
 import type { SessionsStore } from "../features/sessions";
 import type { Event } from "../generated";
+import type { DeviceIconCaches } from "./device-icon-caches";
 import type { createAccountUsageSession } from "./account-usage-session";
+import { LOCAL_DEVICE } from "./devices/model";
 import type { createLimitsSession } from "./limits-session";
 import type { createUsageSession } from "./usage-session";
 
@@ -11,6 +13,7 @@ type Box<T> = { (): T; set: (value: T) => void };
 
 export type ClientBindingDeps = {
   readonly iconCache: Box<ProjectIconCache | null>;
+  readonly icons: DeviceIconCaches;
   readonly providerSetup: ReturnType<typeof createProviderSetupStore>;
   readonly gitSetup: ReturnType<typeof createGitSetupStore>;
   readonly commands: ReturnType<typeof createCommandsStore>;
@@ -28,7 +31,6 @@ export type ClientBindingDeps = {
  * project is opened.
  */
 export function createClientBinding(deps: ClientBindingDeps) {
-  let unbindIcons: (() => void) | null = null;
   let unbindEvents: (() => void) | null = null;
   let bound: DaemonClient | null = null;
 
@@ -37,11 +39,10 @@ export function createClientBinding(deps: ClientBindingDeps) {
       return;
     }
     bound = client;
-    unbindIcons?.();
     unbindEvents?.();
-    const cache = createProjectIconCache(client);
-    unbindIcons = cache.bindEvents(client);
-    deps.iconCache.set(cache);
+    // Also the way back after a reconnect: icons that failed are asked for again.
+    deps.icons.reconnected(client.device ?? LOCAL_DEVICE);
+    deps.iconCache.set(deps.icons.view());
     unbindEvents = client.subscribe((event) => deps.onEvent(event, client));
     void deps.providerSetup.load(client);
     void deps.gitSetup.load(client);

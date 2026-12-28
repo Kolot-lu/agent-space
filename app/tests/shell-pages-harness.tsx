@@ -47,7 +47,7 @@ function shellRuns(agents: readonly Agent[]): CommandRun[] {
   });
 }
 
-function answer(command: Command): CommandOutput {
+export function shellAnswer(command: Command): CommandOutput {
   switch (command.type) {
     case "list_projects":
       return { type: "projects", projects: SHELL_PROJECTS };
@@ -112,7 +112,7 @@ export type ShellPagesOptions = {
 export function mountShellPages(options: ShellPagesOptions): void {
   function Harness() {
     const ready = signal(false);
-    const fake = createFakeDevice({ answer });
+    const fake = createFakeDevice({ answer: shellAnswer });
     fake.client.start();
     const session = createAppSession();
     session.doctorLoading.set(false);

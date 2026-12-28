@@ -93,3 +93,33 @@ test("cancel picker does not create", async () => {
   expect(app.shows("id:projects-create-choose")).toBe(true);
   expect(app.texts().map(String)).toContain("0");
 });
+
+const shows = (app: Awaited<ReturnType<typeof openSheet>>, text: string) =>
+  app.texts().map(String).some((t) => t.includes(text));
+
+test("a folder that takes a while to inspect fills the sheet when the scan arrives", async () => {
+  const app = await openSheet("./tests/test-create-sheet-slow.tsx");
+  await app.waitUntil(() => shows(app, "Inspecting folder…"));
+  expect(app.layout("id:projects-create-scan-title")).toBe(null);
+  await app.waitFor("id:projects-create-scan-title");
+  expect(shows(app, "Inspecting folder…")).toBe(false);
+  const texts = app.texts().map(String);
+  expect(texts).toContain("/tmp/payments-gateway");
+  expect(texts).toContain("git repository");
+  expect(texts).toContain("Let the coordinator set up this project");
+});
+
+test("a slow inspection that fails replaces the spinner with the reason", async () => {
+  const app = await openSheet("./tests/test-create-sheet-slow-error.tsx");
+  await app.waitUntil(() => shows(app, "Inspecting folder…"));
+  await app.waitFor("id:projects-create-scan-error");
+  expect(shows(app, "Inspecting folder…")).toBe(false);
+  expect(app.texts().map(String)).toContain("permission denied");
+});
+
+test("another scan of the folder replaces the one on screen", async () => {
+  const app = await openSheet("./tests/test-create-sheet-rescan.tsx");
+  await app.waitFor("id:projects-create-scan-title");
+  await app.waitUntil(() => shows(app, "3 repositories"));
+  expect(app.texts().map(String)).toContain("backend");
+});

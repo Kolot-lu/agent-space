@@ -39,7 +39,7 @@ function Steps(props: { readonly controller: AddDeviceController }) {
     }));
   return (
     <View class="flex-row gap-1.5" accessibilityLabel="Steps">
-      <Each of={steps()} key={(s) => `${s.n}-${s.current}`}>
+      <Each of={steps()} key={(s) => s.n}>
         {(s) => (
           <Chip label={`${s().n} ${s().label}`} selected={s().current} testID={`add-device-step-${s().n}`} />
         )}

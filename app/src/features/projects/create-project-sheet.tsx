@@ -19,6 +19,23 @@ export function CreateProjectSheet(props: {
   readonly onTargetDeviceChange?: (device: string) => void;
 }) {
   const sheet = props.sheet;
+  // Read on every use: the parts below stay mounted while the phase moves on.
+  const path = (): string => {
+    const current = sheet.phase();
+    return current.kind === "choose" ? "" : current.path;
+  };
+  const ready = () => {
+    const current = sheet.phase();
+    return current.kind === "ready" ? current : null;
+  };
+  const scanError = (): string | null => {
+    const current = sheet.phase();
+    return current.kind === "error" ? current.message : null;
+  };
+  const duplicateName = (): string => {
+    const current = sheet.phase();
+    return current.kind === "duplicate" ? current.project.name : "";
+  };
   return (
     <AppDialog
       open={sheet.sheetOpen()}
@@ -68,41 +85,33 @@ export function CreateProjectSheet(props: {
           </If>
 
           <If when={sheet.phase().kind === "duplicate"}>
-            {() => {
-              const current = sheet.phase();
-              if (current.kind !== "duplicate") {
-                return null;
-              }
-              return (
-                <View testID="projects-create-duplicate" class="gap-3">
-                  <View class="gap-1 rounded-(--radius-panel) border border-border bg-muted/40 px-3 py-2.5">
-                    <Text class="text-[13px] leading-[18px] text-foreground">
-                      {`This folder is already the project ${current.project.name}`}
-                    </Text>
-                    <Text
-                      testID="projects-create-path"
-                      class="font-mono text-[12px] leading-[16px] text-muted-foreground"
-                    >
-                      {current.path}
-                    </Text>
-                  </View>
-                  <Button
-                    label="Open project"
-                    variant="primary"
-                    testID="projects-create-open-existing"
-                    class="self-start"
-                    onPress={sheet.openExisting}
-                  />
-                  <Button
-                    label="Choose another folder"
-                    variant="ghost"
-                    testID="projects-create-change"
-                    class="self-start"
-                    onPress={sheet.changeFolder}
-                  />
-                </View>
-              );
-            }}
+            <View testID="projects-create-duplicate" class="gap-3">
+              <View class="gap-1 rounded-(--radius-panel) border border-border bg-muted/40 px-3 py-2.5">
+                <Text class="text-[13px] leading-[18px] text-foreground">
+                  {`This folder is already the project ${duplicateName()}`}
+                </Text>
+                <Text
+                  testID="projects-create-path"
+                  class="font-mono text-[12px] leading-[16px] text-muted-foreground"
+                >
+                  {path()}
+                </Text>
+              </View>
+              <Button
+                label="Open project"
+                variant="primary"
+                testID="projects-create-open-existing"
+                class="self-start"
+                onPress={sheet.openExisting}
+              />
+              <Button
+                label="Choose another folder"
+                variant="ghost"
+                testID="projects-create-change"
+                class="self-start"
+                onPress={sheet.changeFolder}
+              />
+            </View>
           </If>
 
           <If
@@ -110,46 +119,32 @@ export function CreateProjectSheet(props: {
               sheet.phase().kind !== "choose" && sheet.phase().kind !== "duplicate"
             }
           >
-            {() => {
-              const current = sheet.phase();
-              const path =
-                current.kind === "loading" ||
-                current.kind === "error" ||
-                current.kind === "ready"
-                  ? current.path
-                  : "";
-              const scan = current.kind === "ready" ? current.scan : null;
-              const scanKind = current.kind === "ready" ? current.scanKind : null;
-              const error = current.kind === "error" ? current.message : null;
-              return (
-                <View class="gap-3">
-                  <ScanPanel
-                    path={path}
-                    scan={scan}
-                    scanKind={scanKind}
-                    loading={current.kind === "loading"}
-                    error={error}
-                    createFirstCommitChosen={sheet.createFirstCommitChosen()}
-                    firstCommitBranch={sheet.firstCommitBranch()}
-                    disabled={sheet.createBusy() || sheet.pickBusy()}
-                    onChangeFolder={sheet.changeFolder}
-                    onCreateFirstCommit={sheet.chooseCreateFirstCommit}
-                    onUndoFirstCommit={sheet.undoCreateFirstCommit}
-                  />
-                  <If when={current.kind === "ready"}>
-                    <IdentityFields
-                      name={sheet.draftName()}
-                      description={sheet.draftDescription()}
-                      coordinatorSetup={sheet.coordinatorSetup()}
-                      disabled={sheet.createBusy()}
-                      onNameChange={sheet.setName}
-                      onDescriptionChange={sheet.setDescription}
-                      onCoordinatorChange={sheet.setCoordinatorSetup}
-                    />
-                  </If>
-                </View>
-              );
-            }}
+            <View class="gap-3">
+              <ScanPanel
+                path={path()}
+                scan={ready()?.scan ?? null}
+                scanKind={ready()?.scanKind ?? null}
+                loading={sheet.phase().kind === "loading"}
+                error={scanError()}
+                createFirstCommitChosen={sheet.createFirstCommitChosen()}
+                firstCommitBranch={sheet.firstCommitBranch()}
+                disabled={sheet.createBusy() || sheet.pickBusy()}
+                onChangeFolder={sheet.changeFolder}
+                onCreateFirstCommit={sheet.chooseCreateFirstCommit}
+                onUndoFirstCommit={sheet.undoCreateFirstCommit}
+              />
+              <If when={sheet.phase().kind === "ready"}>
+                <IdentityFields
+                  name={sheet.draftName()}
+                  description={sheet.draftDescription()}
+                  coordinatorSetup={sheet.coordinatorSetup()}
+                  disabled={sheet.createBusy()}
+                  onNameChange={sheet.setName}
+                  onDescriptionChange={sheet.setDescription}
+                  onCoordinatorChange={sheet.setCoordinatorSetup}
+                />
+              </If>
+            </View>
           </If>
 
           <If when={sheet.createError() != null && sheet.createError() !== ""}>

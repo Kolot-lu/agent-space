@@ -32,52 +32,56 @@ export type ChipProps = {
  * `truncate` cuts a long label with an ellipsis.
  */
 export function Chip(props: ChipProps) {
-  const selected = props.selected === true;
-  const wrap = props.wrap === true;
-  const truncate = props.truncate === true && !wrap;
-  const tone = props.tone ?? "default";
-  const look = [
-    "flex-row gap-1 rounded-(--radius-sm)",
-    chipWidth(wrap, truncate),
-    selected ? "bg-accent-soft" : "bg-surface-3",
-    chipPad(props.onPress != null, wrap),
-    props.class ?? "",
-  ].join(" ");
-  const body = (
+  // Every prop is read on each use: a chip outlives many of its states.
+  const selected = () => props.selected === true;
+  const wrap = () => props.wrap === true;
+  const truncate = () => props.truncate === true && !wrap();
+  const tone = (): ChipTone => props.tone ?? "default";
+  const look = () =>
+    [
+      "flex-row gap-1 rounded-(--radius-sm)",
+      chipWidth(wrap(), truncate()),
+      selected() ? "bg-accent-soft" : "bg-surface-3",
+      chipPad(props.onPress != null, wrap()),
+      props.class ?? "",
+    ].join(" ");
+  const body = () => (
     <ChipBody
       label={props.label}
       value={props.value}
-      icon={chipIcon(props.icon, tone)}
+      icon={chipIcon(props.icon, tone())}
       mono={props.mono}
-      selected={selected}
-      wrap={wrap}
-      truncate={truncate}
-      tone={tone}
+      selected={selected()}
+      wrap={wrap()}
+      truncate={truncate()}
+      tone={tone()}
     />
   );
-  if (props.onPress != null) {
-    return (
+  return (
+    <If
+      when={props.onPress != null}
+      else={
+        <View
+          testID={props.testID}
+          accessibilityLabel={chipAccessibilityLabel(props)}
+          tooltip={textTooltip(props.tooltip)}
+          class={look()}
+        >
+          {body()}
+        </View>
+      }
+    >
       <Button
         testID={props.testID}
         accessibilityLabel={chipAccessibilityLabel(props)}
-        selected={selected}
-        onPress={props.onPress}
+        selected={selected()}
+        onPress={() => props.onPress?.()}
         tooltip={textTooltip(props.tooltip)}
-        class={[look, "hover:bg-surface-2"].join(" ")}
+        class={`${look()} hover:bg-surface-2`}
       >
-        {body}
+        {body()}
       </Button>
-    );
-  }
-  return (
-    <View
-      testID={props.testID}
-      accessibilityLabel={chipAccessibilityLabel(props)}
-      tooltip={textTooltip(props.tooltip)}
-      class={look}
-    >
-      {body}
-    </View>
+    </If>
   );
 }
 
@@ -121,39 +125,38 @@ function ChipBody(props: {
   readonly truncate: boolean;
   readonly tone: ChipTone;
 }) {
-  const textClass = chipTextClass(props);
-  const iconColor = chipIconColor(props.selected, props.tone);
-  const clip = props.wrap || props.truncate;
+  const textClass = () => chipTextClass(props);
+  const iconColor = () => chipIconColor(props.selected, props.tone);
+  const clip = () => props.wrap || props.truncate;
   return (
     <View
       class={[
         "flex-row gap-1",
-        clip ? "items-start min-w-0 w-full" : "items-center",
+        clip() ? "items-start min-w-0 w-full" : "items-center",
         props.truncate ? "items-center overflow-hidden" : "",
       ].join(" ")}
     >
-      <If when={props.icon}>
-        {(name) => (
-          <Icon name={name()} size={12} color={iconColor} decorative />
-        )}
-      </If>
+      {/* Keyed by glyph and color so a change redraws the Canvas glyph. */}
+      <Each of={props.icon == null ? [] : [`${props.icon}:${iconColor()}`]} key={(glyph) => glyph}>
+        {() => <Icon name={props.icon!} size={12} color={iconColor()} decorative />}
+      </Each>
       <If
         when={props.value != null && props.value !== ""}
         else={
           <Text
             class={
               props.truncate
-                ? `${textClass} flex-1 min-w-0 truncate`
-                : clip
-                  ? `${textClass} flex-1 min-w-0`
-                  : textClass
+                ? `${textClass()} flex-1 min-w-0 truncate`
+                : clip()
+                  ? `${textClass()} flex-1 min-w-0`
+                  : textClass()
             }
           >
             {props.label}
           </Text>
         }
       >
-        <Text class={textClass}>
+        <Text class={textClass()}>
           {props.label}
           {" "}
           <Text class="text-[11px] font-semibold text-foreground tabular-nums">

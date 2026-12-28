@@ -11,6 +11,8 @@ export type ProjectIconCache = {
   getDataUrl: (id: ProjectId) => Promise<string | null>;
   /** Drops a cached entry (or all when `id` is omitted). */
   invalidate: (id?: ProjectId) => void;
+  /** Drops the icons that did not load, so they are asked for again. */
+  dropFailures: () => void;
   /** Subscribes to daemon events that should clear icons. */
   bindEvents: (client: DaemonClient) => () => void;
 };
@@ -22,12 +24,25 @@ export type ProjectIconCache = {
 export function createProjectIconCache(client: DaemonClient): ProjectIconCache {
   const pending = new Map<ProjectId, Promise<string | null>>();
 
+  /** Entries that hold real bytes; the others are in flight or failed. */
+  const loaded = new Set<ProjectId>();
+
   function invalidate(id?: ProjectId): void {
     if (id == null) {
       pending.clear();
+      loaded.clear();
       return;
     }
     pending.delete(id);
+    loaded.delete(id);
+  }
+
+  function dropFailures(): void {
+    for (const id of [...pending.keys()]) {
+      if (!loaded.has(id)) {
+        pending.delete(id);
+      }
+    }
   }
 
   function getDataUrl(id: ProjectId): Promise<string | null> {
@@ -36,7 +51,10 @@ export function createProjectIconCache(client: DaemonClient): ProjectIconCache {
       return hit;
     }
     const load = getProjectIcon(client, id)
-      .then((icon) => `data:${icon.mime};base64,${icon.data_base64}`)
+      .then((icon) => {
+        loaded.add(id);
+        return `data:${icon.mime};base64,${icon.data_base64}`;
+      })
       .catch(() => null);
     pending.set(id, load);
     return load;
@@ -57,5 +75,5 @@ export function createProjectIconCache(client: DaemonClient): ProjectIconCache {
     });
   }
 
-  return { getDataUrl, invalidate, bindEvents };
+  return { getDataUrl, invalidate, dropFailures, bindEvents };
 }

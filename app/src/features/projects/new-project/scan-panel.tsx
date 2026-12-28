@@ -64,9 +64,9 @@ export function ScanPanel(props: {
 
       <If when={props.scan != null && props.scanKind != null}>
         {() => {
-          const scan = props.scan!;
-          const kind = props.scanKind!;
-          const rows = repoRowsOf(scan);
+          // Read on every use: another folder's scan replaces this one in place.
+          const scan = () => props.scan!;
+          const kind = () => props.scanKind!;
           return (
             <Panel testID="projects-create-scan" class="gap-2 bg-muted/40 px-3 py-2.5">
               <View class="flex-row items-center gap-2">
@@ -74,19 +74,19 @@ export function ScanPanel(props: {
                   testID="projects-create-scan-title"
                   class="flex-1 text-[13px] leading-[18px] font-semibold text-foreground"
                 >
-                  {scanTitleOf(kind, scan.repos.length)}
+                  {scanTitleOf(kind(), scan().repos.length)}
                 </Text>
-                <If when={kind === "noCommits"}>
+                <If when={kind() === "noCommits"}>
                   <Text class="text-[12px] leading-[16px] text-fg-3">no commits yet</Text>
                 </If>
-                <If when={kind === "plain"}>
+                <If when={kind() === "plain"}>
                   <Text class="text-[12px] leading-[16px] text-fg-3">no git</Text>
                 </If>
               </View>
 
-              <If when={kind === "git" || kind === "multi"}>
+              <If when={kind() === "git" || kind() === "multi"}>
                 <View testID="projects-create-repo-rows" class="gap-1 pl-1">
-                  <Each of={rows} key={(row) => `${row.name}:${row.isRepo}`}>
+                  <Each of={repoRowsOf(scan())} key={(row) => `${row.name}:${row.isRepo}`}>
                     {(row) => (
                       <View class="flex-row items-center gap-2 min-w-0">
                         <Text
@@ -113,13 +113,13 @@ export function ScanPanel(props: {
                 </View>
               </If>
 
-              <If when={kind === "noCommits" && !props.createFirstCommitChosen}>
+              <If when={kind() === "noCommits" && !props.createFirstCommitChosen}>
                 <View class="flex-row items-start gap-2 flex-wrap">
                   <Text
                     testID="projects-create-nocommits-help"
                     class="flex-1 min-w-[200px] text-[13px] leading-[18px] text-foreground"
                   >
-                    {scanHelpOf("noCommits", scan.repos.length)}
+                    {scanHelpOf("noCommits", scan().repos.length)}
                   </Text>
                   <Button
                     label="Create first commit"
@@ -132,7 +132,7 @@ export function ScanPanel(props: {
                 </View>
               </If>
 
-              <If when={kind === "noCommits" && props.createFirstCommitChosen}>
+              <If when={kind() === "noCommits" && props.createFirstCommitChosen}>
                 <View class="flex-row items-center gap-2 flex-wrap">
                   <Text
                     testID="projects-create-first-commit-pending"
@@ -151,12 +151,12 @@ export function ScanPanel(props: {
                 </View>
               </If>
 
-              <If when={kind !== "noCommits"}>
+              <If when={kind() !== "noCommits"}>
                 <Text
                   testID="projects-create-scan-help"
                   class="text-[13px] leading-[18px] text-muted-foreground"
                 >
-                  {scanHelpOf(kind, scan.repos.length)}
+                  {scanHelpOf(kind(), scan().repos.length)}
                 </Text>
               </If>
             </Panel>

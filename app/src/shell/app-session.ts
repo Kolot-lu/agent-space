@@ -1,5 +1,4 @@
 import { signal } from "nsh";
-import process from "process";
 import {
   type ConnStatus,
   type DaemonClient,
@@ -28,6 +27,7 @@ import { createUpdatesSession } from "./updates-session";
 import { applyProjectSessionEvent } from "./project-session-events";
 import { createPendingBindings } from "./pending-bindings";
 import { createClientBinding } from "./client-binding";
+import { createDeviceIconCaches } from "./device-icon-caches";
 import { createNotifiedDevices } from "./notifications/session-notify";
 import { LOCAL_DEVICE } from "./devices/model";
 import { createProjectDevices } from "./project-devices";
@@ -35,6 +35,7 @@ import { createSessionConnector } from "./session-connector";
 import { loadDoctor } from "./session-loads";
 import { createStartScreen } from "./start-screen-session";
 import { createBackgroundSession, nshQuitApp, type QuitApp } from "./background";
+import type { DeviceSessionOptions } from "./devices/device-session";
 import { createAppNavigation, type AppScreen } from "./app-navigation";
 import { createRecentProjects } from "./sidebar/recent-projects";
 
@@ -44,7 +45,11 @@ export type { AppSettingsSection };
 /**
  * Connection, provider setup / Doctor / Projects loads, and which screen is shown.
  */
-export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
+export function createAppSession(
+  quitApp: QuitApp = nshQuitApp(),
+  /** Test seam: replaces `kas connect` and the clients of other devices. */
+  deviceSeams: Pick<DeviceSessionOptions, "connect" | "createClient"> = {},
+) {
   const status = signal<ConnStatus>("idle");
   const detail = signal("starting");
   const screen = signal<AppScreen>("starting");
@@ -77,11 +82,15 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
   const usage = createUsageSession();
   const doctorState = { report, doctorError, doctorLoading, providers };
   const devices = createNotifiedDevices({
-    localName: process.platform === "darwin" ? "This Mac" : "This computer",
+    ...deviceSeams,
+    localName: "This computer",
     localClient: () => localClient(),
     localVersion: () => localVersion(),
     onMismatch: (id, client) => void updates.hub.mismatches.begin(id, client),
     onMatch: (id) => {
+      // A device that is back: its icons that failed are asked for again.
+      icons.reconnected(id);
+      iconCache.set(icons.view());
       updates.hub.mismatches.clear(id);
       void projectDevices.loadAll();
     },
@@ -95,7 +104,12 @@ export function createAppSession(quitApp: QuitApp = nshQuitApp()) {
     projectsError,
     projectsLoading,
   });
+  const icons = createDeviceIconCaches({
+    deviceOf: (project) => projectDevices.deviceOf(project),
+    clientOf: (id) => devices.registry.client(id),
+  });
   const clientBinding = createClientBinding({
+    icons,
     iconCache,
     providerSetup,
     gitSetup,

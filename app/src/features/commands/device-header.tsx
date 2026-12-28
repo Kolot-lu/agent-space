@@ -16,7 +16,7 @@ export type DeviceHeaderProps = {
  * This-device load gauges and Heavy-at-once stepper (switcher slot left empty).
  */
 export function DeviceHeader(props: DeviceHeaderProps) {
-  const name = () => props.deviceName ?? "This Mac";
+  const name = () => props.deviceName ?? "This computer";
   const meta = () => props.deviceMeta ?? "";
   const ram = () => props.load?.ram_used_percent ?? 0;
   const cpu = () => props.load?.cpu_percent ?? 0;
