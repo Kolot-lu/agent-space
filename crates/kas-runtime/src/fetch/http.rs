@@ -1,6 +1,6 @@
 //! Streaming HTTPS downloads with progress, cancel and verification.
 
-use super::unpack::{place_executable, unpack_archive};
+use super::unpack::{place_executable, unpack_archive, unpack_one_file};
 use crate::RuntimeError;
 use crate::archive::ArchiveFormat;
 use futures_util::StreamExt;
@@ -156,6 +156,15 @@ impl ArtifactFetcher for HttpArtifactFetcher {
             }
             Unpack::TarGz => unpack_archive(&temp_path, ArchiveFormat::TarGz, version_dir),
             Unpack::Zip => unpack_archive(&temp_path, ArchiveFormat::Zip, version_dir),
+            Unpack::TarGzFile => unpack_one_file(
+                &temp_path,
+                ArchiveFormat::TarGz,
+                &artifact.dest,
+                version_dir,
+            ),
+            Unpack::ZipFile => {
+                unpack_one_file(&temp_path, ArchiveFormat::Zip, &artifact.dest, version_dir)
+            }
         };
         let _ = tokio::fs::remove_file(&temp_path).await;
         unpack_result.map_err(Into::into)

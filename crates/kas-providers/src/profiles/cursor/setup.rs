@@ -29,6 +29,7 @@ pub(crate) const CURSOR_SETUP: ProviderSetupSpec = ProviderSetupSpec {
     sign_in_subdomains: &["cursor.com"],
     missing_binary_hint: "install Cursor CLI so `cursor-agent` is on PATH, then run `cursor-agent login`",
     health_check: Some(health_check_cursor),
+    kas_adapter: false,
 };
 
 fn health_check_cursor(

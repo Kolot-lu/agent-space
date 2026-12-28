@@ -88,6 +88,8 @@ pub struct ProviderSetupSpec {
     pub missing_binary_hint: &'static str,
     /// Doctor health probe; `None` means installed-with-no-login-probe.
     pub health_check: Option<HealthCheckFn>,
+    /// The session runs an adapter that KAS can download, not the detected CLI itself.
+    pub kas_adapter: bool,
 }
 
 impl std::fmt::Debug for ProviderSetupSpec {
@@ -117,6 +119,7 @@ impl PartialEq for ProviderSetupSpec {
             && self.sign_in_hosts == other.sign_in_hosts
             && self.sign_in_subdomains == other.sign_in_subdomains
             && self.missing_binary_hint == other.missing_binary_hint
+            && self.kas_adapter == other.kas_adapter
             && self.auth_parse as usize == other.auth_parse as usize
             && self.health_check.map(|f| f as usize) == other.health_check.map(|f| f as usize)
     }

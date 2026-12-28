@@ -29,6 +29,7 @@ pub(crate) const OPENCODE_SETUP: ProviderSetupSpec = ProviderSetupSpec {
     sign_in_subdomains: &["opencode.ai"],
     missing_binary_hint: "install OpenCode so `opencode` is on PATH (see https://opencode.ai), then run `opencode auth login`",
     health_check: Some(health_check_opencode),
+    kas_adapter: false,
 };
 
 fn health_check_opencode(

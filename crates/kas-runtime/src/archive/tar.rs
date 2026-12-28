@@ -77,7 +77,7 @@ fn write_tar_file<R: Read>(
     let before = state.bytes_written();
     state.write_file(relative, display, mode, entry)?;
     let written = state.bytes_written().saturating_sub(before);
-    if written != claimed {
+    if written != claimed && state.wants(relative) {
         return Err(ArchiveError::corrupt(format!(
             "tar entry {display} size mismatch"
         )));

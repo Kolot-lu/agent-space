@@ -42,6 +42,9 @@ pub(crate) use commands::load_resource_governor;
 pub use data::SchemaTooNewError;
 pub(crate) use registry::doctor_connector;
 
+/// Folder under the data dir that provider downloads are installed into.
+pub(crate) const PROVIDERS_DIR: &str = "providers";
+
 /// Inputs for wiring the daemon stack (tests pass a temp `data_dir`).
 #[derive(Clone)]
 pub struct ComposeOptions {

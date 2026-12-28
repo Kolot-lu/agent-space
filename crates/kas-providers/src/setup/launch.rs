@@ -3,7 +3,7 @@
 use super::detect::{SearchRoots, preferred_install};
 use super::resolve::resolve_chosen_or_existing;
 use crate::profile::LaunchEnvKind;
-use crate::profiles::{resolve_env_override, setup_spec_for};
+use crate::profiles::{AdapterLookup, resolve_env_override, setup_spec_for};
 use kas_app::{AppResult, LaunchPrep, LaunchSpec, SecretStore, SettingsRepo};
 use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ pub struct ProviderLaunchPrep {
     settings: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
+    adapter: AdapterLookup,
 }
 
 impl ProviderLaunchPrep {
@@ -28,7 +29,15 @@ impl ProviderLaunchPrep {
             settings,
             secrets,
             roots,
+            adapter: AdapterLookup::default(),
         }
+    }
+
+    /// Where KAS keeps its own downloads, so a launch can use the adapter found there.
+    #[must_use]
+    pub fn with_providers_root(mut self, providers_root: PathBuf) -> Self {
+        self.adapter = self.adapter.in_root(providers_root);
+        self
     }
 }
 
@@ -41,6 +50,11 @@ impl LaunchPrep for ProviderLaunchPrep {
         let cli = resolve_chosen_or_existing(chosen.as_deref(), existing);
         let secret = self.secrets.get(&SecretKey::provider_api_key(&provider))?;
         apply_provider_env(&provider, cli.as_deref(), secret.as_ref(), spec);
+        if setup_spec_for(provider.as_str()).is_some_and(|setup| setup.kas_adapter)
+            && let Some(adapter) = self.adapter.kas_copy()
+        {
+            spec.binary_override = Some(adapter);
+        }
         Ok(())
     }
 }
@@ -113,6 +127,7 @@ pub(crate) fn test_launch_spec(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::profiles::adapter_file_name;
     use kas_app::LaunchSpec;
     use kas_app::testing::{FakeSettingsRepo, InMemorySecretStore};
     use kas_domain::{PermissionMode, SecretValue};
@@ -148,6 +163,23 @@ mod tests {
             SearchRoots::new(root.path().join("empty-home"), Vec::new()),
         );
         (root, cli, prep)
+    }
+
+    #[tokio::test]
+    async fn claude_launch_runs_the_adapter_downloaded_with_claude() {
+        let (root, _cli, prep) = prep_with_binary("claude", "claude").await;
+        let providers = root.path().join("providers");
+        let installed = providers.join("claude").join("2.1.0");
+        fs::create_dir_all(&installed).expect("dirs");
+        let adapter = installed.join(adapter_file_name());
+        fs::write(&adapter, b"bin").expect("adapter");
+        let mut prep = prep.with_providers_root(providers);
+        prep.adapter = prep.adapter.users_own(|| None);
+        let mut spec = spec_for("claude");
+
+        prep.prepare(&mut spec).await.expect("prepare");
+
+        assert_eq!(spec.binary_override.as_deref(), Some(adapter.as_path()));
     }
 
     #[tokio::test]

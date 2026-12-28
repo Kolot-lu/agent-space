@@ -64,7 +64,7 @@ pub(super) async fn load_after_recovery(
         Arc::clone(&host.settings_repo),
         Arc::clone(&host.secrets),
         host.roots.clone(),
-        config.data_dir.join("providers"),
+        config.data_dir.join(super::PROVIDERS_DIR),
     )?;
     let model_catalog =
         wire_model_catalog(&host.deps, store, host.connector.as_ref(), &provider_setup);

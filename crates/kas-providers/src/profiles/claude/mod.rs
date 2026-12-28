@@ -20,7 +20,11 @@
 //! Claude modes: `default` (Manual prompts), `acceptEdits`, `plan`, `auto`,
 //! `bypassPermissions`. Domain [`PermissionMode`] maps to the first three product modes.
 
+mod adapter;
 mod setup;
+
+pub(crate) use adapter::AdapterLookup;
+pub use adapter::{ADAPTER_ONLY_DIR, adapter_file_name, managed_adapter};
 
 pub(crate) use setup::CLAUDE_SETUP;
 

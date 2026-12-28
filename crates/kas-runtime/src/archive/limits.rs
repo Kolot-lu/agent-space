@@ -29,6 +29,7 @@ pub struct UnpackOptions {
     max_entries: u32,
     max_ratio: u32,
     links: LinkPolicy,
+    only_file: Option<String>,
 }
 
 impl Default for UnpackOptions {
@@ -39,6 +40,7 @@ impl Default for UnpackOptions {
             max_entries: DEFAULT_MAX_ENTRIES,
             max_ratio: DEFAULT_MAX_RATIO,
             links: LinkPolicy::Skip,
+            only_file: None,
         }
     }
 }
@@ -76,6 +78,14 @@ impl UnpackOptions {
     #[must_use]
     pub fn links(mut self, links: LinkPolicy) -> Self {
         self.links = links;
+        self
+    }
+
+    /// Writes only the files called `name`, straight into the destination. Everything
+    /// else is read past and never reaches the disk.
+    #[must_use]
+    pub fn only_file(mut self, name: impl Into<String>) -> Self {
+        self.only_file = Some(name.into());
         self
     }
 
@@ -163,6 +173,9 @@ impl<'a> ExtractState<'a> {
     }
 
     pub(crate) fn add_dir(&mut self, relative: &Path) -> Result<(), ArchiveError> {
+        if self.options.only_file.is_some() {
+            return Ok(());
+        }
         let target = self.dest_root.join(relative);
         fs::create_dir_all(&target).map_err(|source| {
             ArchiveError::io(format!("create dir {}", target.display()), source)
@@ -178,7 +191,13 @@ impl<'a> ExtractState<'a> {
         mode: u32,
         reader: &mut dyn Read,
     ) -> Result<(), ArchiveError> {
-        let target = self.dest_root.join(relative);
+        if !self.wants(relative) {
+            return Ok(());
+        }
+        let target = match &self.options.only_file {
+            Some(only) => self.dest_root.join(only),
+            None => self.dest_root.join(relative),
+        };
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|source| {
                 ArchiveError::io(format!("create parent {}", parent.display()), source)
@@ -195,6 +214,14 @@ impl<'a> ExtractState<'a> {
         self.report.files += 1;
         self.report.bytes += written;
         Ok(())
+    }
+
+    /// Whether [`Self::write_file`] writes `relative` to disk.
+    pub(crate) fn wants(&self, relative: &Path) -> bool {
+        self.options
+            .only_file
+            .as_deref()
+            .is_none_or(|only| relative.file_name().is_some_and(|name| name == only))
     }
 
     pub(crate) fn bytes_written(&self) -> u64 {

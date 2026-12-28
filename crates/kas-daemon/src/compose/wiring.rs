@@ -1,6 +1,7 @@
 //! Adapter wiring helpers used by [`super::compose`].
 
 use super::HostOpts;
+use super::PROVIDERS_DIR;
 use super::registry::build_registry;
 use crate::config::Config;
 use crate::fake_binary::resolve_fake_binary;
@@ -70,7 +71,10 @@ pub(super) fn prepare_host(
         &opts.provider_clis,
     )?;
     let provider_spawner = opts.provider_clis.guard(Arc::new(processes.clone()));
-    let registry = registry.with_spawner(Arc::clone(&provider_spawner));
+    let providers_root = config.data_dir.join(PROVIDERS_DIR);
+    let registry = registry
+        .with_spawner(Arc::clone(&provider_spawner))
+        .with_providers_root(providers_root.clone());
     let fallback = default_model_defaults(&registry, &config.provider_default)?;
     let connector = Arc::new(AcpConnector::new(registry).with_settings(Arc::clone(&settings_repo)));
     let mcp_tokens = Arc::new(TokenRegistry::new());
@@ -92,6 +96,7 @@ pub(super) fn prepare_host(
         Arc::clone(&settings_repo),
         Arc::clone(&secrets),
         roots.clone(),
+        providers_root,
     );
     super::redaction::install(&mut deps, store, Arc::clone(&secrets));
     Ok(Host {
@@ -221,6 +226,7 @@ pub(super) fn app_deps(
     settings: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     roots: SearchRoots,
+    providers_root: std::path::PathBuf,
 ) -> Deps {
     Deps {
         projects: Arc::new(store.projects()),
@@ -243,7 +249,9 @@ pub(super) fn app_deps(
         bus: shared_bus(),
         clock: Arc::new(WallClock),
         ids: Arc::new(UuidV7IdGen),
-        launch: Arc::new(ProviderLaunchPrep::new(settings, secrets, roots)),
+        launch: Arc::new(
+            ProviderLaunchPrep::new(settings, secrets, roots).with_providers_root(providers_root),
+        ),
         env_guard: Arc::new(FsEnvGuardFiles::new()) as Arc<dyn EnvGuardFiles>,
         kas_bin: std::env::current_exe().ok(),
         redaction: Arc::new(std::sync::OnceLock::new()),

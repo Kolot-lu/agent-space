@@ -33,8 +33,9 @@ pub(crate) const CLAUDE_SETUP: ProviderSetupSpec = ProviderSetupSpec {
     ),
     sign_in_hosts: &["claude.ai", "console.anthropic.com"],
     sign_in_subdomains: &["anthropic.com"],
-    missing_binary_hint: "install with `npm i -g @agentclientprotocol/claude-agent-acp` (or local npm i) and ensure `claude` is logged in",
+    missing_binary_hint: "run `kas provider install claude` to download the adapter KAS needs, and ensure `claude` is logged in",
     health_check: Some(health_check_claude),
+    kas_adapter: true,
 };
 
 fn health_check_claude(

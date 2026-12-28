@@ -38,11 +38,15 @@ pub(crate) fn doctor_connector(
     fake_binary: Option<PathBuf>,
     settings: Option<Arc<dyn SettingsRepo>>,
     clis: &ProviderClis,
+    providers_root: Option<PathBuf>,
 ) -> anyhow::Result<AcpConnector> {
     let fake_bin = fake_binary.unwrap_or_else(resolve_fake_binary);
     // The CLI doctor is a short process; its probes are bounded and kill their own trees.
     let spawner = clis.guard(Arc::new(kas_runtime::ProcessTreeSpawner::new()));
-    let registry = build_registry(fake_bin, None, UtcOffset::UTC, false, clis)?;
+    let mut registry = build_registry(fake_bin, None, UtcOffset::UTC, false, clis)?;
+    if let Some(root) = providers_root {
+        registry = registry.with_providers_root(root);
+    }
     let mut connector = AcpConnector::new(registry).with_spawner(spawner);
     if let Some(settings) = settings {
         connector = connector.with_settings(settings);

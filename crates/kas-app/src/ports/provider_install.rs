@@ -70,6 +70,10 @@ pub enum Unpack {
     TarGz,
     /// Zip archive extracted into the version directory.
     Zip,
+    /// Gzip-compressed tar archive of which only the file named by [`Artifact::dest`] is kept.
+    TarGzFile,
+    /// Zip archive of which only the file named by [`Artifact::dest`] is kept.
+    ZipFile,
 }
 
 /// One downloadable piece of an install plan.

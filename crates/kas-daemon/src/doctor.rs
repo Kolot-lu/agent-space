@@ -20,7 +20,7 @@ pub async fn run_doctor(
     fake_binary: Option<PathBuf>,
     clis: &ProviderClis,
 ) -> anyhow::Result<DoctorReport> {
-    let connector = doctor_connector(fake_binary, None, clis)?;
+    let connector = doctor_connector(fake_binary, None, clis, None)?;
     Ok(collect_report(&connector).await)
 }
 
@@ -128,6 +128,9 @@ pub async fn run_doctor_cli(fake_binary: Option<PathBuf>) -> anyhow::Result<(Vec
         fake_binary,
         stored_provider_binaries(),
         &ProviderClis::Installed,
+        crate::config::default_data_dir()
+            .ok()
+            .map(|data_dir| data_dir.join(crate::compose::PROVIDERS_DIR)),
     )?;
     let report = collect_report(&connector).await;
     let (mut lines, ok) = format_report(&report, |id| connector.supports_mcp(id));

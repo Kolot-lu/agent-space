@@ -146,16 +146,22 @@ pub(crate) fn parse_acp_asset(body: &str, platform: HostPlatform) -> AppResult<A
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
     {
-        Unpack::Zip
+        Unpack::ZipFile
     } else {
-        Unpack::TarGz
+        Unpack::TarGzFile
+    };
+    // The archive also holds a whole `claude`; only the adapter is taken out of it.
+    let name = if platform.os == "win32" {
+        "claude-agent-acp.exe"
+    } else {
+        "claude-agent-acp"
     };
     Ok(Artifact {
         url,
         size,
         verify: Verify::Sha256(checksum),
         unpack,
-        dest: PathBuf::from("claude-agent-acp"),
+        dest: PathBuf::from(name),
     })
 }
 
@@ -214,7 +220,8 @@ mod tests {
         let artifact = parse_acp_asset(&body, platform_for("macos", "aarch64")).expect("asset");
         assert_eq!(artifact.url, PINNED_ACP_URL);
         assert!(matches!(artifact.verify, Verify::Sha256(_)));
-        assert_eq!(artifact.unpack, Unpack::Zip);
+        assert_eq!(artifact.unpack, Unpack::ZipFile);
+        assert_eq!(artifact.dest, std::path::Path::new("claude-agent-acp"));
         assert_eq!(artifact.size, Some(10));
     }
 

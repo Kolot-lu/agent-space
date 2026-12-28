@@ -6,7 +6,7 @@ use crate::catalog::{ModelCatalog, parse_models_from_session_new};
 use crate::error::{ProviderError, ProviderResult};
 use crate::process::Spawner;
 use crate::profile::ProviderProfile;
-use crate::profiles::setup_spec_for;
+use crate::profiles::{AdapterLookup, setup_spec_for};
 use kas_app::{ProcessSpawner, ProviderHealth, SingleFlight};
 use kas_domain::ProviderId;
 use serde_json::Value;
@@ -27,6 +27,8 @@ pub struct ProviderRegistry {
     checks: SingleFlight<ProviderHealth>,
     /// Whether only explicit binaries are used (see [`crate::ProviderClis::Isolated`]).
     isolated: bool,
+    /// Finds the adapter KAS downloaded, for health checks.
+    adapter: AdapterLookup,
 }
 
 impl Default for ProviderRegistry {
@@ -45,6 +47,7 @@ impl ProviderRegistry {
             spawner: Spawner::default(),
             checks: SingleFlight::default(),
             isolated: false,
+            adapter: AdapterLookup::default(),
         }
     }
 
@@ -61,6 +64,13 @@ impl ProviderRegistry {
     #[must_use]
     pub fn spawner(&self) -> Arc<dyn ProcessSpawner> {
         self.spawner.shared()
+    }
+
+    /// Where KAS keeps its own downloads, so a check can see the adapter there.
+    #[must_use]
+    pub fn with_providers_root(mut self, providers_root: PathBuf) -> Self {
+        self.adapter = self.adapter.in_root(providers_root);
+        self
     }
 
     /// Sets the host local UTC offset for limit-reset clock parsing.
@@ -260,11 +270,15 @@ impl ProviderRegistry {
                         setup_spec_for(profile.provider().as_str())
                             .and_then(|spec| spec.health_check)
                     });
+                let binary = setup_spec_for(profile.provider().as_str())
+                    .filter(|setup| setup.kas_adapter)
+                    .and_then(|_| self.adapter.kas_copy())
+                    .unwrap_or_else(|| profile.binary().clone());
                 match check {
                     Some(check) => {
                         check(
                             provider.clone(),
-                            profile.binary().clone(),
+                            binary,
                             chosen.map(Path::to_path_buf),
                             self.spawner(),
                         )
