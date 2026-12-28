@@ -16,5 +16,7 @@ mod test_model;
 mod vector;
 
 pub use http::{HttpEmbedder, HttpEmbedderConfig};
-pub use local::{LocalDownloadProgress, LocalEmbedder, LocalEmbedderConfig, LocalModel};
+pub use local::{
+    LOCAL_MODEL_AVAILABLE, LocalDownloadProgress, LocalEmbedder, LocalEmbedderConfig, LocalModel,
+};
 pub use switch::SwitchableEmbedder;

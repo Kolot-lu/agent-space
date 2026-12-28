@@ -6,6 +6,7 @@ import type {
 } from "../../generated";
 
 export type SemanticCardKind =
+  | "unavailable"
   | "off"
   | "downloading"
   | "indexing"
@@ -54,6 +55,9 @@ export function nextEmbedTurn(
  * Maps switch, embedder, coverage and the background gate to a card state.
  */
 export function semanticCardKind(input: SemanticStateInput): SemanticCardKind {
+  if (input.embedder.state === "unavailable") {
+    return "unavailable";
+  }
   if (!input.enabled || input.embedder.state === "disabled") {
     return "off";
   }

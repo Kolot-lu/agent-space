@@ -213,17 +213,26 @@ pub(crate) async fn semantic_search_line() -> String {
 
 /// Same as [`semantic_search_line`] for a given data directory (tests pass a temp dir).
 pub(crate) async fn semantic_search_line_for(data_dir: &std::path::Path) -> String {
-    if !crate::memory_settings::load_semantic_search(data_dir) {
-        return "Semantic search: off".to_owned();
-    }
     let embedder =
         kas_embed::LocalEmbedder::new(crate::memory_settings::local_embedder_config(data_dir));
-    format_semantic_status(&kas_app::ports::Embedder::status(&embedder).await)
+    let enabled = crate::memory_settings::load_semantic_search(data_dir);
+    semantic_line(enabled, &embedder).await
+}
+
+/// The line for a saved switch and the embedder of this computer.
+pub(crate) async fn semantic_line(enabled: bool, embedder: &kas_embed::LocalEmbedder) -> String {
+    if !enabled && embedder.is_available() {
+        return "Semantic search: off".to_owned();
+    }
+    format_semantic_status(&kas_app::ports::Embedder::status(embedder).await)
 }
 
 fn format_semantic_status(status: &kas_app::ports::EmbedderStatus) -> String {
     match status {
         kas_app::ports::EmbedderStatus::Disabled => "Semantic search: off".to_owned(),
+        kas_app::ports::EmbedderStatus::Unavailable => {
+            "Semantic search: not available on this computer; keyword search still works".to_owned()
+        }
         kas_app::ports::EmbedderStatus::NotDownloaded => {
             "Semantic search: on (model not downloaded)".to_owned()
         }

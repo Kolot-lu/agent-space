@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Known limits
+
+- Intel Macs have no semantic search (ONNX Runtime has no build for them); keyword search works.
+
 ### Added
 
 #### Agents and providers

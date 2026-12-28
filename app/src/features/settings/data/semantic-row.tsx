@@ -14,7 +14,11 @@ import {
   formatByteSize,
   loadWhen,
 } from "../../../ui";
-import { dataRowHelp, dataRowLabel } from "../../memory/semantic-copy";
+import {
+  UNAVAILABLE_HELP,
+  dataRowHelp,
+  dataRowLabel,
+} from "../../memory/semantic-copy";
 
 export type SemanticSearchRowProps = {
   readonly client: DaemonClient;
@@ -68,15 +72,17 @@ export function SemanticSearchRow(props: SemanticSearchRowProps) {
               <Text class={toneClass()}>{row().label}</Text>
             </Text>
             <Text class="text-[12px] leading-[16px] text-muted-foreground">
-              {dataRowHelp(
-                controller.model()?.download_bytes ?? null,
-                formatByteSize,
-              )}
+              {controller.kind() === "unavailable"
+                ? UNAVAILABLE_HELP
+                : dataRowHelp(
+                    controller.model()?.download_bytes ?? null,
+                    formatByteSize,
+                  )}
             </Text>
           </View>
           <Switch
             checked={controller.enabled() && controller.kind() !== "failed"}
-            disabled={controller.busy()}
+            disabled={controller.busy() || controller.kind() === "unavailable"}
             accessibilityLabel="Semantic search"
             testID="data-sem-switch"
             onChange={(next) => {

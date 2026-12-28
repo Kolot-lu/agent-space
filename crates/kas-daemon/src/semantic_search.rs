@@ -224,7 +224,7 @@ impl ProgressThrottle {
 
 fn status_kind(status: &EmbedderStatus) -> StatusKind {
     match status {
-        EmbedderStatus::Disabled => StatusKind::Disabled,
+        EmbedderStatus::Disabled | EmbedderStatus::Unavailable => StatusKind::Disabled,
         EmbedderStatus::NotDownloaded => StatusKind::NotDownloaded,
         EmbedderStatus::Downloading { .. } => StatusKind::Downloading,
         EmbedderStatus::Ready => StatusKind::Ready,

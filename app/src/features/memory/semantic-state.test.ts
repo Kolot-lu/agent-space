@@ -70,6 +70,21 @@ test("semantic card kind follows switch, embedder, coverage and gate", () => {
   ).toBe("failed");
 });
 
+test("a computer without a model is unavailable whatever the switch says", () => {
+  for (const enabled of [true, false]) {
+    expect(
+      semanticCardKind({
+        enabled,
+        embedder: { state: "unavailable" },
+        vectorsEmbedded: 0,
+        vectorsTotal: 10,
+        gate: null,
+      }),
+    ).toBe("unavailable");
+  }
+  expect(searchModeLabel("unavailable")).toBe("Keyword only");
+});
+
 test("search mode copy matches the design stats line", () => {
   expect(searchModeLabel("ready")).toBe("Meaning + keyword");
   expect(searchModeLabel("indexing")).toBe("Keyword (meaning partly ready)");

@@ -241,7 +241,24 @@ async fn collect_report_with_setup_fills_logged_in_and_version() {
 }
 
 #[tokio::test]
+async fn semantic_search_line_says_when_this_computer_cannot_run_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let embedder =
+        kas_embed::LocalEmbedder::new(crate::memory_settings::local_embedder_config(dir.path()))
+            .without_model();
+    for enabled in [false, true] {
+        assert_eq!(
+            crate::doctor::semantic_line(enabled, &embedder).await,
+            "Semantic search: not available on this computer; keyword search still works"
+        );
+    }
+}
+
+#[tokio::test]
 async fn semantic_search_line_is_off_without_settings() {
+    if !kas_embed::LOCAL_MODEL_AVAILABLE {
+        return;
+    }
     let dir = tempfile::tempdir().expect("temp");
     let line = crate::doctor::semantic_search_line_for(dir.path()).await;
     assert_eq!(line, "Semantic search: off");
@@ -249,6 +266,9 @@ async fn semantic_search_line_is_off_without_settings() {
 
 #[tokio::test]
 async fn semantic_search_line_is_on_before_download() {
+    if !kas_embed::LOCAL_MODEL_AVAILABLE {
+        return;
+    }
     let dir = tempfile::tempdir().expect("temp");
     crate::memory_settings::save_semantic_search(dir.path(), true).expect("save");
     let line = crate::doctor::semantic_search_line_for(dir.path()).await;

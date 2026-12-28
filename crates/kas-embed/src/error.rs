@@ -1,6 +1,7 @@
 //! Crate-private errors mapped to [`kas_app::AppError::Provider`].
 
 use kas_app::{AppError, AppResult};
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 use std::path::Path;
 
 /// Failures while loading a model or producing embeddings.
@@ -34,6 +35,7 @@ pub(crate) fn http_error(message: impl Into<String>) -> EmbedError {
     EmbedError::Http(message.into())
 }
 
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 /// Replaces the user home directory in `text` so error messages stay short.
 #[must_use]
 pub(crate) fn redact_home(text: &str) -> String {
@@ -47,6 +49,7 @@ pub(crate) fn redact_home(text: &str) -> String {
     text.replace(home.as_ref(), "~")
 }
 
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 /// Keeps `cache_dir` visible and redacts other home-directory paths.
 #[must_use]
 pub(crate) fn public_cache_error(cache_dir: &Path, detail: &str) -> String {

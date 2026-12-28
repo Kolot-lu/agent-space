@@ -10,6 +10,8 @@ use ts_rs::TS;
 pub enum EmbedderState {
     /// Semantic search is switched off.
     Disabled,
+    /// This computer cannot run semantic search.
+    Unavailable,
     /// The local model is not on disk yet.
     NotDownloaded,
     /// Model download in progress.

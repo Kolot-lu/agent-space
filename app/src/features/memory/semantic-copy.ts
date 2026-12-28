@@ -22,6 +22,13 @@ export function semanticCardCopy(input: {
   readonly formatCount: (value: number) => string;
 }): SemanticCardCopy {
   switch (input.kind) {
+    case "unavailable":
+      return {
+        icon: "search",
+        iconColor: "fg-2",
+        title: "Semantic search is not available",
+        text: UNAVAILABLE_HELP,
+      };
     case "off":
       return {
         icon: "search",
@@ -79,6 +86,9 @@ export function semanticCardCopy(input: {
   }
 }
 
+export const UNAVAILABLE_HELP =
+  "Semantic search is not available on this computer; keyword search still works.";
+
 /** Data-row helper under the semantic-search title. */
 export function dataRowHelp(
   modelBytes: number | null,
@@ -102,6 +112,9 @@ export function dataRowLabel(
   kind: SemanticCardKind,
   downloadPercent: number,
 ): { readonly label: string; readonly tone: "done" | "off" | "busy" } {
+  if (kind === "unavailable") {
+    return { label: "Not available", tone: "off" };
+  }
   if (kind === "off" || kind === "failed") {
     return { label: "Off", tone: "off" };
   }

@@ -25,6 +25,8 @@ pub enum EmbedMode {
 pub enum EmbedderStatus {
     /// Embeddings are turned off.
     Disabled,
+    /// This computer has no embedder to turn on.
+    Unavailable,
     /// Model files are not on disk yet.
     NotDownloaded,
     /// Model download in progress.

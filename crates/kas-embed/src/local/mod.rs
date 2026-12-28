@@ -22,6 +22,11 @@ use tokio::sync::Mutex as AsyncMutex;
 
 pub use progress::DownloadProgressHook as LocalDownloadProgress;
 
+/// Whether this build has a local model. Intel Macs do not: ONNX Runtime has no build for them.
+pub const LOCAL_MODEL_AVAILABLE: bool = cfg!(not(all(target_os = "macos", target_arch = "x86_64")));
+
+pub(crate) const NO_LOCAL_MODEL: &str = "this computer has no local embedding model";
+
 /// Texts per ONNX run; small batches keep the inference arena small.
 const LOCAL_BATCH: usize = 8;
 const DEFAULT_THREADS: usize = 4;
@@ -44,6 +49,7 @@ type ModelLoader = Arc<dyn Fn(usize) -> Result<Arc<dyn TextModel>, EmbedError> +
 pub struct LocalEmbedder {
     config: LocalEmbedderConfig,
     loader: ModelLoader,
+    available: bool,
     threads: AtomicUsize,
     idle: Duration,
     loaded: Mutex<Option<Arc<dyn TextModel>>>,
@@ -62,7 +68,23 @@ impl LocalEmbedder {
         let cache_dir = config.cache_dir.clone();
         let model = config.model;
         let loader = Arc::new(move |threads| load_fastembed(&cache_dir, model, threads));
-        Self::with_loader(config, loader)
+        let mut embedder = Self::with_loader(config, loader);
+        embedder.available = LOCAL_MODEL_AVAILABLE;
+        embedder
+    }
+
+    /// Turns this embedder into the one of a computer with no local model: nothing is ever
+    /// downloaded or loaded.
+    #[must_use]
+    pub fn without_model(mut self) -> Self {
+        self.available = false;
+        self
+    }
+
+    /// Whether there is a local model to load.
+    #[must_use]
+    pub fn is_available(&self) -> bool {
+        self.available
     }
 
     /// Test constructor that injects a [`TextModel`] loader.
@@ -73,6 +95,7 @@ impl LocalEmbedder {
         Self {
             config,
             loader,
+            available: true,
             threads: AtomicUsize::new(threads),
             idle: IDLE_UNLOAD,
             loaded: Mutex::new(None),
@@ -169,6 +192,9 @@ impl LocalEmbedder {
     }
 
     async fn ensure_loaded(&self) -> Result<Arc<dyn TextModel>, EmbedError> {
+        if !self.available {
+            return Err(local_error(NO_LOCAL_MODEL));
+        }
         self.maybe_unload();
         if let Some(model) = self.cached_model() {
             return Ok(model);
@@ -272,6 +298,9 @@ impl Embedder for LocalEmbedder {
     }
 
     async fn status(&self) -> EmbedderStatus {
+        if !self.available {
+            return EmbedderStatus::Unavailable;
+        }
         self.maybe_unload();
         match self.current_status() {
             EmbedderStatus::Downloading { .. } => {
@@ -282,9 +311,9 @@ impl Embedder for LocalEmbedder {
                 }
             }
             status @ (EmbedderStatus::Ready | EmbedderStatus::Failed { .. }) => status,
-            EmbedderStatus::Disabled | EmbedderStatus::NotDownloaded => {
-                EmbedderStatus::NotDownloaded
-            }
+            EmbedderStatus::Disabled
+            | EmbedderStatus::NotDownloaded
+            | EmbedderStatus::Unavailable => EmbedderStatus::NotDownloaded,
         }
     }
 

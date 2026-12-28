@@ -37,6 +37,7 @@ pub(crate) fn semantic_search_status(status: &AppStatus) -> SemanticSearchStatus
 fn embedder_state(status: &EmbedderStatus) -> EmbedderState {
     match status {
         EmbedderStatus::Disabled => EmbedderState::Disabled,
+        EmbedderStatus::Unavailable => EmbedderState::Unavailable,
         EmbedderStatus::NotDownloaded => EmbedderState::NotDownloaded,
         EmbedderStatus::Downloading { done, total } => EmbedderState::Downloading {
             done: *done,

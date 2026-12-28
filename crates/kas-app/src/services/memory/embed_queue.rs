@@ -21,7 +21,7 @@ impl MemoryService {
         lookup_project(&self.deps, project).await?;
         if matches!(
             self.memory.embedder.status().await,
-            EmbedderStatus::Disabled
+            EmbedderStatus::Disabled | EmbedderStatus::Unavailable
         ) {
             return Ok(0);
         }

@@ -89,10 +89,15 @@ impl SwitchableEmbedder {
         self.changed.notify_one();
     }
 
-    /// Whether semantic search is currently on.
+    /// Whether semantic search is currently on. Never on where there is no local model,
+    /// whatever was saved.
     #[must_use]
     pub fn is_enabled(&self) -> bool {
-        self.enabled.load(Ordering::SeqCst)
+        self.available() && self.enabled.load(Ordering::SeqCst)
+    }
+
+    fn available(&self) -> bool {
+        self.local.as_ref().is_none_or(|local| local.is_available())
     }
 
     /// Future that completes the next time [`Self::set_enabled`] is called.
@@ -115,7 +120,9 @@ impl Embedder for SwitchableEmbedder {
     }
 
     async fn status(&self) -> EmbedderStatus {
-        if self.is_enabled() {
+        if !self.available() {
+            EmbedderStatus::Unavailable
+        } else if self.is_enabled() {
             self.inner.status().await
         } else {
             EmbedderStatus::Disabled
@@ -135,6 +142,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
     use super::SwitchableEmbedder;
+    use crate::{LocalEmbedder, LocalEmbedderConfig, LocalModel};
     use kas_app::AppError;
     use kas_app::ports::{EmbedMode, EmbedModel, Embedder, EmbedderStatus};
     use std::sync::Arc;
@@ -191,6 +199,33 @@ mod tests {
         assert_eq!(probe.embeds.load(Ordering::SeqCst), 0);
         assert_eq!(probe.statuses.load(Ordering::SeqCst), 0);
         assert_eq!(switch.model().id, "probe");
+    }
+
+    #[tokio::test]
+    async fn without_a_local_model_it_stays_unavailable_and_downloads_nothing() {
+        let cache = tempfile::tempdir().expect("cache");
+        let local = Arc::new(
+            LocalEmbedder::new(LocalEmbedderConfig {
+                cache_dir: cache.path().to_path_buf(),
+                model: LocalModel::default(),
+                threads: 0,
+            })
+            .without_model(),
+        );
+        let switch = SwitchableEmbedder::from_local(local, true);
+        assert_eq!(switch.status().await, EmbedderStatus::Unavailable);
+        assert!(!switch.is_enabled());
+        switch.set_enabled(true);
+        assert!(!switch.is_enabled());
+        switch.prepare().await.expect("nothing to prepare");
+        assert!(
+            switch
+                .embed(&["hello".into()], EmbedMode::Query)
+                .await
+                .is_err()
+        );
+        assert_eq!(switch.status().await, EmbedderStatus::Unavailable);
+        assert_eq!(std::fs::read_dir(cache.path()).expect("dir").count(), 0);
     }
 
     #[tokio::test]

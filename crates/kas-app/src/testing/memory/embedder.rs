@@ -51,6 +51,7 @@ impl Embedder for FakeEmbedder {
         match lock(&self.status).clone() {
             EmbedderStatus::Ready => Ok(texts.iter().map(|text| hash_vector(text)).collect()),
             EmbedderStatus::Disabled
+            | EmbedderStatus::Unavailable
             | EmbedderStatus::NotDownloaded
             | EmbedderStatus::Downloading { .. }
             | EmbedderStatus::Failed { .. } => {

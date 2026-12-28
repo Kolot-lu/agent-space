@@ -13,17 +13,21 @@ publish.workspace = true
 kas-app = { path = "../kas-app", version = "0.0.0" }
 kas-domain = { path = "../kas-domain", version = "0.0.0" }
 async-trait = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing = { workspace = true }
+
+# ONNX Runtime publishes no build for Intel Macs, so they get no local model
+# (see `LOCAL_MODEL_AVAILABLE`).
+[target.'cfg(not(all(target_os = "macos", target_arch = "x86_64")))'.dependencies]
 fastembed = { workspace = true, default-features = false, features = [
     "onnx",
     "ort-download-binaries-rustls-tls",
     "hf-hub-rustls-tls",
     "onig",
 ] }
-reqwest = { workspace = true, features = ["json"] }
-serde = { workspace = true }
-thiserror = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
-tracing = { workspace = true }
 
 [features]
 testing = []

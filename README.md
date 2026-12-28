@@ -50,6 +50,9 @@ with full visibility and control over every session.
 The oldest supported Linux systems for `kas` are Ubuntu 22.04, Debian 12 and RHEL 9.
 Alpine and other musl systems are not supported.
 
+Known limit: on Intel Macs there is no semantic search (ONNX Runtime has no build for
+them); keyword search works.
+
 - **git** on your `PATH`; in a git repository with a commit, KAS gives every worker its
   own git worktree.
 - **At least one agent CLI**, installed and signed in: Claude Code or Cursor Agent
@@ -331,7 +334,7 @@ and workers. See the [MCP tool reference](docs/mcp-tools.md).
 | `kas-runtime` | Process supervision, process-tree control, git worktrees and system observation. |
 | `kas-forge` | GitHub and GitLab clients behind the forge port. |
 | `kas-index` | Code map: symbol extraction and reference ranking for project memory. |
-| `kas-embed` | Text embedders for semantic search: a local model by default, an optional HTTP API. |
+| `kas-embed` | Text embedders for semantic search: a local model. |
 | `kas-mcp` | MCP tool surface exposed to agents and external AI apps. |
 | `kas-server` | HTTP server: the MCP endpoint and the WebSocket UI API. |
 | `kas-remote` | Device identity, pairing and transports for controlling remote daemons. |

@@ -3,7 +3,7 @@
 /**
  * Lifecycle of the embedding model shown to the UI.
  */
-export type EmbedderState = { "state": "disabled" } | { "state": "not_downloaded" } | { "state": "downloading", 
+export type EmbedderState = { "state": "disabled" } | { "state": "unavailable" } | { "state": "not_downloaded" } | { "state": "downloading", 
 /**
  * Bytes downloaded so far.
  */
