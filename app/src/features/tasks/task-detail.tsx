@@ -20,6 +20,7 @@ import type {
 } from "../../generated";
 import {
   Badge,
+  Button,
   Chip,
   IconButton,
   Tabs,
@@ -41,6 +42,10 @@ import { TaskDetailReport } from "./task-detail-report";
 import { TaskDetailReview } from "./task-detail-review";
 import { TaskDetailSpec } from "./task-detail-spec";
 import { taskStatusKind, taskStatusLabel } from "./task-status-kind";
+import { TaskCancelDialog } from "./task-cancel-dialog";
+import { TaskCancelledNotice } from "./task-cancelled-notice";
+import { TaskEditForm } from "./task-edit-form";
+import { TaskHistory } from "./task-history";
 
 export type TaskDetailProps = {
   readonly task: Task;
@@ -103,8 +108,21 @@ export function TaskDetail(props: TaskDetailProps) {
     loadedFingerprint,
   };
 
+  const editing = perTask(() => false);
+  const cancelling = perTask(() => false);
+  // A done or cancelled task is closed: its text and its end stay as they are.
+  const changeable = () =>
+    props.task.status.type !== "done" && props.task.status.type !== "cancelled";
+
   const unbind = keymap.bind({
-    escape: () => props.onClose(),
+    escape: () => {
+      // The dialog closes itself; the first Escape in the form only leaves the form.
+      if (editing()) {
+        editing.set(false);
+      } else if (!cancelling()) {
+        props.onClose();
+      }
+    },
   });
   cleanup(unbind);
 
@@ -163,6 +181,16 @@ export function TaskDetail(props: TaskDetailProps) {
             label={liveStatusLabel()}
           />
           <View class="flex-1" />
+          <If when={changeable() && !editing()}>
+            <Button label="Edit" size="sm" testID="task-edit" onPress={() => editing.set(true)} />
+            <Button
+              label="Cancel task"
+              size="sm"
+              variant="dangerOutline"
+              testID="task-cancel-open"
+              onPress={() => cancelling.set(true)}
+            />
+          </If>
           <IconButton
             testID="task-detail-close"
             icon="x"
@@ -188,6 +216,14 @@ export function TaskDetail(props: TaskDetailProps) {
             />
           </If>
         </View>
+        <If when={props.task.status.type === "review" && props.task.text_changed_after_hand_in === true}>
+          <Text testID="task-text-changed" class="text-[12px] leading-[16px] text-s-wait">
+            Text changed after the hand-in: the work was made for the old text.
+          </Text>
+        </If>
+        <If when={props.task.status.type === "cancelled"}>
+          <TaskCancelledNotice task={props.task} client={props.client} agents={props.agents ?? []} />
+        </If>
         <Tabs
           testID="task-detail-tabs"
           items={TAB_ITEMS}
@@ -197,12 +233,19 @@ export function TaskDetail(props: TaskDetailProps) {
             void refetchReview(false);
           }}
           accessibilityLabel="Task detail tabs"
-          class="mt-1"
+          class={editing() ? "hidden" : "mt-1"}
         />
       </View>
-      <View class="flex-1 min-h-0 px-4 pt-3.5 pb-5">
+      <If when={editing()}>
+        <View class="flex-1 min-h-0 px-4 pt-3.5 pb-5">
+          <TaskEditForm task={props.task} client={props.client} onClose={() => editing.set(false)} />
+        </View>
+      </If>
+      <View class={editing() ? "hidden" : "flex-1 min-h-0 px-4 pt-3.5 pb-5"}>
         <If when={tab() === "spec"}>
-          <TaskDetailSpec spec={liveSpec()} />
+          <TaskDetailSpec spec={liveSpec()}>
+            <TaskHistory edits={props.task.edits ?? []} agents={props.agents ?? []} />
+          </TaskDetailSpec>
         </If>
         <If when={tab() === "context"}>
           <TaskDetailContextHost
@@ -280,6 +323,13 @@ export function TaskDetail(props: TaskDetailProps) {
           />
         </If>
       </View>
+      <If when={cancelling()}>
+        <TaskCancelDialog
+          task={props.task}
+          client={props.client}
+          onClose={() => cancelling.set(false)}
+        />
+      </If>
     </View>
   );
 }

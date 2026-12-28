@@ -6,6 +6,9 @@ export {
   getTaskTimeline,
   approveTask,
   sendBackTask,
+  editTask,
+  cancelTask,
+  reopenTask,
 } from "./tasks";
 export {
   getOverlaps,

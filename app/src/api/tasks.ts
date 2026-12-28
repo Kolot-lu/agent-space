@@ -21,6 +21,38 @@ export async function listTasks(
 }
 
 /**
+ * Changes a task's title, description or both (`edit_task`). A field left out stays.
+ */
+export async function editTask(
+  client: DaemonClient,
+  task: TaskId,
+  text: { readonly title?: string; readonly description?: string },
+): Promise<Task> {
+  const outcome = await client.request({ type: "edit_task", task, ...text });
+  return expectOutput(outcome, "task", "edit_task").task;
+}
+
+/**
+ * Gives a task up, with an optional reason (`cancel_task`).
+ */
+export async function cancelTask(
+  client: DaemonClient,
+  task: TaskId,
+  reason?: string,
+): Promise<Task> {
+  const outcome = await client.request({ type: "cancel_task", task, reason });
+  return expectOutput(outcome, "task", "cancel_task").task;
+}
+
+/**
+ * Brings a cancelled task back, without an assignee (`reopen_task`).
+ */
+export async function reopenTask(client: DaemonClient, task: TaskId): Promise<Task> {
+  const outcome = await client.request({ type: "reopen_task", task });
+  return expectOutput(outcome, "task", "reopen_task").task;
+}
+
+/**
  * Loads the assembled timeline of a task (`get_task_timeline`).
  */
 export async function getTaskTimeline(

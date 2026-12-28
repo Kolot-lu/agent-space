@@ -1,8 +1,10 @@
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import type { TaskSpec } from "../../generated";
 
 export type TaskDetailSpecProps = {
   readonly spec: TaskSpec;
+  /** Shown after the spec, in the same scroll. */
+  readonly children?: JSX.Element;
 };
 
 /**
@@ -65,6 +67,7 @@ export function TaskDetailSpec(props: TaskDetailSpecProps) {
           </View>
         </View>
       </If>
+      {props.children}
     </Scroll>
   );
 }
