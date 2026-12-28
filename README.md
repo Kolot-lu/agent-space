@@ -18,7 +18,8 @@ with full visibility and control over every session.
 
 - **Projects** with their own folders, context and set of agents.
 - **A coordinator** that plans tasks, starts workers, and can pause, resume or stop them.
-- **A task board and review flow:** every task ends in a report you approve or send back.
+- **A task board and review flow:** every task ends in a report that you or the
+  coordinator approve or send back.
 - **Your own subscriptions:** agents run through the CLIs installed on your machine; KAS
   does not proxy or resell model access.
 - **Everything stays local:** a daemon on your computer owns state and processes.
@@ -35,7 +36,8 @@ with full visibility and control over every session.
 | Windows | x64 | x64 |
 | Linux | x86_64 | x86_64 and arm64 |
 
-- **git** on your `PATH`; KAS gives every worker its own git worktree.
+- **git** on your `PATH`; in a git repository with a commit, KAS gives every worker its
+  own git worktree.
 - **At least one agent CLI**, installed and signed in: Claude Code or Cursor Agent
   (opencode is supported too). The app can detect an existing install, download a
   supported CLI for you and guide the sign-in; `kas doctor` prints what it finds.
@@ -121,7 +123,8 @@ listed in `SHA256SUMS`.
 1. Open **Kolot Agent Space**. On first start it launches the daemon.
 2. Open the provider setup and make sure at least one provider shows **Ready**. A card
    offers the next step: install the CLI, sign in, or use the copy it found.
-3. **Add a project:** pick the folder (a git repository) your agents should work in.
+3. **Add a project:** pick the folder your agents should work in (a git repository gives
+   each worker its own worktree).
 4. **Start a coordinator** in the project and choose its provider and model.
 5. **Give it a task** in the feed, for example "add search to the product list". The
    coordinator plans, starts workers, and reports back; review each result on the task
@@ -182,6 +185,7 @@ and workers. See the [MCP tool reference](docs/mcp-tools.md).
 | `kas-store` | SQLite persistence: repository port implementations and schema migrations. |
 | `kas-providers` | Agent providers: the ACP client, provider profiles and the headless fallback. |
 | `kas-runtime` | Process supervision, process-tree control, git worktrees and system observation. |
+| `kas-forge` | GitHub and GitLab clients behind the forge port. |
 | `kas-index` | Code map: symbol extraction and reference ranking for project memory. |
 | `kas-embed` | Text embedders for semantic search: a local model by default, an optional HTTP API. |
 | `kas-mcp` | MCP tool surface exposed to agents and external AI apps. |

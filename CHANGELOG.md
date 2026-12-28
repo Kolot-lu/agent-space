@@ -7,16 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Renamed the product to **Kolot Agent Space** (KAS): crates are `kas-*`, the daemon
-  binary is `kas`, environment variables use the `KAS_` prefix (`KAS_UI_TOKEN`,
-  `KAS_CLAUDE_ACP`, `KAS_CURSOR_AGENT`, `KAS_ALLOW_LIVE_PROVIDER_CHECK`, `KAS_BINARY`),
-  and the MCP server name passed to agents is `kas`.
-- Data directory identity is now `ProjectDirs::from("lu", "kolot", "kas")`. On first
-  start the daemon moves an existing pre-rename data directory into the new location
-  when the new path is empty.
-
 ### Added
 
-- Initial project structure.
+#### Agents and providers
+
+- Run Claude Code, Cursor Agent and opencode through the CLIs and accounts you already have.
+- A coordinator plans the work and starts workers that message each other through the app.
+- Find, install (Claude Code, Cursor Agent) and sign in to a CLI from the app; `kas doctor` checks it.
+
+#### Tasks and review
+
+- A task board where each task ends in a report that is approved or sent back.
+- A git worktree per worker, a merge queue with checks, and GitHub or GitLab pull requests.
+- An optional reviewer agent, checkpoints with rollback, and warnings about overlapping work.
+
+#### Plan
+
+- A project plan with phases and a mind map that follows the tasks.
+
+#### Chat and questions
+
+- Talk to any agent, attach files, queue messages and answer permission requests.
+- Agent questions wait in "Needs you" and are answered in a dialog, with system notifications.
+
+#### Memory and rules
+
+- Project memory with search (optionally semantic) and a code map for agents.
+- Project rules that agents propose and you approve, with import and export.
+- Secrets handed to commands by name and masked in their output.
+
+#### Commands and resources
+
+- One queue for builds and tests, with limits, live output and a memory guard.
+- Token usage, budgets and provider limits, with agents resuming when a limit resets.
+- Disk usage and cleanup, a Panic button and `kas panic --yes`.
+
+#### Remote devices
+
+- Control a `kas` daemon on another machine over SSH, a VPN address or peer to peer.
+- Full or view-only access, port forwarding and `kas service install` for a server.
+
+#### Install and updates
+
+- A desktop app that includes the daemon, and install scripts for `kas` alone.
+- Updates from the app or `kas update`, with a database backup and rollback.
+- Backups, and moving projects between machines with `kas export` and `kas import`.
+
+### Known limits
+
+- Releases are not signed with an Apple or Windows certificate, so the system warns at first launch.
+- Codex CLI is listed as coming soon.
+- Linux arm64 has the daemon only, and the Linux app needs GTK 4 and WebKitGTK 6.
+- Notifications come from the running app: none after it is closed, and on macOS only from a packaged app.
+- Peer to peer access is off until the daemon is started with `kas serve --iroh`
+  (or `kas service install --iroh`); the daemon the app starts does not have it on.
