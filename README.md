@@ -14,7 +14,9 @@ into (for example Claude Code and Cursor). A coordinator agent plans work
 and delegates to worker agents that talk to each other through the app,
 with full visibility and control over every session.
 
-![The project feed: a coordinator reports on its workers](.github/assets/readme/workspace-feed.png)
+<!-- markdownlint-disable MD033 -->
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/feed-dark.png"><img src=".github/assets/readme/feed-light.png" alt="The project feed: reports from the workers and a question that needs you" width="100%"></picture>
+<!-- markdownlint-enable MD033 -->
 
 - **Projects** with their own folders, context and set of agents.
 - **A coordinator** that plans tasks, starts workers, and can pause, resume or stop them.
@@ -24,9 +26,18 @@ with full visibility and control over every session.
   does not proxy or resell model access.
 - **Everything stays local:** a daemon on your computer owns state and processes.
 
-| Task board and review | Provider setup | Updates and backups |
-| --- | --- | --- |
-| ![Task board with a task in review](.github/assets/readme/tasks-review.png) | ![Provider cards: install, sign in, ready](.github/assets/readme/providers.png) | ![Settings: updates and backups](.github/assets/readme/updates-settings.png) |
+<!-- markdownlint-disable MD033 -->
+<table>
+<tr>
+<td width="50%" valign="top"><p><b>Plan</b></p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/plan-dark.png"><img src=".github/assets/readme/plan-light.png" alt="The plan by phases, with where the project is now" width="100%"></picture></td>
+<td width="50%" valign="top"><p><b>Task board and review</b></p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/tasks-dark.png"><img src=".github/assets/readme/tasks-light.png" alt="A task in review, with its changed files" width="100%"></picture></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><p><b>Agents and their commands</b></p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/agents-dark.png"><img src=".github/assets/readme/agents-light.png" alt="Four agents and the commands they run" width="100%"></picture></td>
+<td width="50%" valign="top"><p><b>Questions for you</b></p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/question-dark.png"><img src=".github/assets/readme/question-light.png" alt="A question from an agent, with answers to choose from" width="100%"></picture></td>
+</tr>
+</table>
+<!-- markdownlint-enable MD033 -->
 
 ## Requirements
 
