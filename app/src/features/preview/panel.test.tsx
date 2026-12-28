@@ -83,7 +83,7 @@ test("a capture error shows the daemon text on the row", async () => {
   await app.waitFor("id:preview-server-5173-shot");
   await app.press("id:preview-server-5173-shot");
   await app.waitFor("id:preview-server-5173-error");
-  expect(has(app, "No Chrome, Chromium or Edge found on this laptop.")).toBe(true);
+  expect(has(app, "No Chrome, Chromium or Edge found on this computer.")).toBe(true);
 });
 
 test("a remote device shows its name, no forwarding yet, and no Open", async () => {

@@ -24,7 +24,7 @@ export type PreviewMode =
   | "details";
 
 const NO_BROWSER =
-  "No Chrome, Chromium or Edge found on this laptop. Install one or set Preview → Browser path.";
+  "No Chrome, Chromium or Edge found on this computer. Install one or set Preview → Browser path.";
 
 const isRemote = (mode: PreviewMode): boolean => mode.startsWith("remote");
 

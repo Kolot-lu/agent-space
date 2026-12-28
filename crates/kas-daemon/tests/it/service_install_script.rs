@@ -99,7 +99,7 @@ fn installs_a_verified_binary_and_prints_the_next_step() {
     assert_eq!(text(&run.stdout).trim(), "fake kas 1.2.3");
     let stdout = text(&out.stdout);
     assert!(stdout.contains("export PATH="), "PATH hint: {stdout}");
-    assert!(stdout.contains("kas service install --iroh"), "{stdout}");
+    assert!(stdout.contains("`kas service install`"), "{stdout}");
     assert!(stdout.contains("kas pair"), "{stdout}");
 }
 

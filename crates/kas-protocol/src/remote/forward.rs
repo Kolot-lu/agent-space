@@ -86,7 +86,7 @@ impl ForwardStatus {
     pub const fn reason(self) -> &'static str {
         match self {
             Self::Ok => "ok",
-            Self::Refused => "the device does not allow forwarding for this laptop",
+            Self::Refused => "the device does not allow forwarding for this computer",
             Self::NotListed => "no running agent on the device serves that port",
             Self::DialFailed => "the device could not reach that port",
         }

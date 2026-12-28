@@ -29,7 +29,7 @@ impl Registry {
             if matches!(self.ctx.board.get(device), Some(DeviceStatus::Unauthorized)) {
                 return Err(refusal(
                     ErrorCode::Unauthorized,
-                    "the device does not accept this laptop",
+                    "the device does not accept this computer",
                 ));
             }
             tokio::select! {

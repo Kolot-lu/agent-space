@@ -37,8 +37,8 @@ pub enum LinkError {
     /// The transport could not be opened.
     #[error("{0}")]
     Transport(String),
-    /// The daemon refused this laptop (unknown or revoked key, or a bad pairing code).
-    #[error("the daemon refused this laptop")]
+    /// The daemon refused this computer (unknown or revoked key, or a bad pairing code).
+    #[error("the daemon refused this computer")]
     Unauthorized,
     /// The daemon presented another key than the pinned one.
     #[error("the daemon key differs from the pinned key")]

@@ -81,7 +81,7 @@ try {
         $env:PATH = "$Dest;$env:PATH"
     }
     Write-Host ''
-    Write-Host 'Next: run `kas service install --iroh`, then `kas pair` to connect your laptop.'
+    Write-Host 'Next: run `kas service install`, then `kas pair` to connect your computer.'
 } finally {
     Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
 }

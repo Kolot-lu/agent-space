@@ -102,4 +102,4 @@ case ":$PATH:" in
 esac
 
 say ""
-say "Next: run \`kas service install --iroh\`, then \`kas pair\` to connect your laptop."
+say "Next: run \`kas service install\`, then \`kas pair\` to connect your computer."

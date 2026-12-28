@@ -171,7 +171,7 @@ fn install_cmd(
     if let Some(hint) = manager.linger_hint().map_err(|e| e.to_string())? {
         let _ = writeln!(out, "{hint}");
     }
-    let _ = writeln!(out, "Run `kas pair` to connect your laptop.");
+    let _ = writeln!(out, "Run `kas pair` to connect your computer.");
     Ok(0)
 }
 
