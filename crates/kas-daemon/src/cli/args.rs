@@ -133,7 +133,8 @@ pub struct ServeArgs {
     /// Bind address for the UI WebSocket (`GET /ui`).
     #[arg(long, default_value_t = default_bind_addr())]
     pub bind: SocketAddr,
-    /// UI bearer token (or env `KAS_UI_TOKEN`). Generated when unset.
+    /// UI bearer token (or env `KAS_UI_TOKEN`). When unset, `{data-dir}/ui.token` is used and
+    /// created on first start.
     #[arg(long, env = "KAS_UI_TOKEN")]
     pub token: Option<String>,
     /// Data directory for the database and worktrees.

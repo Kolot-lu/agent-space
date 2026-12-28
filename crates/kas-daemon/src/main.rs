@@ -11,7 +11,7 @@ use kas_daemon::{
     followed_sidecar, init_tracing, launch_background, migrate_legacy_data_dir, restart_now,
     run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
     run_import, run_pair, run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running,
-    shutdown_signal, start_background, take_keep_running, version_string,
+    serve_token, shutdown_signal, start_background, take_keep_running, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -19,7 +19,6 @@ use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use time::UtcOffset;
-use uuid::Uuid;
 
 fn version_static() -> &'static str {
     static VERSION: OnceLock<String> = OnceLock::new();
@@ -200,13 +199,6 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         return launch_background(&data_dir, args.bind).await;
     }
     let started_by = args.mode.started_by();
-    let (ui_token, ephemeral) = match args.token {
-        Some(token) => (token, false),
-        None => (Uuid::now_v7().to_string(), true),
-    };
-    if ephemeral {
-        println!("UI token (ephemeral): {ui_token}");
-    }
     let iroh = args
         .iroh
         .then(|| IrohSettings::new(args.iroh_relay.as_deref(), args.iroh_no_default_relays))
@@ -216,6 +208,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     if data_dir_lock.is_none() {
         tracing::warn!("another process holds {}", data_dir.display());
     }
+    let ui_token = serve_token(args.token, &data_dir)?;
     let config = Config::new(data_dir, ui_token, args.bind, args.provider)
         .with_allow_remote(args.allow_remote)
         .with_iroh(iroh)

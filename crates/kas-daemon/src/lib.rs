@@ -44,7 +44,7 @@ pub use cli::{
     run_connect, run_exec, run_exec_io, run_export, run_export_io, run_import, run_import_dry_run,
     run_import_io, run_inspect_io, run_pair, run_pair_io, run_panic_cli, run_panic_cli_io,
     run_service, run_service_io, run_stop, run_stop_io, run_update_cli, run_update_cli_io,
-    shutdown_signal,
+    serve_token, shutdown_signal,
 };
 pub use compose::{ComposeOptions, Composed, ProviderClis, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};

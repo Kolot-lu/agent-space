@@ -20,6 +20,7 @@ mod transport;
 
 pub use direct::DirectOpener;
 pub use error::{ConnectError, LinkError};
+pub use files::load_or_create_token;
 pub use forward::{
     ForwardAuth, ForwardError, ForwardRequest, ForwardTransport, OpenedForward, SshForwards,
     SshPortForwarder, Tunnel,

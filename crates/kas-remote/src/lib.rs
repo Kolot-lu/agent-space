@@ -17,6 +17,7 @@ pub use connect::{
     ConnectError, DEFAULT_LISTEN, DirectOpener, ForwardAuth, ForwardError, ForwardRequest,
     ForwardTransport, IrohOpener, LinkError, OpenedForward, OpenedTransport, Sidecar,
     SidecarOptions, SshForwards, SshPortForwarder, TransportError, TransportOpener, Tunnel,
+    load_or_create_token,
 };
 pub use crypto::Ed25519DeviceCrypto;
 pub use device_id::{DeviceId, fingerprint};

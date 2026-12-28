@@ -36,9 +36,12 @@ fn temp_path(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// Reads `connect.token`, creating a random 32-byte hex token (mode 0600) on first use.
-pub(crate) fn load_or_create_token(dir: &Path) -> Result<String, ConnectError> {
-    let path = dir.join(TOKEN_FILE);
+/// Reads the token in `dir/name`, creating a random 32-byte hex token (mode 0600) on first use.
+///
+/// # Errors
+/// Fails when the file cannot be read, written or made private.
+pub fn load_or_create_token(dir: &Path, name: &str) -> Result<String, ConnectError> {
+    let path = dir.join(name);
     match std::fs::read_to_string(&path) {
         Ok(text) if !text.trim().is_empty() => {
             // Other systems have no mode bits to tighten.
@@ -48,7 +51,7 @@ pub(crate) fn load_or_create_token(dir: &Path) -> Result<String, ConnectError> {
         }
         Ok(_) => create_token(&path),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => create_token(&path),
-        Err(err) => Err(ConnectError::io("read connect.token", err)),
+        Err(err) => Err(ConnectError::io("read the token file", err)),
     }
 }
 
@@ -63,7 +66,7 @@ fn create_token(path: &Path) -> Result<String, ConnectError> {
 #[cfg(unix)]
 fn restrict(path: &Path) -> Result<(), ConnectError> {
     use std::os::unix::fs::PermissionsExt;
-    let io = |source| ConnectError::io("check connect.token", source);
+    let io = |source| ConnectError::io("check the token file", source);
     let mode = std::fs::metadata(path).map_err(io)?.permissions().mode();
     if mode & 0o077 != 0 {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(io)?;
@@ -91,9 +94,12 @@ mod tests {
     #[test]
     fn token_is_created_once_private_and_stable() {
         let dir = tempfile::tempdir().expect("dir");
-        let first = load_or_create_token(dir.path()).expect("create");
+        let first = load_or_create_token(dir.path(), TOKEN_FILE).expect("create");
         assert_eq!(first.len(), 64);
-        assert_eq!(first, load_or_create_token(dir.path()).expect("reload"));
+        assert_eq!(
+            first,
+            load_or_create_token(dir.path(), TOKEN_FILE).expect("reload")
+        );
         assert_private(&dir.path().join(TOKEN_FILE));
     }
 

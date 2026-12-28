@@ -6,7 +6,8 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 
-const UI_TOKEN_FILE: &str = "ui.token";
+/// Holds the UI token inside the data dir; `kas serve` creates it, the other commands read it.
+pub(crate) const UI_TOKEN_FILE: &str = "ui.token";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PreviewCounts {

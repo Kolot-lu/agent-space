@@ -2,7 +2,7 @@
 
 mod preview;
 
-pub(super) use preview::resolve_token;
+pub(super) use preview::{UI_TOKEN_FILE, resolve_token};
 
 #[cfg(test)]
 mod tests;

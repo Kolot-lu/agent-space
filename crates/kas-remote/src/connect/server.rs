@@ -2,7 +2,7 @@
 
 use super::control;
 use super::error::ConnectError;
-use super::files::{CLIENT_KEY_FILE, load_or_create_token};
+use super::files::{CLIENT_KEY_FILE, TOKEN_FILE, load_or_create_token};
 use super::link::LinkContext;
 use super::proxy;
 use super::registry::Registry;
@@ -93,7 +93,7 @@ impl Sidecar {
         let keys = Arc::new(DeviceKeys::load_or_create(
             &options.data_dir.join(CLIENT_KEY_FILE),
         )?);
-        let token = load_or_create_token(&options.data_dir)?;
+        let token = load_or_create_token(&options.data_dir, TOKEN_FILE)?;
         let store = Arc::new(Mutex::new(DeviceStore::load(&options.data_dir)?));
         let listener = TcpListener::bind(options.listen)
             .await
