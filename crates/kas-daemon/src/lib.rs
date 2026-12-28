@@ -36,15 +36,16 @@ mod update;
 
 pub use cli::{
     BackupArgs, BackupCliArgs, BackupCommands, Cli, Commands, ConnectArgs, ConnectCliArgs,
-    DaemonTarget, ExecArgs, ExportArgs, ExportCliArgs, ExportSections, ImportArgs, ImportCliArgs,
-    ImportModeArg, PairArgs, PairCliArgs, PanicArgs, PanicCliArgs, ServeArgs, ServeMode,
-    ServiceArgs, ServiceCommands, ServiceContext, ServiceDataArgs, ServiceInstallArgs,
-    ServiceLogsArgs, StartedByArg, StopArgs, StopCliArgs, UpdateArgs, UpdateCliArgs,
-    background_log, followed_sidecar, launch_background, run_backup_list, run_backup_restore,
-    run_connect, run_exec, run_exec_io, run_export, run_export_io, run_import, run_import_dry_run,
-    run_import_io, run_inspect_io, run_pair, run_pair_io, run_panic_cli, run_panic_cli_io,
-    run_service, run_service_io, run_stop, run_stop_io, run_update_cli, run_update_cli_io,
-    serve_token, shutdown_signal,
+    DaemonTarget, DevicesAction, DevicesArgs, DevicesCliArgs, DevicesCommands, ExecArgs,
+    ExportArgs, ExportCliArgs, ExportSections, ImportArgs, ImportCliArgs, ImportModeArg, PairArgs,
+    PairCliArgs, PanicArgs, PanicCliArgs, ServeArgs, ServeMode, ServiceArgs, ServiceCommands,
+    ServiceContext, ServiceDataArgs, ServiceInstallArgs, ServiceLogsArgs, StartedByArg, StopArgs,
+    StopCliArgs, UpdateArgs, UpdateCliArgs, background_log, followed_sidecar, launch_background,
+    run_backup_list, run_backup_restore, run_connect, run_devices, run_devices_io, run_exec,
+    run_exec_io, run_export, run_export_io, run_import, run_import_dry_run, run_import_io,
+    run_inspect_io, run_pair, run_pair_io, run_panic_cli, run_panic_cli_io, run_service,
+    run_service_io, run_stop, run_stop_io, run_update_cli, run_update_cli_io, serve_token,
+    shutdown_signal,
 };
 pub use compose::{ComposeOptions, Composed, ProviderClis, SchemaTooNewError, compose};
 pub use config::{Config, default_bind_addr, default_data_dir};

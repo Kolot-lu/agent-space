@@ -5,13 +5,14 @@
 use clap::{CommandFactory, FromArgMatches};
 use kas_daemon::{
     ArchiveOptions, BackupCliArgs, BackupCommands, Cli, Commands, ComposeOptions, Config,
-    ConnectCliArgs, DataDirLock, ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs,
-    PanicCliArgs, ProviderClis, SchemaTooNewError, SecretsBackend, ServeArgs, StopArgs,
-    StopCliArgs, UpdateArgs, UpdateCliArgs, UpdateOptions, compose_with_rollback, default_data_dir,
-    followed_sidecar, init_tracing, launch_background, migrate_legacy_data_dir, restart_now,
-    run_backup_list, run_backup_restore, run_connect, run_doctor_cli, run_exec, run_export,
-    run_import, run_pair, run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running,
-    serve_token, shutdown_signal, start_background, take_keep_running, version_string,
+    ConnectCliArgs, DataDirLock, DevicesAction, DevicesArgs, DevicesCliArgs, DevicesCommands,
+    ExportCliArgs, ImportCliArgs, ImportModeArg, PairCliArgs, PanicCliArgs, ProviderClis,
+    SchemaTooNewError, SecretsBackend, ServeArgs, StopArgs, StopCliArgs, UpdateArgs, UpdateCliArgs,
+    UpdateOptions, compose_with_rollback, default_data_dir, followed_sidecar, init_tracing,
+    launch_background, migrate_legacy_data_dir, restart_now, run_backup_list, run_backup_restore,
+    run_connect, run_devices, run_doctor_cli, run_exec, run_export, run_import, run_pair,
+    run_panic_cli, run_service, run_stop, run_update_cli, save_keep_running, serve_token,
+    shutdown_signal, start_background, take_keep_running, version_string,
 };
 use kas_remote::IrohSettings;
 use std::net::SocketAddr;
@@ -125,6 +126,7 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
             })
             .await
         }
+        Commands::Devices(args) => devices(args).await,
         Commands::Service(args) => run_service(args),
         Commands::Export(args) => {
             run_export(ExportCliArgs {
@@ -157,6 +159,19 @@ async fn async_main(cli: Cli, local_offset: UtcOffset) -> ExitCode {
         }
         Commands::Update(args) => update(args).await,
     }
+}
+
+async fn devices(args: DevicesArgs) -> ExitCode {
+    run_devices(DevicesCliArgs {
+        bind: args.daemon.bind,
+        token: args.daemon.token,
+        data_dir: args.daemon.data_dir,
+        action: match args.command {
+            Some(DevicesCommands::Revoke { device }) => DevicesAction::Revoke(device),
+            Some(DevicesCommands::List) | None => DevicesAction::List,
+        },
+    })
+    .await
 }
 
 async fn stop(args: StopArgs) -> ExitCode {

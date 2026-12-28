@@ -34,6 +34,8 @@ pub enum Commands {
     Exec(ExecArgs),
     /// Create a one-time code to pair another device with this daemon.
     Pair(PairArgs),
+    /// List the computers paired with this daemon, or revoke one.
+    Devices(DevicesArgs),
     /// Run the laptop sidecar that connects to remote devices.
     Connect(ConnectArgs),
     /// Install the daemon as a service that starts at boot or login.
@@ -216,14 +218,37 @@ impl ServeMode {
 #[derive(Debug, clap::Args)]
 pub struct DaemonTarget {
     /// Address of the running daemon UI WebSocket (`GET /ui`).
-    #[arg(long, default_value_t = default_bind_addr())]
+    #[arg(long, global = true, default_value_t = default_bind_addr())]
     pub bind: SocketAddr,
     /// UI bearer token (or env `KAS_UI_TOKEN`, or `{data-dir}/ui.token`).
-    #[arg(long, env = "KAS_UI_TOKEN")]
+    #[arg(long, global = true, env = "KAS_UI_TOKEN")]
     pub token: Option<String>,
     /// Data directory that may contain `ui.token`.
-    #[arg(long)]
+    #[arg(long, global = true)]
     pub data_dir: Option<PathBuf>,
+}
+
+/// Arguments of `kas devices`.
+#[derive(Debug, clap::Args)]
+pub struct DevicesArgs {
+    #[command(subcommand)]
+    /// `list` when left out.
+    pub command: Option<DevicesCommands>,
+    #[command(flatten)]
+    /// Running daemon to talk to.
+    pub daemon: DaemonTarget,
+}
+
+/// `kas devices` subcommands.
+#[derive(Debug, clap::Subcommand)]
+pub enum DevicesCommands {
+    /// List the paired computers (the default).
+    List,
+    /// Revoke a paired computer and end its open connection.
+    Revoke {
+        /// Its name, or the start of its key (6 characters or more).
+        device: String,
+    },
 }
 
 /// Arguments of `kas panic`.

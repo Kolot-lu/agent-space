@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Control a `kas` daemon on another machine over SSH, a VPN address or peer to peer.
 - Full or view-only access, port forwarding and `kas service install` for a server.
+- `kas devices` on a server lists the paired computers and revokes a lost one.
 
 #### Install and updates
 

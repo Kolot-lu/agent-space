@@ -242,15 +242,20 @@ app, pick the server, and choose the folder.
   `--allow-remote` requires paired devices but does not encrypt the connection.
 - To remove your computer: **Settings → Devices → Remove** on the server's card, and keep
   **Also revoke this computer's access on the device** ticked.
-- There is no command yet to revoke a computer you have lost. Until there is, do not
-  share pairing codes, and protect the computers you pair.
+- To remove a computer you have lost or sold, run on the server:
+
+  ```bash
+  kas devices                              # name, permission, key, last seen
+  kas devices revoke <name or key prefix>  # ends its open connection too
+  ```
 
 ### Without the app
 
-The command line can install and run the daemon, pair, check (`kas doctor`), stop all
-agents (`kas panic`), and back up or move data (`kas backup`, `kas export`,
-`kas import`). It cannot create a new project (`kas import` only brings one over from another machine),
-give agents tasks, or answer their questions: for that you need the app.
+The command line can install and run the daemon, pair and revoke computers, check the
+setup (`kas doctor`), stop all agents (`kas panic`), and back up or move data
+(`kas backup`, `kas export`, `kas import`). It cannot create a new project (`kas import`
+only brings one over from another machine), give agents tasks, or answer their
+questions: for that you need the app.
 
 ## Quick start
 
@@ -299,6 +304,7 @@ app still cannot reach it, run `kas doctor` in a terminal.
 | `kas export` / `kas import` | Move projects through a `.agentspace` file. |
 | `kas service install` | Run the daemon as a service at boot or login (for a server or VPS). |
 | `kas pair` / `kas connect` | Control a daemon on another machine from this one. |
+| `kas devices` / `kas devices revoke` | List the computers paired with this daemon, or revoke one. |
 | `kas exec` | Run a program with agent secrets resolved and output masked. |
 
 App data lives in macOS `~/Library/Application Support/lu.kolot.kas`, Linux

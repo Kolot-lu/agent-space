@@ -3,6 +3,7 @@
 mod args;
 mod backup_cmd;
 mod connect_cmd;
+mod devices_cmd;
 mod exec_cmd;
 mod export_cmd;
 mod import_cmd;
@@ -22,12 +23,13 @@ mod ui_client;
 mod update_cmd;
 
 pub use args::{
-    BackupArgs, BackupCommands, Cli, Commands, ConnectArgs, DaemonTarget, ExportArgs,
-    ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs, ServeArgs, ServeMode,
-    StartedByArg, StopArgs, UpdateArgs,
+    BackupArgs, BackupCommands, Cli, Commands, ConnectArgs, DaemonTarget, DevicesArgs,
+    DevicesCommands, ExportArgs, ExportSections, ImportArgs, ImportModeArg, PairArgs, PanicArgs,
+    ServeArgs, ServeMode, StartedByArg, StopArgs, UpdateArgs,
 };
 pub use backup_cmd::{BackupCliArgs, run_backup_list, run_backup_restore};
 pub use connect_cmd::{ConnectCliArgs, run_connect};
+pub use devices_cmd::{DevicesAction, DevicesCliArgs, run_devices, run_devices_io};
 pub use exec_cmd::{ExecArgs, run_exec, run_exec_io};
 pub use export_cmd::{
     ExportCliArgs, run_export, run_export_io, run_import_dry_run, run_inspect_io,
