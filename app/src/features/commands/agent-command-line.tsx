@@ -27,7 +27,7 @@ export function AgentCommandLine(props: AgentCommandLineProps) {
         {props.hint.argvShort}
       </Text>
       <Text class="text-[11px] leading-[14px] text-fg-3 flex-none shrink-0">·</Text>
-      <Text class="text-[11px] leading-[14px] text-muted-foreground tabular-nums min-w-0 flex-1 shrink truncate">
+      <Text class="text-[11px] leading-[14px] text-muted-foreground tabular-nums min-w-0 shrink truncate">
         {props.hint.detail}
       </Text>
       <If when={props.hint.beside === true}>
