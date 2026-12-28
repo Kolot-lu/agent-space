@@ -45,7 +45,11 @@ export function createLimitsSession() {
       return;
     }
     try {
-      limits.set(await listLimits(client));
+      const next = await listLimits(client);
+      if (binding.client() !== client) {
+        return;
+      }
+      limits.set(next);
       error.set(null);
       nowMs.set(Date.now());
       syncPoll();
@@ -90,7 +94,15 @@ export function createLimitsSession() {
     syncPoll();
   }
 
+  function clear(): void {
+    detach();
+    limits.set([]);
+    statusByAgent.clear();
+    error.set(null);
+  }
+
   return {
+    clear,
     limits,
     nowMs,
     error,

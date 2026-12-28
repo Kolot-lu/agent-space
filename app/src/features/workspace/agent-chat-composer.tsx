@@ -36,6 +36,8 @@ export type AgentChatComposerProps = {
   /** Agent whose queued messages are shown when `agent` is not set (the coordinator Feed). */
   readonly queueAgentId?: AgentId | null;
   readonly disabled?: boolean;
+  /** Why nothing can be sent right now; typing still works and the draft stays. */
+  readonly sendBlocked?: string | null;
   readonly sending?: boolean;
   readonly working?: boolean;
   readonly onStop?: () => void;
@@ -139,9 +141,10 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       accessibilityLabel={props.accessibilityLabel ?? "Message the agent"}
       targetName={targetName()}
       disabled={props.disabled}
+      sendBlocked={props.sendBlocked}
       sending={props.sending}
       working={props.working}
-      notice={notice()}
+      notice={props.sendBlocked ?? notice()}
       onStop={props.onStop}
       toolbar={props.toolbar}
       suggestions={sources}

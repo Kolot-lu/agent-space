@@ -45,9 +45,16 @@ export function createGitSetupStore(
   /** Reads git again; a failed read keeps the last answer and shows the error. */
   async function read(client: DaemonClient): Promise<void> {
     try {
-      setup.set(await getGitSetup(client));
+      const next = await getGitSetup(client);
+      if (clientRef !== client) {
+        return;
+      }
+      setup.set(next);
       error.set(null);
     } catch (cause) {
+      if (clientRef !== client) {
+        return;
+      }
       error.set(errorMessage(cause));
     }
     loading.set(false);
@@ -147,7 +154,19 @@ export function createGitSetupStore(
     clientRef = null;
   }
 
+  /** Forgets one device's git before another's is read. */
+  function clear(): void {
+    detach();
+    setup.set(null);
+    loading.set(true);
+    installing.set(false);
+    editing.set(false);
+    error.set(null);
+    fieldErrors.set({});
+  }
+
   return {
+    clear,
     setup,
     loading,
     installing,

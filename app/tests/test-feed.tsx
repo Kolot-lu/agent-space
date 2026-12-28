@@ -90,6 +90,20 @@ function Harness() {
       });
       return;
     }
+    if (command.type === "list_feed" || command.type === "list_reports") {
+      reply({
+        type: "response",
+        id,
+        outcome: {
+          status: "success",
+          output:
+            command.type === "list_feed"
+              ? { type: "feed", entries: [] }
+              : { type: "reports", reports: [] },
+        },
+      });
+      return;
+    }
     if (command.type === "list_pending_permissions") {
       reply({
         type: "response",

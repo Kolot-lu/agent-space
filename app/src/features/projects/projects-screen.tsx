@@ -44,6 +44,21 @@ export function ProjectsScreen(props: ProjectsScreenProps) {
     });
   });
 
+  // A view-only device cannot take a new project: the sheet starts on this computer.
+  effect(() => {
+    if (!sheet.sheetOpen()) {
+      return;
+    }
+    const chosen = untracked(() => props.devices?.find((d) => d.id === props.targetDevice));
+    const local = untracked(() => props.devices?.find((d) => !d.remote));
+    if (chosen?.viewOnly === true && local != null) {
+      queueMicrotask(() => {
+        props.onTargetDeviceChange?.(local.id);
+        sheet.deviceChanged();
+      });
+    }
+  });
+
   const showDevices = (): boolean => (props.devices?.length ?? 0) > 1;
 
   return (

@@ -73,6 +73,23 @@ export function createCommandsStore() {
     });
   }
 
+  /** Forgets one device's commands and load before another's are read. */
+  function clear(): void {
+    detach();
+    runs.set(null);
+    load.set(null);
+    runningHeavy.set(0);
+    runningLight.set(0);
+    limits.set(null);
+    queuedCount.set(0);
+    loading.set(true);
+    error.set(null);
+    actionError.set(null);
+    openOutputId.set(null);
+    outputLines.set({});
+    outputLoading.set({});
+  }
+
   /** Subscribes to events without refetching (harness / already-seeded session). */
   function bindClient(client: DaemonClient): void {
     attach(client);
@@ -103,10 +120,16 @@ export function createCommandsStore() {
         listCommands(client, { includeFinished: true }),
         getSystemLoad(client),
       ]);
+      if (clientRef !== client) {
+        return;
+      }
       runs.set(commands);
       applySnapshot(snapshot);
       error.set(null);
     } catch (err) {
+      if (clientRef !== client) {
+        return;
+      }
       runs.set(null);
       error.set(errorMessage(err));
     } finally {
@@ -201,6 +224,7 @@ export function createCommandsStore() {
     groups,
     loadAll,
     bindClient,
+    clear,
     detach,
     runNext,
     cancel,

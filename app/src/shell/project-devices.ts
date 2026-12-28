@@ -1,3 +1,4 @@
+import type { DevicePermission } from "../generated";
 import { signal } from "nsh";
 import { errorMessage, listProjects, type DaemonClient } from "../api";
 import type { Project, ProjectId } from "../generated";
@@ -85,11 +86,15 @@ export function createProjectDevices(deps: ProjectDevicesDeps) {
 export type ProjectDevices = ReturnType<typeof createProjectDevices>;
 
 /** Devices as the projects feature sees them. */
-export function projectDeviceList(entries: readonly DeviceEntry[]): ProjectDevice[] {
+export function projectDeviceList(
+  entries: readonly DeviceEntry[],
+  permissionOf?: (id: string) => DevicePermission | null,
+): ProjectDevice[] {
   return entries.map((e) => ({
     id: e.id,
     name: e.name,
     remote: !e.local,
     online: e.state === "online",
+    viewOnly: permissionOf?.(e.id) === "view_only",
   }));
 }

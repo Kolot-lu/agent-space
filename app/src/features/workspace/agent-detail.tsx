@@ -208,7 +208,13 @@ export function AgentDetail(props: AgentDetailProps) {
               )}
             </If>
 
-            <If when={(localError() ?? props.error ?? null) != null && (localError() ?? props.error ?? "") !== ""}>
+            <If
+              when={
+                props.offline == null &&
+                (localError() ?? props.error ?? null) != null &&
+                (localError() ?? props.error ?? "") !== ""
+              }
+            >
               <Text
                 testID="workspace-detail-error"
                 class="px-5 pb-2 text-[13px] text-destructive flex-none"
@@ -260,6 +266,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   agentSig().status.type === "asleep" ? "Message to wake this agent" : undefined
                 }
                 sending={props.busy === true || starting() === agentSig().id}
+                sendBlocked={props.offline}
                 working={
                   agentActionFlags(agentSig().status).canPause &&
                   props.onPause != null

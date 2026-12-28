@@ -94,9 +94,14 @@ export function createDaemonClient(options: DaemonClientOptions) {
   const events = createEventHub();
   let maintenance = createMaintenanceSession(sendRaw);
 
+  const statusListeners = new Set<(status: ConnStatus) => void>();
+
   function setStatus(next: ConnStatus): void {
     status = next;
     options.onStatus?.(next);
+    for (const listener of [...statusListeners]) {
+      listener(next);
+    }
   }
 
   function sendRaw(text: string): void {
@@ -304,6 +309,7 @@ export function createDaemonClient(options: DaemonClientOptions) {
   function dispose(): void {
     stop();
     events.clear();
+    statusListeners.clear();
   }
 
   return {
@@ -311,6 +317,13 @@ export function createDaemonClient(options: DaemonClientOptions) {
     stop,
     request: pending.request,
     subscribe: events.subscribe,
+    /** Tells `listener` every later status; returns how to stop. */
+    watchStatus(listener: (status: ConnStatus) => void): () => void {
+      statusListeners.add(listener);
+      return () => {
+        statusListeners.delete(listener);
+      };
+    },
     /** Delivers an event to subscribers as if the daemon had pushed it. */
     inject: events.emit,
     dispose,

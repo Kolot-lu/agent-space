@@ -1,7 +1,8 @@
-import { Text, View, computed, linkedSignal, signal } from "nsh";
+import { Text, View, computed, effect, linkedSignal, signal, untracked } from "nsh";
 import {
   errorMessage,
   isBusyAgentStatus,
+  watchLink,
   pauseAgent,
   type DaemonClient,
 } from "../../../api";
@@ -47,6 +48,10 @@ export type FeedScreenProps = {
   /** Coordinator agent when it exists; null until the first message starts it. */
   readonly coordinator: Agent | null;
   readonly agents: readonly Agent[];
+  /** False until the agents of the project were read; the Feed is not called empty before. */
+  readonly agentsLoaded?: boolean;
+  /** Why nothing can be sent right now: the device is not connected. */
+  readonly offline?: string | null;
   readonly providers?: readonly ProviderInfo[];
   readonly tasks?: readonly Task[] | null;
   readonly pending: readonly PermissionRequest[];
@@ -80,6 +85,16 @@ export function FeedScreen(props: FeedScreenProps) {
   const feed = createFeedController({
     client: () => props.client,
     project: () => props.project,
+  });
+  const link = watchLink(() => props.client);
+  effect(() => {
+    if (link.returns() > 0) {
+      // After this run: the effect must not write signals itself.
+      queueMicrotask(() => {
+        localError.set(null);
+        void untracked(() => feed.loadAll(true));
+      });
+    }
   });
   // The latest of a click in the history and a pressed notification.
   const highlightId = linkedSignal<string | null>(() => props.highlightQuestionId ?? null);
@@ -126,7 +141,8 @@ export function FeedScreen(props: FeedScreenProps) {
     }
   }
 
-  const errorText = () => localError() ?? props.sendError ?? null;
+  // While the link is down the banner says so; what failed because of it is not repeated.
+  const errorText = () => (link.up() ? (localError() ?? props.sendError ?? null) : null);
   const isSending = () => optimistic() || props.sending === true;
   const coordinatorWorking = (): boolean => {
     const coord = props.coordinator;
@@ -153,6 +169,8 @@ export function FeedScreen(props: FeedScreenProps) {
 
   const showEmpty = (): boolean =>
     props.coordinator == null &&
+    props.agentsLoaded !== false &&
+    feed.loaded() &&
     feed.entries().length === 0 &&
     questions().length === 0;
   const offerOnboard = bindFeedOnboardOffer({
@@ -165,7 +183,7 @@ export function FeedScreen(props: FeedScreenProps) {
     props.coordinator != null || feed.entries().length > 0;
 
   const loadError = (): string | null =>
-    feed.feedError() ?? autonomyOf()?.error() ?? null;
+    link.up() ? (feed.feedError() ?? autonomyOf()?.error() ?? null) : null;
 
   return (
     <View testID="feed-root" class="flex-1 flex-row bg-background min-w-0">
@@ -243,6 +261,7 @@ export function FeedScreen(props: FeedScreenProps) {
           onSend={(text, attachments) => submit(text, attachments)}
           sending={isSending()}
           sendingVisible={isSending()}
+          sendBlocked={props.offline}
           working={coordinatorWorking()}
           queueAgentId={coordinatorId()}
           onStop={() => void stopCoordinator()}

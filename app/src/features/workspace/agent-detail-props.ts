@@ -22,6 +22,8 @@ export type AgentDetailProps = {
   readonly client?: DaemonClient;
   readonly busy?: boolean;
   readonly error?: string | null;
+  /** Why nothing can be sent right now: the device is not connected. */
+  readonly offline?: string | null;
   readonly pending?: readonly PermissionRequest[];
   readonly answeringId?: string | null;
   readonly answerError?: string | null;

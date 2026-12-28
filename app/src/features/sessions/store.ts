@@ -31,7 +31,11 @@ export function createSessionsStore() {
       return;
     }
     try {
-      slots.set(await getSessionSlots(client));
+      const next = await getSessionSlots(client);
+      if (clientRef !== client) {
+        return;
+      }
+      slots.set(next);
       error.set(null);
     } catch (err) {
       error.set(errorMessage(err));
@@ -83,7 +87,14 @@ export function createSessionsStore() {
     }
   }
 
+  function clear(): void {
+    detach();
+    slots.set(null);
+    error.set(null);
+  }
+
   return {
+    clear,
     slots,
     error,
     load,

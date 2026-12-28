@@ -36,6 +36,8 @@ export type AgentsSidebarProps = {
   readonly agentsExpanded?: boolean;
   readonly onAgentsExpandedChange?: (expanded: boolean) => void;
   readonly loading?: boolean;
+  /** The device is not connected. */
+  readonly notConnected?: boolean;
   /** Session-owned commands store for per-agent waiting lines. */
   readonly commandsStore?: CommandsStore;
   /** Device-wide session slots: chip and queued positions on rows. */
@@ -74,6 +76,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           agentsExpanded={props.agentsExpanded ?? true}
           onAgentsExpandedChange={props.onAgentsExpandedChange}
           loading={props.loading}
+          notConnected={props.notConnected}
           commandsStore={props.commandsStore}
           sessionsStore={props.sessionsStore}
           providers={props.providers}

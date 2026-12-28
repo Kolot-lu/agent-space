@@ -30,6 +30,8 @@ export function createFeedController(options: {
   const entries = signal<FeedEntryDto[]>([]);
   const reports = signal<ReportDto[]>([]);
   const feedReady = signal(false);
+  /** The history of this project was read successfully at least once. */
+  const loaded = signal(false);
   const feedError = signal<string | null>(null);
   const hasMore = signal(false);
   const loadingOlder = signal(false);
@@ -38,7 +40,8 @@ export function createFeedController(options: {
   let liveFeed: FeedEntryDto[] = [];
   let liveReports: ReportDto[] = [];
 
-  async function loadAll(): Promise<void> {
+  /** `keep` adds to what is shown, after a lost link came back. */
+  async function loadAll(keep = false): Promise<void> {
     const gen = ++generation;
     const client = untracked(() => options.client());
     const project = untracked(() => options.project());
@@ -54,9 +57,14 @@ export function createFeedController(options: {
       if (gen !== generation) {
         return;
       }
-      entries.set(sortFeedByTime(mergeById(feedPage, liveFeed)));
-      reports.set(mergeById(reportPage, liveReports));
-      hasMore.set(pageHasMore(feedPage.length));
+      const before = keep ? untracked(() => entries()) : [];
+      const reportsBefore = keep ? untracked(() => reports()) : [];
+      entries.set(sortFeedByTime(mergeById(mergeById(before, feedPage), liveFeed)));
+      reports.set(mergeById(mergeById(reportsBefore, reportPage), liveReports));
+      if (before.length <= feedPage.length) {
+        hasMore.set(pageHasMore(feedPage.length));
+      }
+      loaded.set(true);
       feedReady.set(true);
     } catch (err) {
       if (gen !== generation) {
@@ -141,6 +149,7 @@ export function createFeedController(options: {
       if (stale) {
         return;
       }
+      loaded.set(false);
       entries.set([]);
       reports.set([]);
       hasMore.set(false);
@@ -158,6 +167,7 @@ export function createFeedController(options: {
     entries,
     reports,
     feedReady,
+    loaded,
     feedError,
     hasMore,
     loadingOlder,

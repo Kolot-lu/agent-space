@@ -8,7 +8,8 @@ import { projectDeviceList } from "../project-devices";
 import { SidebarFrame } from "../../features/workspace";
 import { DeviceBar } from "./device-bar";
 import { DeviceSwitcher } from "./device-switcher";
-import { OfflineBanners, SyncedNotes } from "./device-banners";
+import { LinkBanners, SyncedNotes } from "./device-banners";
+import { createLinkNotices } from "./link-notices";
 import { createDeviceSession } from "./device-session";
 import { createFakeDevice, type FakeDevice } from "./fake-device";
 import { HOME_PC, permission, project, question, VPS } from "./fixtures";
@@ -120,6 +121,11 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
       }
       ready.set(true);
     })();
+    const linkNotices = createLinkNotices({
+      entries: () => devices.registry.entries(),
+      clientOf: (id) => devices.registry.client(id),
+      active: () => LOCAL_DEVICE,
+    });
     const projects: Project[] = [LOCAL_PROJECT, VPS_PROJECT, HOME_PROJECT];
     const deviceIds: Record<string, string> = {
       "p-local": LOCAL_DEVICE,
@@ -150,7 +156,7 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
               onProjects={() => undefined}
               onPanic={() => undefined}
             />
-            <OfflineBanners devices={devices.offline()} />
+            <LinkBanners notices={linkNotices()} />
             <SyncedNotes notes={devices.notes()} onDismiss={devices.dismissNote} />
             <View class="flex-1 flex-row min-h-0">
               <If when={mode === "sidebar"}>

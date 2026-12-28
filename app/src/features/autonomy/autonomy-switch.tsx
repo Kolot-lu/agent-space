@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { DaemonClient } from "../../api";
+import { watchLink, type DaemonClient } from "../../api";
 import type { AutonomyMode, Project } from "../../generated";
 import { SegmentedControl } from "../../ui";
 import { bindProjectAutonomy } from "./autonomy-bind";
@@ -31,7 +31,8 @@ export function AutonomySwitch(props: AutonomySwitchProps) {
   const visible = () => props.project != null && props.client != null;
   const mode = (): AutonomyMode => storeOf()?.snapshot()?.policy.mode ?? "semi";
   const acting = () => storeOf()?.acting() === true;
-  const error = () => storeOf()?.error() ?? null;
+  const link = watchLink(() => props.client);
+  const error = () => (link.up() ? (storeOf()?.error() ?? null) : null);
 
   return (
     <If when={visible()}>

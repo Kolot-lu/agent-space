@@ -1,43 +1,46 @@
 import { Text } from "nsh";
 import { Banner, Button } from "../../ui";
 import type { SyncNote } from "./device-session";
+import type { LinkNotice } from "./link-notices";
 import type { DeviceEntry } from "./model";
 
-function clock(ms: number): string {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-/** "<device> offline since 14:02 · agents there keep working", one strip per offline device. */
-export function OfflineBanners(props: {
-  readonly devices: readonly DeviceEntry[];
+/** One strip per device that cannot be asked right now, with a way to try at once. */
+export function LinkBanners(props: {
+  readonly notices: readonly LinkNotice[];
   readonly onReconnect?: (id: string) => void;
 }) {
   return (
-    <Each of={props.devices} key={(d: DeviceEntry) => d.id}>
-      {(device) => (
+    <Each of={props.notices} key={(n: LinkNotice) => n.id}>
+      {(notice) => (
         <Banner
           tone="warn"
           icon="moon"
-          testID={`device-offline-${device().id}`}
+          testID={`device-offline-${notice().id}`}
           actions={
             <Button
               label="Reconnect"
               size="sm"
-              testID={`device-offline-reconnect-${device().id}`}
-              onPress={() => props.onReconnect?.(device().id)}
+              testID={`device-offline-reconnect-${notice().id}`}
+              onPress={() => props.onReconnect?.(notice().id)}
             />
           }
         >
-          <Text class="text-[13px] text-foreground">
-            {`${device().name} offline${
-              device().offlineSince == null ? "" : ` since ${clock(device().offlineSince!)}`
-            } · agents there keep working`}
-          </Text>
+          <Text class="text-[13px] text-foreground">{notice().text}</Text>
         </Banner>
       )}
     </Each>
   );
+}
+
+function syncedText(note: SyncNote): string {
+  const parts = [`${note.deviceName} reconnected`];
+  if (note.events > 0) {
+    parts.push(`Synced ${note.events} ${note.events === 1 ? "event" : "events"}`);
+  }
+  if (note.needsYou > 0) {
+    parts.push(note.needsYou === 1 ? "1 item needs you" : `${note.needsYou} items need you`);
+  }
+  return parts.join(" · ");
 }
 
 /** "Synced 128 events · 2 items need you" after a link came back. */
@@ -62,7 +65,7 @@ export function SyncedNotes(props: {
           }
         >
           <Text class="text-[13px] text-foreground">
-            {`${note().deviceName} reconnected · Synced ${note().events} events · ${note().needsYou} items need you`}
+            {syncedText(note())}
           </Text>
         </Banner>
       )}

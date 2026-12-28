@@ -1,4 +1,5 @@
 import { View, cleanup, keymap, signal } from "nsh";
+import { createLinkNotices } from "./devices/link-notices";
 import {
   PanicDialog,
   PanicResultBanner,
@@ -26,7 +27,7 @@ import {
 import { DeviceNeedsYouButton } from "./devices/device-bar";
 import { openNeedsYouItem } from "./devices/open-item";
 import {
-  OfflineBanners,
+  LinkBanners,
   SyncedNotes,
   UpdateAvailableNotes,
 } from "./devices/device-banners";
@@ -74,6 +75,12 @@ export function AppShell(props: { readonly session: AppSession }) {
     { when: "always" },
   );
   cleanup(unbindPanic);
+
+  const linkNotices = createLinkNotices({
+    entries: () => session.devices.registry.entries(),
+    clientOf: (id) => session.devices.registry.client(id),
+    active: () => session.activeDevice(),
+  });
 
   function remoteDeviceName(): string | undefined {
     const project = session.currentProject();
@@ -150,9 +157,15 @@ export function AppShell(props: { readonly session: AppSession }) {
         onPermissions={() => session.openFirstPendingPermission()}
         onPanic={() => void panic.openDialog()}
       />
-      <OfflineBanners
-        devices={session.devices.offline()}
-        onReconnect={(id) => void session.devices.reconnect(id)}
+      <LinkBanners
+        notices={linkNotices()}
+        onReconnect={(id) => {
+          if (session.devices.isLocal(id)) {
+            void session.connectDaemon();
+          } else {
+            void session.devices.reconnect(id);
+          }
+        }}
       />
       <SyncedNotes notes={session.devices.notes()} onDismiss={session.devices.dismissNote} />
       <If when={session.updates.offered}>

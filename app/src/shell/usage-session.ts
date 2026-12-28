@@ -98,7 +98,15 @@ export function createUsageSession() {
     budgets.set([...nextBudgets]);
   }
 
+  function clear(): void {
+    detach();
+    summary.set(null);
+    budgets.set([]);
+    error.set(null);
+  }
+
   return {
+    clear,
     summary,
     budgets,
     error,

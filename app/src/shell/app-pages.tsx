@@ -13,7 +13,8 @@ import { SessionProviders } from "./session-providers";
  */
 export function AppPages(props: { readonly session: AppSession }) {
   const session = props.session;
-  const devices = () => projectDeviceList(session.devices.registry.entries());
+  const devices = () =>
+    projectDeviceList(session.devices.registry.entries(), session.devices.registry.permissionOf);
   return (
     <View testID="app-page" class="flex-1 min-w-0 min-h-0 bg-background">
       <If when={session.screen() === "doctor"}>

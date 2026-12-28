@@ -16,6 +16,8 @@ export type ComposerProps = ComposerPasteHandlers & {
   readonly placeholder?: string;
   readonly accessibilityLabel?: string;
   readonly disabled?: boolean;
+  /** Why nothing can be sent right now; typing still works and the draft stays. */
+  readonly sendBlocked?: string | null;
   readonly sending?: boolean;
   /** Agent / coordinator is working; Stop shows next to Send when `onStop` is set. */
   readonly working?: boolean;

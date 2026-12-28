@@ -1,5 +1,5 @@
 import { cleanup, computed, effect } from "nsh";
-import type { DaemonClient } from "../../api";
+import { watchLink, type DaemonClient } from "../../api";
 import type { Event, ProjectId } from "../../generated";
 import {
   projectAutonomyStore,
@@ -17,7 +17,10 @@ export function bindProjectAutonomy(options: {
   // By value: a saved project must not read the policy again.
   const shownClient = computed(options.client);
   const shownProject = computed(options.projectId);
+  const link = watchLink(shownClient);
   effect(() => {
+    // Read again once a lost link is back.
+    link.returns();
     const client = shownClient();
     const projectId = shownProject();
     if (client == null || projectId == null) {

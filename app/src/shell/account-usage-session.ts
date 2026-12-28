@@ -62,7 +62,14 @@ export function createAccountUsageSession() {
     nowMs.set(Date.now());
   }
 
+  function clear(): void {
+    detach();
+    usage.set([]);
+    error.set(null);
+  }
+
   return {
+    clear,
     usage,
     nowMs,
     error,

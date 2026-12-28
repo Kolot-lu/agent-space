@@ -1,4 +1,4 @@
-import { View, keymap } from "nsh";
+import { Text, View, keymap } from "nsh";
 import type { Agent, AgentId, ProviderInfo } from "../../generated";
 import {
   AgentCommandLine,
@@ -12,6 +12,8 @@ import type { WorkspaceSelection } from "./workspace-selection";
 export type AgentsGroupBodyProps = {
   readonly agents: readonly Agent[] | null;
   readonly loading?: boolean;
+  /** The device is not connected, so agents that were not read yet cannot be. */
+  readonly notConnected?: boolean;
   readonly selection: WorkspaceSelection;
   readonly unreadByAgent?: () => Map<AgentId, number>;
   readonly ordered: readonly Agent[];
@@ -30,7 +32,12 @@ export type AgentsGroupBodyProps = {
 export function AgentsGroupBody(props: AgentsGroupBodyProps) {
   return (
     <View class="flex-col">
-      <If when={props.agents == null && props.loading === true}>
+      <If when={props.agents == null && props.notConnected === true}>
+        <View testID="workspace-agents-offline" class="px-3 py-4">
+          <Text class="text-[12px] text-fg-3">Not connected. Agents show when it returns.</Text>
+        </View>
+      </If>
+      <If when={props.agents == null && props.loading === true && props.notConnected !== true}>
         <View testID="workspace-agents-loading" class="px-3 py-6">
           <LoadingIndicator label="Loading agents" />
         </View>

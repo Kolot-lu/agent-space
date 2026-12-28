@@ -31,6 +31,7 @@ export type ProjectNavProps = {
   readonly agentsExpanded: boolean;
   readonly onAgentsExpandedChange?: (expanded: boolean) => void;
   readonly loading?: boolean;
+  readonly notConnected?: boolean;
   readonly commandsStore?: CommandsStore;
   readonly sessionsStore?: SessionsStore;
   readonly providers?: readonly ProviderInfo[];
@@ -118,6 +119,7 @@ export function ProjectNav(props: ProjectNavProps) {
             <AgentsGroupBody
               agents={props.agents}
               loading={props.loading}
+              notConnected={props.notConnected}
               selection={props.highlight ? props.selection : { type: "feed" }}
               unreadByAgent={props.unreadByAgent}
               ordered={ordered()}

@@ -56,4 +56,6 @@ export type ProjectDevice = {
   readonly name: string;
   readonly remote: boolean;
   readonly online: boolean;
+  /** This computer may only look at the device's projects. */
+  readonly viewOnly?: boolean;
 };

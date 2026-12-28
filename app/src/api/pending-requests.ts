@@ -38,7 +38,7 @@ export function createPendingRequests(options: {
 
   function request(command: Command, timeoutMs: number = options.defaultTimeoutMs): Promise<Outcome> {
     if (!options.isOpen()) {
-      return Promise.reject(new DaemonError("disconnected", "client is not authenticated"));
+      return Promise.reject(new DaemonError("disconnected", "not connected to the daemon"));
     }
     const id = options.allocateId();
     const message: ClientMessage = { type: "request", id, command };

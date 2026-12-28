@@ -67,6 +67,8 @@ export type WorkspacePanesProps = {
   readonly answerError: string | null;
   readonly busy: boolean;
   readonly error: string | null;
+  /** Why nothing can be sent right now: the device is not connected. */
+  readonly offline?: string | null;
   readonly loading: boolean;
   readonly tasksLoading: boolean;
   readonly messagesLoading: boolean;
@@ -120,6 +122,8 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           coordinator={props.coordinator}
           agents={props.roster}
+          agentsLoaded={props.store.agents() != null}
+          offline={props.offline}
           providers={props.providers}
           tasks={props.tasks}
           pending={props.pending}
@@ -235,6 +239,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           client={props.client}
           busy={props.busy}
           error={props.error}
+          offline={props.offline}
           pending={props.pending}
           answeringId={props.answeringId}
           answerError={props.answerError}

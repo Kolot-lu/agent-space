@@ -112,6 +112,18 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     clientRef = null;
   }
 
+  /** Forgets one device's providers before another's are read. */
+  function clear(): void {
+    detach();
+    statuses.set(null);
+    loading.set(true);
+    error.set(null);
+    busy.set({});
+    actionError.set({});
+    models.set({});
+    modelsRequested.clear();
+  }
+
   function attach(client: DaemonClient): void {
     detach();
     clientRef = client;
@@ -266,6 +278,7 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     busy: busy as Sig<Record<string, ProviderAction | undefined>>,
     actionError: actionError as Sig<Record<string, string | undefined>>,
     load,
+    clear,
     detach,
     install,
     cancelInstall,

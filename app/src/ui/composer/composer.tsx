@@ -170,7 +170,7 @@ export function Composer(props: ComposerProps) {
   function canSend(): boolean {
     const hasText = currentMarkdown().trim() !== "";
     const hasFiles = props.canSendAttachments === true;
-    return (hasText || hasFiles) && props.disabled !== true;
+    return (hasText || hasFiles) && props.disabled !== true && props.sendBlocked == null;
   }
 
   function showStop(): boolean {

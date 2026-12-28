@@ -33,6 +33,49 @@ export type ClientBindingDeps = {
 export function createClientBinding(deps: ClientBindingDeps) {
   let unbindEvents: (() => void) | null = null;
   let bound: DaemonClient | null = null;
+  /** The client whose figures the stores hold. */
+  let shown: DaemonClient | null = null;
+  let unwatch: (() => void) | null = null;
+
+  function load(client: DaemonClient): void {
+    void deps.providerSetup.load(client);
+    void deps.gitSetup.load(client);
+    void deps.commands.loadAll(client);
+    void deps.sessions.load(client);
+    void deps.limits.load(client);
+    void deps.accountUsage.load(client);
+    void deps.usage.load(client);
+  }
+
+  /** Another device: what the last one said is not shown as this one's. */
+  function clear(): void {
+    deps.providerSetup.clear();
+    deps.gitSetup.clear();
+    deps.commands.clear();
+    deps.sessions.clear();
+    deps.limits.clear();
+    deps.accountUsage.clear();
+    deps.usage.clear();
+  }
+
+  /** A remote link that returns is read again; this device's is bound anew on welcome. */
+  function watch(client: DaemonClient): void {
+    unwatch?.();
+    unwatch = null;
+    if (client.device == null) {
+      return;
+    }
+    let lost = client.status !== "open";
+    unwatch =
+      client.watchStatus?.((status) => {
+        if (status !== "open") {
+          lost = true;
+        } else if (lost) {
+          lost = false;
+          queueMicrotask(() => load(client));
+        }
+      }) ?? null;
+  }
 
   function bind(client: DaemonClient): void {
     if (bound === client) {
@@ -44,13 +87,12 @@ export function createClientBinding(deps: ClientBindingDeps) {
     deps.icons.reconnected(client.device ?? LOCAL_DEVICE);
     deps.iconCache.set(deps.icons.view());
     unbindEvents = client.subscribe((event) => deps.onEvent(event, client));
-    void deps.providerSetup.load(client);
-    void deps.gitSetup.load(client);
-    void deps.commands.loadAll(client);
-    void deps.sessions.load(client);
-    void deps.limits.load(client);
-    void deps.accountUsage.load(client);
-    void deps.usage.load(client);
+    if (shown != null && shown !== client) {
+      clear();
+    }
+    shown = client;
+    watch(client);
+    load(client);
   }
 
   /** Forget the bound client so the next `bind` runs again (after a reconnect). */

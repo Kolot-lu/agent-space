@@ -129,6 +129,11 @@ export function createDeviceSession(options: DeviceSessionOptions) {
   function sync(): void {
     options.onSync?.();
     const entries = registry.entries();
+    // "Reconnected" is no longer true of a device whose link is gone again.
+    const kept = notes().filter((n) => entries.some((e) => e.id === n.device && e.state === "online"));
+    if (kept.length !== notes().length) {
+      notes.set(kept);
+    }
     for (const [id, found] of [...watched]) {
       const online = entries.some((e) => e.id === id && e.state === "online");
       if (!online || registry.client(id) !== found.client) {

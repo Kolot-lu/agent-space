@@ -20,6 +20,7 @@ export type FeedComposerProps = Pick<
   | "agents"
   | "toolbar"
   | "queueAgentId"
+  | "sendBlocked"
 > & {
   readonly client: DaemonClient;
   readonly projectId: ProjectId;
@@ -57,6 +58,7 @@ export function FeedComposer(props: FeedComposerProps) {
           onDraft={props.onDraft}
           onSend={props.onSend}
           sending={props.sending}
+          sendBlocked={props.sendBlocked}
           working={props.working}
           queueAgentId={props.queueAgentId}
           onStop={props.onStop}

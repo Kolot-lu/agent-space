@@ -7,6 +7,7 @@ import type {
   Project,
   Task,
 } from "../../generated";
+import { watchLink } from "../../api";
 import { loadWhen } from "../../ui";
 import { createChangesSection } from "../changesets";
 import { countUnreadMessages } from "../messages";
@@ -133,8 +134,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   });
   // Lists are read again for another project or client, not for a saved copy of this one.
   const projectId = computed(() => props.project.id);
+  // A lost link that returns reads the lists again, without switching projects.
+  const link = watchLink(() => props.client);
+  const offline = (): string | null =>
+    link.up() ? null : `Sending is off until ${props.device?.name ?? "This computer"} is back.`;
+  const shownError = (): string | null => (link.up() ? error() : null);
   loadWhen(
-    () => ({ client: props.client, id: projectId() }),
+    () => ({ client: props.client, id: projectId(), back: link.returns() }),
     ({ client }) =>
       Promise.all([
         refreshWorkspace(client, untracked(() => props.project), store),
@@ -216,7 +222,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     () => {
       const kind = selection().type;
       return kind === "tasks" || kind === "messages"
-        ? { kind, client: props.client, id: projectId() }
+        ? { kind, client: props.client, id: projectId(), back: link.returns() }
         : null;
     },
     ({ kind, client }) => {
@@ -288,6 +294,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
         agentsExpanded={agentsExpanded()}
         onAgentsExpandedChange={(expanded) => agentsExpanded.set(expanded)}
         loading={loading()}
+        notConnected={!link.up()}
         commandsStore={props.commandsStore}
         sessionsStore={props.sessionsStore}
         onNavigate={(target) => nav.clearAndSelect({ type: target })}
@@ -327,11 +334,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           answeringId={answeringId()}
           answerError={answerError()}
           busy={busy()}
-          error={error()}
+          error={shownError()}
+          offline={offline()}
           iconCache={props.iconCache}
-          loading={loading()}
-          tasksLoading={tasksLoading()}
-          messagesLoading={messagesLoading()}
+          loading={loading() && link.up()}
+          tasksLoading={tasksLoading() && link.up()}
+          messagesLoading={messagesLoading() && link.up()}
           commandsStore={props.commandsStore}
           sessionsStore={props.sessionsStore}
           onSelectCommands={props.onCommands}
