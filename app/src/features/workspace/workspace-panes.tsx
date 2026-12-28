@@ -44,6 +44,7 @@ import {
   type WorkspaceSignals,
 } from "./workspace-data";
 import type { AgentFacts } from "./agent-status";
+import type { QuestionDialogController } from "../questions";
 
 export type WorkspacePanesProps = {
   readonly project: Project;
@@ -62,6 +63,7 @@ export type WorkspacePanesProps = {
   readonly pending: readonly PermissionRequest[];
   readonly questions: () => readonly QuestionDto[];
   readonly highlightQuestionId?: string | null;
+  readonly questionDialog: QuestionDialogController;
   readonly factsFor?: (agent: AgentId) => AgentFacts;
   readonly answeringId: string | null;
   readonly answerError: string | null;
@@ -129,6 +131,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           pending={props.pending}
           questions={props.questions}
           highlightQuestionId={props.highlightQuestionId}
+          questionDialog={props.questionDialog}
           answeringId={props.answeringId}
           answerError={props.answerError}
           sending={props.busy}

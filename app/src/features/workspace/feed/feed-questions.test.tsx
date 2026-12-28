@@ -28,3 +28,10 @@ test("question_changed reload drops the row once the question is answered", asyn
   await app.waitFor(`id:needs-you-question-${QUESTION_ESCALATED}`, { state: "gone" });
   expect(appTexts(app)).toContain("NEEDS YOU · 0");
 });
+
+test("Answer on the card opens the dialog with the whole question", async () => {
+  const app = await openQuestions();
+  await app.press(`id:needs-you-answer-${QUESTION_ESCALATED}`);
+  await app.waitFor("id:question-dialog");
+  expect(app.shows("id:question-answer-input-0")).toBe(true);
+});

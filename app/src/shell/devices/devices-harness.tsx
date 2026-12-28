@@ -6,6 +6,7 @@ import type { Command, CommandOutput, Project } from "../../generated";
 import { TopBar } from "../top-bar";
 import { projectDeviceList } from "../project-devices";
 import { SidebarFrame } from "../../features/workspace";
+import { CombinedNeedsYouDialog, createHeaderNeedsYou } from "./header-needs-you";
 import { DeviceBar } from "./device-bar";
 import { DeviceSwitcher } from "./device-switcher";
 import { LinkBanners, SyncedNotes } from "./device-banners";
@@ -126,6 +127,11 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
       clientOf: (id) => devices.registry.client(id),
       active: () => LOCAL_DEVICE,
     });
+    const header = createHeaderNeedsYou({
+      devices,
+      localCount: () => 0,
+      openLocal: () => log.set("open-local"),
+    });
     const projects: Project[] = [LOCAL_PROJECT, VPS_PROJECT, HOME_PROJECT];
     const deviceIds: Record<string, string> = {
       "p-local": LOCAL_DEVICE,
@@ -147,14 +153,20 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
                   <DeviceBar
                     devices={devices}
                     nowMs={NOW}
-                    onOpenItem={(item) => log.set(`open:${item.device}:${item.project}`)}
                     onAddDevice={() => log.set("add-device")}
                   />
                 )
               }
+              pendingPermissionCount={header.count()}
+              onPermissions={header.press}
               onGallery={() => undefined}
               onProjects={() => undefined}
               onPanic={() => undefined}
+            />
+            <CombinedNeedsYouDialog
+              header={header}
+              devices={devices}
+              onOpenItem={(item) => log.set(`open:${item.device}:${item.project}`)}
             />
             <LinkBanners notices={linkNotices()} />
             <SyncedNotes notes={devices.notes()} onDismiss={devices.dismissNote} />

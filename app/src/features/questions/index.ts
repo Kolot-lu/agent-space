@@ -1,4 +1,3 @@
-export { QuestionAnswerBox, type QuestionAnswerBoxProps } from "./question-answer-box";
 export { QuestionBubble, type QuestionBubbleProps } from "./question-bubble";
 export {
   questionForMessage,
@@ -16,4 +15,10 @@ export {
   type QuestionWaitLabel,
 } from "./question-waiting";
 export { createUserQuestions, forUser, waitingSince } from "./user-questions";
-export { QuestionRow, type QuestionRowProps } from "./question-row";
+export { QuestionCard, type QuestionCardProps } from "./question-card";
+export { QuestionDialog, type QuestionDialogProps } from "./question-dialog";
+export {
+  createQuestionDialog,
+  questionGroups,
+  type QuestionDialogController,
+} from "./question-dialog-state";

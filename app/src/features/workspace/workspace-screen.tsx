@@ -14,7 +14,7 @@ import { countUnreadMessages } from "../messages";
 import { NewAgentSheet } from "../new-agent";
 import { createModelCatalog, type ProjectSettingsSection } from "../settings";
 import { createPendingPermissionsStore } from "../permissions";
-import { createUserQuestions } from "../questions";
+import { createQuestionDialog, createUserQuestions, QuestionDialog } from "../questions";
 import { createProposedRuleCount } from "../rules";
 import { QuickSwitcher } from "../switcher";
 import { agentFacts, type AgentFacts } from "./agent-status";
@@ -86,6 +86,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const factsFor = (agent: AgentId): AgentFacts =>
     agentFacts(agent, pending(), questions(), props.commandsStore?.runs() ?? []);
   const highlightQuestionId = signal<string | null>(null);
+  const questionDialog = createQuestionDialog();
   const answeringId = signal<string | null>(null);
   const answerError = signal<string | null>(null);
   const catalog = createModelCatalog(() => props.client);
@@ -190,6 +191,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     // Written after this run: the effect must not write signals itself.
     queueMicrotask(() => {
       showQuestion(id);
+      questionDialog.open(id);
       props.onOpenQuestionApplied?.();
     });
   });
@@ -331,6 +333,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           questions={questions}
           factsFor={factsFor}
           highlightQuestionId={highlightQuestionId()}
+          questionDialog={questionDialog}
           answeringId={answeringId()}
           answerError={answerError()}
           busy={busy()}
@@ -358,6 +361,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           onNewAgent={nav.openNewAgent}
         />
       </If>
+      <QuestionDialog
+        dialog={questionDialog}
+        client={props.client}
+        questions={questions()}
+        agents={agents() ?? []}
+        tasks={tasks()}
+      />
       <QuickSwitcher
         open={switcherOpen()}
         agents={agents() ?? []}

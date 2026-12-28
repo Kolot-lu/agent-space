@@ -21,7 +21,7 @@ test("screenshots of questions in feed, timeline and agent view", async () => {
   });
   await feedLight.waitUntil(() =>
     appTexts(feedLight).some((text) =>
-      text.includes("asks · escalated by coordinator"),
+      text.includes("frontend asks"),
     ),
   );
   try {
@@ -42,7 +42,7 @@ test("screenshots of questions in feed, timeline and agent view", async () => {
   });
   await feedDark.waitUntil(() =>
     appTexts(feedDark).some((text) =>
-      text.includes("asks · escalated by coordinator"),
+      text.includes("frontend asks"),
     ),
   );
   await feedDark.screenshot(`${SCREENSHOT_DIR}/feed-question-dark.png`);
@@ -86,4 +86,25 @@ test("screenshots of questions in feed, timeline and agent view", async () => {
     appTexts(agent).some((text) => text.includes("Waiting on you")),
   );
   await agent.screenshot(`${SCREENSHOT_DIR}/agent-question-waiting.png`);
+});
+
+test("screenshots of the question card and the answer dialog", async () => {
+  if (SCREENSHOT_DIR === "") {
+    return;
+  }
+  for (const scheme of ["light", "dark"] as const) {
+    for (const which of ["single", "several"] as const) {
+      const app = await open(`./question-dialog-${which}.tsx`, {
+        platform: "macos",
+        width: 1000,
+        height: 800,
+        colorScheme: scheme,
+      });
+      await app.waitFor("id:needs-you-list");
+      await app.screenshot(`${SCREENSHOT_DIR}/question-card-${which}-${scheme}.png`);
+      await app.press("id:needs-you-answer-ffffffff-ffff-4fff-8fff-fffffffffff1");
+      await app.waitFor("id:question-dialog");
+      await app.screenshot(`${SCREENSHOT_DIR}/question-dialog-${which}-${scheme}.png`);
+    }
+  }
 });

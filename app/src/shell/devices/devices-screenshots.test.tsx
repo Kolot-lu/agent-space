@@ -32,8 +32,8 @@ test("screenshots of the multi-device client", async () => {
     const synced = await launch("./harness-synced.tsx", "id:device-synced-dev-vps", scheme);
     await synced.screenshot(shot("reconnected-note"));
 
-    const needs = await launch("./harness-needs-you.tsx", "id:device-needs-you", scheme);
-    await needs.press("id:device-needs-you");
+    const needs = await launch("./harness-needs-you.tsx", "id:top-bar-permissions", scheme);
+    await needs.press("id:top-bar-permissions");
     await needs.waitFor("id:combined-needs-you");
     await needs.screenshot(shot("needs-you-combined"));
 

@@ -56,9 +56,11 @@ test("a reconnect note says how many events synced and items need you", async ()
 });
 
 test("the combined needs-you list shows device and project and routes to that device", async () => {
-  const app = await launch("./harness-needs-you.tsx", "id:device-needs-you");
-  expect(hasText(app, "Needs you · 2")).toBe(true);
-  await app.press("id:device-needs-you");
+  const app = await launch("./harness-needs-you.tsx", "id:top-bar-permissions");
+  // One button for every device, in the header.
+  expect(app.layout("id:top-bar-permissions-count")).not.toBeNull();
+  expect(app.shows("id:device-needs-you")).toBe(false);
+  await app.press("id:top-bar-permissions");
   await app.waitFor("id:combined-needs-you");
   expect(hasText(app, "Run `cargo test` in shop-api")).toBe(true);
   expect(hasText(app, "Which region should the staging database use?")).toBe(true);

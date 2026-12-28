@@ -2,7 +2,8 @@ import { Scroll, Text, View, cleanup, effect, signal, type ScrollRef } from "nsh
 import { cancelQuestion, type DaemonClient } from "../../api";
 import type { Agent, PermissionRequest, QuestionDto, Task } from "../../generated";
 import { Button, EmptyState, Panel } from "../../ui";
-import { QuestionRow } from "../questions/question-row";
+import { QuestionCard } from "../questions/question-card";
+import { questionGroups } from "../questions/question-dialog-state";
 import { PermissionBar } from "./permission-bar";
 import type { AnswerPermissionFn } from "./types";
 
@@ -12,11 +13,13 @@ const CLOCK_MS = 30_000;
 export type NeedsYouInboxProps = {
   readonly requests: readonly PermissionRequest[];
   readonly agents: readonly Agent[];
-  /** Questions for the user, the longest waiting first; answering them needs `client`. */
+  /** Questions for the user, the longest waiting first; dismissing them needs `client`. */
   readonly questions?: readonly QuestionDto[];
   readonly client?: DaemonClient;
   readonly tasks?: readonly Task[] | null;
   readonly highlightQuestionId?: string | null;
+  /** Opens the answer dialog. */
+  readonly onAnswerQuestion?: (questionId: string) => void;
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
   readonly onAnswer?: AnswerPermissionFn;
@@ -114,22 +117,27 @@ export function NeedsYouInbox(props: NeedsYouInboxProps) {
               );
             }}
           </Each>
-          <Each of={questions()} key={(q: QuestionDto) => q.id}>
-            {(question) => (
+          <Each
+            of={questionGroups(questions())}
+            key={(group: QuestionDto[]) => group[0]!.group ?? group[0]!.id}
+          >
+            {(group) => (
               <View
                 onLayout={(event) => {
-                  tops.set(question().id, event.bounds.origin.y);
+                  for (const question of group()) {
+                    tops.set(question.id, event.bounds.origin.y);
+                  }
                   reveal();
                 }}
               >
-                <QuestionRow
-                  question={question()}
-                  client={props.client!}
+                <QuestionCard
+                  questions={group()}
                   agents={props.agents}
                   tasks={props.tasks}
                   nowMs={now()}
-                  highlighted={props.highlightQuestionId === question().id}
-                  onDismiss={() => cancelQuestion(props.client!, question().id)}
+                  highlighted={group().some((q) => q.id === props.highlightQuestionId)}
+                  onAnswer={() => props.onAnswerQuestion?.(group()[0]!.id)}
+                  onDismiss={(questionId) => cancelQuestion(props.client!, questionId)}
                 />
               </View>
             )}

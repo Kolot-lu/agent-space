@@ -24,7 +24,7 @@ import {
   OutdatedDaemonBanner,
   OutdatedDaemonConfirmSheet,
 } from "./outdated-daemon";
-import { DeviceNeedsYouButton } from "./devices/device-bar";
+import { CombinedNeedsYouDialog, createHeaderNeedsYou } from "./devices/header-needs-you";
 import { openNeedsYouItem } from "./devices/open-item";
 import {
   LinkBanners,
@@ -46,6 +46,11 @@ import {
 export function AppShell(props: { readonly session: AppSession }) {
   const session = props.session;
   const projectSwitcherOpen = signal(false);
+  const needsYou = createHeaderNeedsYou({
+    devices: session.devices,
+    localCount: () => session.pendingPermissionCount(),
+    openLocal: () => session.openFirstPendingPermission(),
+  });
   const panic = createPanicController({
     getClient: () => session.clientRef(),
     getProjects: () => session.projects() ?? [],
@@ -109,14 +114,6 @@ export function AppShell(props: { readonly session: AppSession }) {
         devMode={isDevMode()}
         devInstancePort={devInstancePort()}
         client={session.clientRef()}
-        deviceSwitcher={
-          session.devices.hasRemote() ? (
-            <DeviceNeedsYouButton
-              devices={session.devices}
-              onOpenItem={(item) => openNeedsYouItem(session, item)}
-            />
-          ) : undefined
-        }
         remoteDevice={remoteDeviceName()}
         serviceStatus={
           <BackgroundStatus
@@ -129,7 +126,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         iconCache={session.iconCache() ?? undefined}
         ramPercent={load()?.ram ?? null}
         cpuPercent={load()?.cpu ?? null}
-        pendingPermissionCount={session.pendingPermissionCount()}
+        pendingPermissionCount={needsYou.count()}
         limits={session.limits.limits()}
         limitsNowMs={session.limits.nowMs()}
         onLimitChipPress={(provider) => session.openFirstWaitingAgent(provider)}
@@ -154,7 +151,7 @@ export function AppShell(props: { readonly session: AppSession }) {
         onNewProject={session.nav.newProject}
         onSelectProject={session.openProject}
         onQuickSwitcher={() => session.quickSwitcherOpen.set(true)}
-        onPermissions={() => session.openFirstPendingPermission()}
+        onPermissions={needsYou.press}
         onPanic={() => void panic.openDialog()}
       />
       <LinkBanners
@@ -223,6 +220,11 @@ export function AppShell(props: { readonly session: AppSession }) {
         onConfirm={() => void panic.confirm()}
       />
       <MemoryAskDialog controller={memoryGuard} />
+      <CombinedNeedsYouDialog
+        header={needsYou}
+        devices={session.devices}
+        onOpenItem={(item) => openNeedsYouItem(session, item)}
+      />
       <QuitDialog background={session.background} />
     </View>
   );

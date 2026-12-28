@@ -18,7 +18,12 @@ import type {
   Task,
   TaskId,
 } from "../../../generated";
-import { createUserQuestions } from "../../questions";
+import {
+  createQuestionDialog,
+  createUserQuestions,
+  QuestionDialog,
+  type QuestionDialogController,
+} from "../../questions";
 import {
   DEFAULT_PERMISSION_MODE,
   NeedsYouInbox,
@@ -59,6 +64,8 @@ export type FeedScreenProps = {
   readonly questions?: () => readonly QuestionDto[];
   /** A question to point out in "Needs you" (a pressed notification). */
   readonly highlightQuestionId?: string | null;
+  /** The answer dialog of the screen around the Feed; without one the Feed has its own. */
+  readonly questionDialog?: QuestionDialogController;
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
   readonly sending?: boolean;
@@ -101,6 +108,8 @@ export function FeedScreen(props: FeedScreenProps) {
   const questions =
     props.questions ??
     createUserQuestions({ client: () => props.client, projectId: () => props.project.id });
+  const ownDialog = props.questionDialog == null ? createQuestionDialog() : null;
+  const questionDialog = (): QuestionDialogController => ownDialog ?? props.questionDialog!;
   // A question shown in "Needs you" is not repeated as a line of the history.
   const entries = computed(() => {
     const open = new Set(questions().map((question) => question.id));
@@ -249,7 +258,10 @@ export function FeedScreen(props: FeedScreenProps) {
             loadingOlder={feed.loadingOlder()}
             onLoadOlder={() => void feed.loadOlder()}
             onOpenTask={props.onOpenTask}
-            onOpenQuestion={(questionId) => highlightId.set(questionId)}
+            onOpenQuestion={(questionId) => {
+              highlightId.set(questionId);
+              questionDialog().open(questionId);
+            }}
           />
         </If>
 
@@ -295,6 +307,7 @@ export function FeedScreen(props: FeedScreenProps) {
           client={props.client}
           tasks={props.tasks}
           highlightQuestionId={highlightId()}
+          onAnswerQuestion={(questionId) => questionDialog().open(questionId)}
           agents={props.agents}
           answeringId={props.answeringId}
           answerError={props.answerError}
@@ -303,6 +316,15 @@ export function FeedScreen(props: FeedScreenProps) {
         />
         <FeedProjectTokens agents={props.agents} />
       </View>
+      <If when={ownDialog != null}>
+        <QuestionDialog
+          dialog={ownDialog!}
+          client={props.client}
+          questions={questions()}
+          agents={props.agents}
+          tasks={props.tasks}
+        />
+      </If>
     </View>
   );
 }

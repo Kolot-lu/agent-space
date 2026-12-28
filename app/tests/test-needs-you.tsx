@@ -2,7 +2,11 @@ import { Text, View, mount, signal, untracked } from "nsh";
 import { Window } from "nsh/desktop";
 import type { Command, PermissionRequest, QuestionDto } from "../src/generated";
 import { NeedsYouInbox } from "../src/features/permissions";
-import { createUserQuestions } from "../src/features/questions";
+import {
+  createQuestionDialog,
+  createUserQuestions,
+  QuestionDialog,
+} from "../src/features/questions";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspace";
 import { Button } from "../src/ui";
 import { createFakeWorkspaceClient } from "./fake-workspace-client";
@@ -98,13 +102,23 @@ function Harness() {
       client: () => fake.client,
       projectId: () => SAMPLE_WORKSPACE_PROJECT.id,
     });
+    const dialog = createQuestionDialog();
     return (
-      <NeedsYouInbox
-        requests={[REQUEST]}
-        agents={SAMPLE_AGENTS}
-        questions={questions()}
-        client={fake.client}
-      />
+      <>
+        <NeedsYouInbox
+          requests={[REQUEST]}
+          agents={SAMPLE_AGENTS}
+          questions={questions()}
+          client={fake.client}
+          onAnswerQuestion={dialog.open}
+        />
+        <QuestionDialog
+          dialog={dialog}
+          client={fake.client}
+          questions={questions()}
+          agents={SAMPLE_AGENTS}
+        />
+      </>
     );
   }
 
