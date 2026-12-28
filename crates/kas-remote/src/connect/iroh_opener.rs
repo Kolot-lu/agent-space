@@ -6,9 +6,9 @@ use super::iroh_target::IrohTarget;
 use super::server::create_private_dir;
 use super::transport::{OpenedTransport, TransportError, TransportOpener};
 use crate::DeviceKeys;
-use crate::endpoint::{ALPN, IrohSettings, Tune, path, pipe};
+use crate::endpoint::{ALPN, CLOSE_UNAUTHORIZED, IrohSettings, Tune, path, pipe};
 use futures_util::StreamExt;
-use iroh::endpoint::{Connection, PathEvent};
+use iroh::endpoint::{Connection, ConnectionError, PathEvent};
 use iroh::{Endpoint, EndpointAddr, TransportAddr};
 use kas_protocol::{ConnectPath, Transport};
 use std::path::Path;
@@ -109,12 +109,23 @@ fn serve(
     ];
     let url = format!("ws://127.0.0.1:{port}/ui");
     let forwarder = TunnelForwards::new(IrohDial::new(endpoint.clone(), addr));
+    let door = conn.clone();
     let guard = Guard {
         endpoint,
         conn,
         tasks,
     };
-    OpenedTransport::live(url, path_rx, guard).with_forwarder(Arc::new(forwarder))
+    OpenedTransport::live(url, path_rx, guard)
+        .with_forwarder(Arc::new(forwarder))
+        .with_refusal(Arc::new(move || refused(&door)))
+}
+
+/// Whether the daemon's gate closed the connection.
+fn refused(conn: &Connection) -> bool {
+    matches!(
+        conn.close_reason(),
+        Some(ConnectionError::ApplicationClosed(close)) if close.error_code == CLOSE_UNAUTHORIZED.into()
+    )
 }
 
 /// Pipes each local connection into its own bidirectional stream.

@@ -197,7 +197,7 @@ impl Registry {
             &self.client_name,
         )
         .await
-        .map_err(|err| pairing_error(&err))?;
+        .map_err(|err| pairing_error(&opened.explain(err)))?;
         drop(opened);
         let record = DeviceRecord {
             id: DeviceId::from_key(&paired.daemon_key).to_string(),

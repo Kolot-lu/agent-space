@@ -10,8 +10,8 @@ use crate::remote_sidecar::{
 use clap::Parser;
 use kas_daemon::{Cli, Commands, PairCliArgs, run_pair_io};
 use kas_protocol::{
-    ClientMessage, Command, ConnectPath, ControlOutcome, DevicePermission, DeviceStatus, ErrorCode,
-    PROTOCOL_VERSION, RequestId, ServerMessage, Transport,
+    ClientMessage, Command, ConnectPath, ControlOutcome, ControlRequest, DevicePermission,
+    DeviceStatus, ErrorCode, PROTOCOL_VERSION, RequestId, ServerMessage, Transport,
 };
 use kas_remote::testing::lab::IrohLab;
 use kas_remote::testing::{Control, Rig, device_of};
@@ -106,7 +106,7 @@ async fn a_view_only_device_stays_view_only_over_iroh() {
 }
 
 #[tokio::test]
-async fn a_revoked_device_cannot_reach_the_daemon_over_iroh() {
+async fn a_revoked_device_comes_back_over_iroh_only_with_a_new_code() {
     let lab = IrohLab::start().await;
     let mut p = pair_over_iroh(&lab, DevicePermission::Full).await;
     // Revoking mid-handshake would be refused at the hello (`Unauthorized`) and never go
@@ -129,13 +129,39 @@ async fn a_revoked_device_cannot_reach_the_daemon_over_iroh() {
             matches!(status, DeviceStatus::Offline { .. }).then_some(())
         })
         .await;
-    // Revoked stays closed even while a fresh pairing code is open.
-    let code = pairing_code(&p.daemon, DevicePermission::Full).await;
-    let again = p
+    let remove = ControlRequest::RemoveDevice {
+        device: p.device.clone(),
+        revoke_remote: false,
+    };
+    p.control.call(remove).await;
+    let closed = p
         .control
-        .add_over("again", p.transport.clone(), &code)
+        .add_over("again", p.transport.clone(), "ABCDE-FGHJK")
         .await;
-    assert_refused_at_the_door(&again);
+    assert_refused_at_the_door(&closed);
+
+    // With a code open it is judged like a stranger: a wrong code is refused by the daemon...
+    let code = pairing_code(&p.daemon, DevicePermission::ViewOnly).await;
+    let wrong = p
+        .control
+        .add_over("again", p.transport.clone(), "WRONG-CODE0")
+        .await;
+    let ControlOutcome::Failure { error } = wrong else {
+        panic!("must fail");
+    };
+    assert_eq!(error.code, ErrorCode::Unauthorized);
+    // ...and only the new code brings it back, with the permission of that code.
+    let again = device_of(
+        p.control
+            .add_over("again", p.transport.clone(), &code)
+            .await,
+    );
+    assert_eq!(again.permission, DevicePermission::ViewOnly);
+    p.control
+        .status_where(&again.id, |status| {
+            matches!(status, DeviceStatus::Online { .. }).then_some(())
+        })
+        .await;
     p.rig.stop().await;
     p.acceptor.shutdown().await;
 }
@@ -146,6 +172,7 @@ fn assert_refused_at_the_door(outcome: &ControlOutcome) {
         panic!("must fail, got {outcome:?}");
     };
     assert_eq!(error.code, ErrorCode::ProviderUnavailable, "{error:?}");
+    assert!(error.message.contains("refused this computer"), "{error:?}");
 }
 
 #[tokio::test]

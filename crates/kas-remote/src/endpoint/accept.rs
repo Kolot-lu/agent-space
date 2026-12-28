@@ -15,7 +15,8 @@ use tokio::net::TcpStream;
 /// Application protocol name of the daemon link.
 pub const ALPN: &[u8] = b"kas/remote/1";
 
-const CLOSE_UNAUTHORIZED: u8 = 1;
+/// Close code of a peer the gate refused.
+pub(crate) const CLOSE_UNAUTHORIZED: u8 = 1;
 
 /// What a client needs to dial this daemon.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -182,7 +183,7 @@ async fn serve_peer(incoming: Incoming, serving: &Serving) -> Result<(), String>
             return Ok(());
         };
         // Checked again as each stream arrives (not before waiting for it), so a revoked client
-        // loses access at once, and a stranger whose pairing code was just redeemed by the
+        // is turned away at once, and a stranger whose pairing code was just redeemed by the
         // previous stream is judged after its client was saved, not in between.
         refuse_unless_allowed(&conn, gate, &key).await?;
         tokio::spawn(async move {

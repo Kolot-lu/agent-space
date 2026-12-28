@@ -6,8 +6,8 @@ mod gate;
 pub(crate) mod path;
 mod settings;
 
-pub(crate) use accept::refuse_unless_allowed;
 pub use accept::{ALPN, IrohAcceptor, IrohHints};
+pub(crate) use accept::{CLOSE_UNAUTHORIZED, refuse_unless_allowed};
 pub use forward::{FORWARD_ALPN, ForwardGate, Revocation};
 pub use gate::{PairingWindow, PeerGate, RepoGate};
 pub use settings::{IrohError, IrohSettings};

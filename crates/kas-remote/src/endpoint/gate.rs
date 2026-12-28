@@ -14,8 +14,9 @@ pub trait PeerGate: Send + Sync {
 /// Tells whether a pairing code is open right now.
 pub type PairingWindow = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// Allows paired clients that are not revoked, and strangers only while a pairing code is open
-/// (they need the open transport to redeem it). Revoked clients and storage errors refuse.
+/// Allows paired clients that are not revoked. Strangers and revoked clients get in only while a
+/// pairing code is open: they need the open transport to redeem it, and the handshake inside
+/// still refuses them without that code. Storage errors refuse.
 pub struct RepoGate {
     repo: Arc<dyn PairedClientRepo>,
     pairing_open: PairingWindow,
@@ -33,8 +34,8 @@ impl RepoGate {
 impl PeerGate for RepoGate {
     async fn allows(&self, key: &ClientKey) -> bool {
         match self.repo.get(key).await {
-            Ok(Some(client)) => client.revoked_at().is_none(),
-            Ok(None) => (self.pairing_open)(),
+            Ok(Some(client)) if !client.is_revoked() => true,
+            Ok(_) => (self.pairing_open)(),
             Err(_) => false,
         }
     }

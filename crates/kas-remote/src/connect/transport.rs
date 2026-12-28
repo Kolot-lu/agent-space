@@ -1,6 +1,7 @@
 //! How the sidecar reaches a daemon: a small port implemented per transport.
 
 use super::direct::ui_url;
+use super::error::LinkError;
 use super::forward::ForwardTransport;
 use super::iroh_target::IrohTarget;
 use kas_protocol::{ConnectPath, Transport};
@@ -20,8 +21,15 @@ pub struct OpenedTransport {
     url: String,
     path: PathSource,
     forwarder: Option<Arc<dyn ForwardTransport>>,
+    refused: Option<Refused>,
     _guard: Box<dyn Any + Send + Sync>,
 }
+
+/// Tells whether the device closed the transport because it does not let this laptop in.
+type Refused = Arc<dyn Fn() -> bool + Send + Sync>;
+
+const REFUSED: &str = "the device refused this computer: its access was revoked or no pairing code \
+                       is open there. Run `kas pair` on the device and use the new code";
 
 /// A path that never changes, or one that follows the transport (iroh moves between relay and
 /// direct while a link is up).
@@ -37,6 +45,7 @@ impl OpenedTransport {
             url,
             path: PathSource::Fixed(path),
             forwarder: None,
+            refused: None,
             _guard: Box::new(guard),
         }
     }
@@ -51,6 +60,7 @@ impl OpenedTransport {
             url,
             path: PathSource::Live(path),
             forwarder: None,
+            refused: None,
             _guard: Box::new(guard),
         }
     }
@@ -61,6 +71,23 @@ impl OpenedTransport {
     pub fn with_forwarder(mut self, forwarder: Arc<dyn ForwardTransport>) -> Self {
         self.forwarder = Some(forwarder);
         self
+    }
+
+    /// Lets the transport say that the device turned this laptop away at the door.
+    #[must_use]
+    pub(crate) fn with_refusal(mut self, refused: Refused) -> Self {
+        self.refused = Some(refused);
+        self
+    }
+
+    /// `err`, or the refusal behind it: a closed door otherwise looks like a broken handshake.
+    pub(crate) fn explain(&self, err: LinkError) -> LinkError {
+        match (&err, &self.refused) {
+            (LinkError::Transport(_) | LinkError::Closed, Some(refused)) if refused() => {
+                LinkError::Transport(REFUSED.to_owned())
+            }
+            _ => err,
+        }
     }
 
     /// How this transport forwards device ports, when it can.

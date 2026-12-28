@@ -151,7 +151,7 @@ async fn attempt(
     }));
     let mut conn = match open_device(opened.url(), &ctx.keys, pinned).await {
         Ok(conn) => conn,
-        Err(err) => return err,
+        Err(err) => return opened.explain(err),
     };
     touch(ctx, &record.id);
     let mut sequence = 0u64;
