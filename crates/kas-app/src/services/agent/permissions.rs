@@ -36,7 +36,11 @@ impl AgentService {
         option_id: String,
         by: Answerer,
     ) -> AppResult<PermissionRequest> {
-        self.require_permission_scope(scope, request).await?;
+        let agent = self.require_permission_scope(scope, request).await?;
+        // One after the other with a pause, which closes the request: the answer either
+        // reaches the session first or finds the request gone.
+        let gate = self.liveness.session_lock(agent);
+        let _held = gate.lock().await;
         resolve_permission(&self.deps, &self.sessions, request, option_id, by).await
     }
 
@@ -44,7 +48,7 @@ impl AgentService {
         &self,
         scope: ProjectScope,
         request_id: PermissionRequestId,
-    ) -> AppResult<()> {
+    ) -> AppResult<AgentId> {
         let request = self
             .deps
             .permissions
@@ -65,7 +69,10 @@ impl AgentService {
                 err
             }
         })?;
-        scope.check(agent).map(|_| ()).map_err(|_| hidden())
+        scope
+            .check(agent)
+            .map(|agent| agent.id())
+            .map_err(|_| hidden())
     }
 
     /// Changes an agent's permission mode: stores it and re-applies policy to pending requests
@@ -101,6 +108,22 @@ impl AgentService {
         // Answering pending requests may have moved the agent out of WaitingPermission.
         self.load_agent(id).await
     }
+}
+
+/// Cancels the pending requests of `agents`: nobody waits for their answers any more.
+pub(super) async fn close_pending(deps: &Deps, agents: &[AgentId]) -> AppResult<()> {
+    for request in deps.permissions.list_pending(agents).await? {
+        cancel_request(deps, request).await?;
+    }
+    Ok(())
+}
+
+/// Stores `request` as cancelled and tells listeners.
+pub(super) async fn cancel_request(deps: &Deps, mut request: PermissionRequest) -> AppResult<()> {
+    request.cancel()?;
+    deps.permissions.save(&request).await?;
+    deps.bus.publish(AppEvent::PermissionSaved { request });
+    Ok(())
 }
 
 pub(super) async fn resolve_permission(

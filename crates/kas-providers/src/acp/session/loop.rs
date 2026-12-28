@@ -145,6 +145,9 @@ async fn handle_session_command(
                 .cx
                 .send_notification(CancelNotification::new(ctx.acp_session_id.clone()))
                 .map_err(|err| AppError::Provider(err.to_string()));
+            // The protocol wants the open requests of a cancelled turn answered
+            // `cancelled`, after the notification: the agent may not end the turn before.
+            ctx.pending.lock().await.clear();
             let _ = reply.send(result);
             LoopAction::Continue
         }
@@ -183,9 +186,7 @@ async fn handle_session_command(
             LoopAction::Continue
         }
         SessionCommand::Close { reply } => {
-            for (_, tx) in ctx.pending.lock().await.drain() {
-                let _ = tx.send(String::new());
-            }
+            ctx.pending.lock().await.clear();
             if let Some(handle) = prompt_task.take() {
                 handle.abort();
             }

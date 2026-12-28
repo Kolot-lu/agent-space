@@ -19,6 +19,7 @@ mod memory_compose;
 mod model_settings_ws;
 mod onboarding_e2e;
 mod panic_cli;
+mod pause_permission;
 mod pending_restore;
 mod plan_compose;
 mod project_identity_ws;

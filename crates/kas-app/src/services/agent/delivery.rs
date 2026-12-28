@@ -1,7 +1,7 @@
 //! Event sink wiring: turn/permission/error/exit events from a live session into domain
 //! commands, mailbox delivery and permission auto-resolution.
 
-use super::permissions::{policy_auto_option, resolve_permission};
+use super::permissions::{cancel_request, close_pending, policy_auto_option, resolve_permission};
 use super::read_guard::read_only_refusal;
 use super::turn_time::{TurnClock, add_assignee_active_time};
 use super::{load_agent, save_agent};
@@ -137,6 +137,9 @@ impl EventSink for AgentEventSink {
         id: PermissionRequestId,
         prompt: PermissionPrompt,
     ) -> AppResult<()> {
+        // A request outside a turn (the agent was just stopped) is turned down unrecorded.
+        let mut asking = load_agent(&self.deps, self.agent_id).await?;
+        asking.apply(AgentCommand::PermissionRequested)?;
         let request = PermissionRequest::new(
             id,
             self.agent_id,
@@ -164,8 +167,11 @@ impl EventSink for AgentEventSink {
                 .bus
                 .publish(AppEvent::AgentEventAppended { event });
         }
-        self.apply_command(AgentCommand::PermissionRequested)
-            .await?;
+        if let Err(err) = self.apply_command(AgentCommand::PermissionRequested).await {
+            // Stopped in between: nobody will answer.
+            cancel_request(&self.deps, request).await?;
+            return Err(err);
+        }
         let agent = load_agent(&self.deps, self.agent_id).await?;
         if self.refuse_read_only_edit(&agent, id, &prompt).await? {
             return Ok(());
@@ -308,6 +314,9 @@ impl AgentEventSink {
     }
 
     async fn note_agent_failed(&self, error: String, crashed: bool) {
+        if let Err(err) = close_pending(&self.deps, &[self.agent_id]).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "closing permission requests failed");
+        }
         let Some(reports) = &self.reports else {
             return;
         };

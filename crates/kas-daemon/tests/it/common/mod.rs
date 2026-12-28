@@ -51,5 +51,5 @@ pub(crate) use server::{
 pub(crate) use ui::{
     assert_marker_absent, assert_marker_delivered, await_response, await_response_seen,
     echo_mcp_token, is_pending, request_output, request_output_seen, send_and_capture_echo,
-    send_input_done, wait_permission_saved,
+    send_input_done, wait_permission_saved, wait_turn_cancelled,
 };

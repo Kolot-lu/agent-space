@@ -92,7 +92,7 @@ impl AgentService {
             tracing::warn!(agent_id = %id, %err, "closing the removed agent's session failed");
         }
         self.deps.mcp.revoke(id)?;
-        self.close_permissions(id).await?;
+        super::permissions::close_pending(&self.deps, &[id]).await?;
         self.unassign_open_tasks(&agent).await?;
         self.deps.agents.save(&removed).await?;
         drop(held);
@@ -187,15 +187,6 @@ impl AgentService {
                 tracing::warn!(command = %run.id(), %err, "ending a removed agent's command failed");
             }
         }
-    }
-
-    async fn close_permissions(&self, id: AgentId) -> AppResult<()> {
-        for mut request in self.deps.permissions.list_pending(&[id]).await? {
-            request.cancel()?;
-            self.deps.permissions.save(&request).await?;
-            self.deps.bus.publish(AppEvent::PermissionSaved { request });
-        }
-        Ok(())
     }
 
     async fn refuse_with_work_in_review(&self, agent: &Agent) -> AppResult<()> {

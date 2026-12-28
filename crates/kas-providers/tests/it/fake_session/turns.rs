@@ -37,6 +37,35 @@ async fn fake_session_permission() {
 }
 
 #[tokio::test]
+async fn cancel_answers_an_open_permission_request_and_ends_the_turn() {
+    let (session, sink, _connector) = start_session("permission.json").await;
+    session
+        .prompt(PromptInput::text("please edit the file"))
+        .await
+        .expect("prompt");
+    let (request_id, _) = sink.pop_permission().await.expect("permission prompt");
+    session.cancel().await.expect("cancel");
+    let events = sink
+        .wait_for(
+            |events| has_turn_finished(events, StopReason::Cancelled),
+            Duration::from_secs(5),
+        )
+        .await;
+    assert!(
+        has_turn_finished(&events, StopReason::Cancelled),
+        "expected cancelled finish, events: {events:?}"
+    );
+    let late = session.answer_permission(request_id, "allow-once").await;
+    assert!(late.is_err(), "nothing waits for the answer any more");
+    // The session takes the next turn.
+    session
+        .prompt(PromptInput::text("nothing scripted"))
+        .await
+        .expect("next prompt");
+    session.close().await.expect("close");
+}
+
+#[tokio::test]
 async fn fake_session_cancel() {
     let (session, sink, _connector) = start_session("cancel.json").await;
     session

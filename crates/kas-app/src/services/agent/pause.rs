@@ -3,6 +3,7 @@
 //! A paused agent goes on when it is resumed or the user writes to it. Mail and input from
 //! other agents wait until then.
 
+use super::permissions::close_pending;
 use super::{AgentService, PauseAll};
 use crate::ports::PromptInput;
 use crate::{AppError, AppResult, ProjectScope};
@@ -53,12 +54,15 @@ impl AgentService {
             if turn_live {
                 session.cancel().await?;
             }
+            close_pending(&self.deps, &[id]).await?;
             return Ok(agent);
         }
         if let Err(err) = session.cancel().await {
             self.liveness.cancelled_turn_ended(id);
             return Err(err);
         }
+        // Cancelling the turn answered what it asked.
+        close_pending(&self.deps, &[id]).await?;
         agent.apply(AgentCommand::PauseCompleted)?;
         self.save_agent(agent).await
     }

@@ -14,6 +14,8 @@ impl AgentService {
         resume_session: Option<kas_domain::SessionId>,
     ) -> AppResult<()> {
         let id = agent.id();
+        // Whatever an earlier session asked, a new one does not wait for it.
+        super::permissions::close_pending(&self.deps, &[id]).await?;
         let endpoint = self.deps.mcp.issue(
             id,
             agent.project_id(),

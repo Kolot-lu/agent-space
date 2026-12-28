@@ -2,6 +2,7 @@
 
 use super::AgentService;
 use super::drain::is_busy_status;
+use super::permissions::close_pending;
 use crate::AppResult;
 use crate::ports::QueuedKind;
 use kas_domain::{Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, SleepReason};
@@ -27,6 +28,9 @@ impl AgentService {
         let mut recovered = Vec::new();
         for project in projects {
             let agents = self.deps.agents.list_by_project(project.id()).await?;
+            // No session survived the restart, so no request still has someone waiting.
+            let ids: Vec<AgentId> = agents.iter().map(Agent::id).collect();
+            close_pending(&self.deps, &ids).await?;
             for agent in agents {
                 match agent.status() {
                     AgentStatus::Idle => recovered.push(self.cut_off(agent).await?),
@@ -78,6 +82,7 @@ impl AgentService {
     }
 
     async fn suspend(&self, id: AgentId) -> AppResult<()> {
+        close_pending(&self.deps, &[id]).await?;
         let agent = self.load_agent(id).await?;
         if matches!(agent.status(), AgentStatus::Idle) || is_busy_status(agent.status()) {
             self.cut_off(agent).await?;

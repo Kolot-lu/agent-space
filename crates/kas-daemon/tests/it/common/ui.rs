@@ -294,6 +294,36 @@ pub(crate) fn is_pending(status: &PermissionStatus) -> bool {
     matches!(status, PermissionStatus::Pending)
 }
 
+/// Waits until the timeline of `agent` says its turn ended as cancelled.
+pub(crate) async fn wait_turn_cancelled(
+    ws: &mut kas_server::testing::WsStream,
+    backlog: &mut VecDeque<ServerMessage>,
+    agent: &Agent,
+) {
+    wait_frame(
+        ws,
+        backlog,
+        |message| match message {
+            ServerMessage::Event {
+                event: Event::AgentEventAppended { event },
+            } if event.agent_id == agent.id
+                && matches!(
+                    event.kind,
+                    AgentEventKind::TurnFinished {
+                        stop_reason: kas_protocol::StopReason::Cancelled
+                    }
+                ) =>
+            {
+                FrameHit::Found(())
+            }
+            other => FrameHit::Keep(Box::new(other)),
+        },
+        "a cancelled TurnFinished",
+        None,
+    )
+    .await;
+}
+
 /// Sends `SendInput` to `agent` and waits for the command `Done` (not turn end).
 pub(crate) async fn send_input_done(
     ws: &mut kas_server::testing::WsStream,

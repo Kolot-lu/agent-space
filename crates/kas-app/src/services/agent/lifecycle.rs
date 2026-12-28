@@ -199,6 +199,7 @@ impl AgentService {
             None => false,
         };
         self.deps.mcp.revoke(id)?;
+        super::permissions::close_pending(&self.deps, &[id]).await?;
         agent.apply(AgentCommand::Stop)?;
         self.clear_spawn_warning(id);
         let saved = self.save_agent(agent).await?;
