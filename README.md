@@ -130,9 +130,10 @@ listed in `SHA256SUMS`.
 
 **macOS (Gatekeeper).** Pick one:
 
-- Right-click (or Control-click) the app and choose **Open**, then **Open** again.
-- Or open it once, then go to **System Settings → Privacy & Security** and click
+- Open it once, then go to **System Settings → Privacy & Security** and click
   **Open Anyway** next to the message about the app.
+- On macOS 14 you can also right-click (or Control-click) the app and choose **Open**,
+  then **Open** again.
 - Or remove the quarantine flag in a terminal:
   `xattr -dr com.apple.quarantine "/Applications/Kolot Agent Space.app"`
 
