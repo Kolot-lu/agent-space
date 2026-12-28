@@ -2,6 +2,7 @@ import {
   fitViewport,
   placeNodeLeft,
   zoomAt,
+  type MapBox,
   type Viewport,
 } from "./viewport";
 import type { PlanMapNode } from "../../api";
@@ -19,7 +20,7 @@ export function rootViewport(
 }
 
 export function fittedViewport(
-  nodes: readonly PlanMapNode[],
+  nodes: readonly MapBox[],
   width: number,
   height: number,
 ): Viewport {

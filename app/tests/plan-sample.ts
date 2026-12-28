@@ -337,3 +337,37 @@ export function busyPlanOverview(): PlanOverview {
     ),
   };
 }
+
+/** Thirteen modules in one column that depend on each other, as a real project's plan had. */
+export function columnPlanOverview(): PlanOverview {
+  const id = (index: number): string =>
+    `50000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+  const names = [
+    "Domain types",
+    "Wire protocol",
+    "Store",
+    "Runtime",
+    "Providers",
+    "Application services",
+    "Agent tools",
+    "Server",
+    "Daemon and CLI",
+    "Remote devices",
+    "Code index",
+    "Desktop app",
+    "Release tooling",
+  ];
+  const links: readonly (readonly [number, number])[] = [
+    [1, 0], [2, 0], [3, 0], [4, 3], [5, 2], [6, 5], [7, 1], [8, 7], [9, 1], [10, 0], [11, 1], [12, 8],
+  ];
+  return {
+    ...samplePlanOverview(),
+    nodes: [
+      view(node(PLAN_IDS.root, "product", "Agent Space", undefined, 0), "in_progress", 62, "coordinator"),
+      ...names.map((name, index) =>
+        view(node(id(index), "module", name, PLAN_IDS.root, index), index < 6 ? "done" : "in_progress", index < 6 ? 100 : 40, "backend"),
+      ),
+    ],
+    edges: links.map(([from, to]) => ({ from: id(from), to: id(to), kind: "depends_on" as const })),
+  };
+}

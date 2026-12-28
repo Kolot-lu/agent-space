@@ -22,7 +22,8 @@ export type PlanHarnessView =
   | "no-phases"
   | "no-forecast"
   | "phases-live"
-  | "busy";
+  | "busy"
+  | "column";
 
 function fakeKind(view: PlanHarnessView): PlanFakeKind {
   if (view === "empty") {
@@ -31,7 +32,7 @@ function fakeKind(view: PlanHarnessView): PlanFakeKind {
   if (view === "phases-live") {
     return "busy";
   }
-  if (view === "no-phases" || view === "no-forecast" || view === "busy") {
+  if (view === "no-phases" || view === "no-forecast" || view === "busy" || view === "column") {
     return view;
   }
   return false;

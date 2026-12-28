@@ -162,6 +162,13 @@ export function MindMapCanvas(props: MindMapCanvasProps) {
         cx.scale(vp.zoom, vp.zoom);
         drawParentEdges(cx, nodes, token("line-2"));
         const selectedId = props.selectedId();
+        drawDependsEdges(
+          cx,
+          nodes,
+          props.edges(),
+          { quiet: token("fg-3"), selected: token("accent") },
+          selectedId,
+        );
         const focusedId = props.focusedId();
         const newIds = props.newIds();
         const dimmedIds = props.dimmedIds();
@@ -177,7 +184,6 @@ export function MindMapCanvas(props: MindMapCanvasProps) {
             hasChildren: props.childCount(node.id) > 0,
           });
         }
-        drawDependsEdges(cx, nodes, props.edges(), token("fg-3"));
         cx.restore();
       }}
     />

@@ -16,6 +16,7 @@ import {
   liveBannerVisible,
   type LiveMarks,
 } from "./plan-live";
+import { bendBoxes } from "./plan-edges";
 import { createPlanLoader } from "./plan-load";
 import { dimmedIdsForPhase } from "./plan-phase";
 import { orderedPlanPhases } from "./plan-phase-list";
@@ -211,7 +212,7 @@ export function createPlanController(options: PlanControllerOptions) {
   function fit(): void {
     const size = viewSize();
     userMoved = true;
-    viewport.set(fittedViewport(nodes(), size.width, size.height));
+    viewport.set(fittedViewport([...nodes(), ...bendBoxes(nodes(), edges())], size.width, size.height));
   }
 
   function zoomBy(factor: number): void {

@@ -109,3 +109,28 @@ test("screenshots of the Plan mind map", async () => {
   await empty.waitFor("id:plan-empty");
   await takeOrSkip(() => empty.screenshot(`${SCREENSHOT_DIR}/plan-empty-light.png`));
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`screenshots of arrows within one column, ${scheme}`, async () => {
+    if (SCREENSHOT_DIR === "") {
+      return;
+    }
+    const app = await openPlan("./tests/test-plan-column.tsx", scheme);
+    await app.waitFor("id:plan-canvas");
+    await app.press("id:plan-fit");
+    if (
+      (await takeOrSkip(() =>
+        app.screenshot(`${SCREENSHOT_DIR}/plan-arrows-${scheme}.png`),
+      )) === "skipped"
+    ) {
+      return;
+    }
+    // From the root: into the column, then down to a module with arrows both ways.
+    for (const key of ["right", "down", "down", "down", "enter"]) {
+      await app.keyboard.press(key);
+    }
+    await app.waitFor("id:plan-node-panel");
+    await app.press("id:plan-fit");
+    await takeOrSkip(() => app.screenshot(`${SCREENSHOT_DIR}/plan-arrows-selected-${scheme}.png`));
+  });
+}

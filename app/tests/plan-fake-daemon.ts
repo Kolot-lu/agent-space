@@ -9,6 +9,7 @@ import {
   BUSY_TASKS,
   SAMPLE_TASKS,
   busyPlanOverview,
+  columnPlanOverview,
   emptyPlanOverview,
   planOverviewWithoutForecast,
   planOverviewWithoutPhases,
@@ -23,7 +24,7 @@ export type PlanFakeState = {
   phaseFetches: number;
 };
 
-export type PlanFakeKind = boolean | "no-phases" | "no-forecast" | "busy";
+export type PlanFakeKind = boolean | "no-phases" | "no-forecast" | "busy" | "column";
 
 export function defaultPlanFakeState(
   empty: PlanFakeKind = false,
@@ -35,7 +36,9 @@ export function defaultPlanFakeState(
         ? planOverviewWithoutPhases()
         : empty === "no-forecast"
           ? planOverviewWithoutForecast()
-          : empty === "busy"
+          : empty === "column"
+            ? columnPlanOverview()
+            : empty === "busy"
             ? busyPlanOverview()
             : samplePlanOverview();
   return {
