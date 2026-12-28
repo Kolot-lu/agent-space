@@ -28,8 +28,9 @@ jobs:
           # The Linux daemon is linked in an AlmaLinux 9 container (glibc 2.34) so that it starts on
           # Ubuntu 22.04, Debian 12 and RHEL 9. The Linux app needs GTK 4 and keeps the newer runner.
           # Linux arm64 uses GitHub's native arm64 runner, free for public repositories.
-          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, daemon: true, app: false, container: quay.io/pypa/manylinux_2_34_x86_64 }
-          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, daemon: true, app: false, container: quay.io/pypa/manylinux_2_34_aarch64 }
+          # Both images are pinned: tag 2026.12.26-1 of quay.io/pypa/manylinux_2_34_<arch>.
+          - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, daemon: true, app: false, container: "quay.io/pypa/manylinux_2_34_x86_64@sha256:648de44f9eb166d6289cc411c16a8a23d7d138ddafac71c1e265cd6ac6459156" }
+          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, daemon: true, app: false, container: "quay.io/pypa/manylinux_2_34_aarch64@sha256:67d2763d3f48d4a36b4c18f5b29a52a90b3e2825365f7826e2cfbd94bc73d177" }
           - { os: ubuntu-24.04, triple: x86_64-unknown-linux-gnu, daemon: false, app: true }
           - { os: macos-15, triple: aarch64-apple-darwin, daemon: true, app: true }
           - { os: macos-15-intel, triple: x86_64-apple-darwin, daemon: true, app: true }
@@ -69,6 +70,8 @@ jobs:
       - name: Prepare the older-glibc link
         if: matrix.container
         run: |
+          # Without this git refuses the mounted checkout and the build id reads "unknown".
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           gcc -O2 -fPIC -c scripts/glibc-compat.c -o "$RUNNER_TEMP/glibc-compat.o"
           var="CARGO_TARGET_$(echo '${{ matrix.triple }}' | tr 'a-z-' 'A-Z_')_RUSTFLAGS"
           echo "$var=-C link-arg=$RUNNER_TEMP/glibc-compat.o" >> "$GITHUB_ENV"
