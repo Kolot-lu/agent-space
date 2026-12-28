@@ -34,7 +34,9 @@ function Entry(props: {
     <View class="gap-1">
       <View class="flex-row items-center gap-2">
         <Text class="text-[12px] text-foreground flex-1">
-          {`${personName(props.edit.by, props.agents)} changed the text · ${formatDateTime(props.edit.at)}`}
+          {`${personName(props.edit.by, props.agents)} ${
+            props.edit.removed_decision == null ? "changed the text" : "removed a decision"
+          } · ${formatDateTime(props.edit.at)}`}
         </Text>
         <Button
           label={open() ? "Hide old text" : "Show old text"}
@@ -49,6 +51,11 @@ function Entry(props: {
           <If when={props.edit.old_title != null}>
             <Text class="text-[12px] leading-[16px] text-muted-foreground">
               {`Title: ${props.edit.old_title ?? ""}`}
+            </Text>
+          </If>
+          <If when={props.edit.removed_decision != null}>
+            <Text class="text-[12px] leading-[16px] text-muted-foreground">
+              {`Decision: ${props.edit.removed_decision ?? ""}`}
             </Text>
           </If>
           <If when={props.edit.old_description != null}>

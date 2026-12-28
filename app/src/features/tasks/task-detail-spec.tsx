@@ -3,6 +3,8 @@ import type { TaskSpec } from "../../generated";
 
 export type TaskDetailSpecProps = {
   readonly spec: TaskSpec;
+  /** Shown right under the description. */
+  readonly afterDescription?: JSX.Element;
   /** Shown after the spec, in the same scroll. */
   readonly children?: JSX.Element;
 };
@@ -19,6 +21,7 @@ export function TaskDetailSpec(props: TaskDetailSpecProps) {
       <Text class="text-[13px] leading-[18px] text-foreground">
         {props.spec.description}
       </Text>
+      {props.afterDescription}
       <If when={hasSteps}>
         <View class="gap-1.5">
           <Text class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

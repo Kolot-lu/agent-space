@@ -3,6 +3,7 @@ import type {
   ProjectId,
   Task,
   TaskId,
+  TaskLinkKind,
   TaskReview,
   TaskTimeline,
 } from "../generated";
@@ -50,6 +51,50 @@ export async function cancelTask(
 export async function reopenTask(client: DaemonClient, task: TaskId): Promise<Task> {
   const outcome = await client.request({ type: "reopen_task", task });
   return expectOutput(outcome, "task", "reopen_task").task;
+}
+
+/**
+ * Records a decision on a task (`add_task_decision`).
+ */
+export async function addTaskDecision(
+  client: DaemonClient,
+  task: TaskId,
+  text: string,
+): Promise<Task> {
+  const outcome = await client.request({ type: "add_task_decision", task, text });
+  return expectOutput(outcome, "task", "add_task_decision").task;
+}
+
+/**
+ * Takes a decision back; `number` counts from 1 (`remove_task_decision`).
+ */
+export async function removeTaskDecision(
+  client: DaemonClient,
+  task: TaskId,
+  number: number,
+): Promise<Task> {
+  const outcome = await client.request({ type: "remove_task_decision", task, number });
+  return expectOutput(outcome, "task", "remove_task_decision").task;
+}
+
+/**
+ * Adds or removes a link from `task` to `other` (`link_tasks`).
+ */
+export async function linkTasks(
+  client: DaemonClient,
+  link: {
+    readonly task: TaskId;
+    readonly other: TaskId;
+    readonly kind: TaskLinkKind;
+    readonly remove?: boolean;
+  },
+): Promise<Task> {
+  const outcome = await client.request({
+    type: "link_tasks",
+    ...link,
+    remove: link.remove === true,
+  });
+  return expectOutput(outcome, "task", "link_tasks").task;
 }
 
 /**

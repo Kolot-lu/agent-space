@@ -1,6 +1,6 @@
 import { View } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Agent, AgentId, Task } from "../../generated";
+import type { Agent, AgentId, Task, TaskId } from "../../generated";
 import { TaskDetail } from "./task-detail";
 
 export type TasksDetailPaneProps = {
@@ -10,6 +10,8 @@ export type TasksDetailPaneProps = {
   readonly onClose: () => void;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
   readonly onOpenRules?: () => void;
+  readonly tasks?: readonly Task[];
+  readonly onSelectTask?: (task: TaskId) => void;
 };
 
 function assigneeName(
@@ -44,6 +46,8 @@ export function TasksDetailPane(props: TasksDetailPaneProps) {
         onClose={props.onClose}
         onOpenRules={props.onOpenRules}
         onOpenAgent={props.onSelectAssignee}
+        tasks={props.tasks}
+        onSelectTask={props.onSelectTask}
       />
     </View>
   );

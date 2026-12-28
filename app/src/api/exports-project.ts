@@ -9,6 +9,9 @@ export {
   editTask,
   cancelTask,
   reopenTask,
+  addTaskDecision,
+  removeTaskDecision,
+  linkTasks,
 } from "./tasks";
 export {
   getOverlaps,

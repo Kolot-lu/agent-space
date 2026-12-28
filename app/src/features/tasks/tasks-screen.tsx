@@ -136,6 +136,8 @@ export function TasksScreen(props: TasksScreenProps) {
             onClose={() => selectedId.set(null)}
             onSelectAssignee={props.onSelectAssignee}
             onOpenRules={props.onOpenRules}
+            tasks={props.tasks ?? []}
+            onSelectTask={(id) => selectedId.set(id)}
           />
         )}
       </If>

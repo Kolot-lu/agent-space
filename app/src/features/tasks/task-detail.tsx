@@ -15,6 +15,7 @@ import type {
   ApproveOutcome,
   ReviewTarget,
   Task,
+  TaskId,
   TaskStatus,
   TaskSpec,
 } from "../../generated";
@@ -42,6 +43,8 @@ import { TaskDetailReport } from "./task-detail-report";
 import { TaskDetailReview } from "./task-detail-review";
 import { TaskDetailSpec } from "./task-detail-spec";
 import { taskStatusKind, taskStatusLabel } from "./task-status-kind";
+import { TaskDecisions } from "./task-decisions";
+import { TaskLinks } from "./task-links";
 import { TaskCancelDialog } from "./task-cancel-dialog";
 import { TaskCancelledNotice } from "./task-cancelled-notice";
 import { TaskEditForm } from "./task-edit-form";
@@ -56,6 +59,9 @@ export type TaskDetailProps = {
   readonly onClose: () => void;
   readonly onOpenRules?: () => void;
   readonly onOpenAgent?: (agentId: AgentId) => void;
+  /** The project's tasks, for the links. */
+  readonly tasks?: readonly Task[];
+  readonly onSelectTask?: (task: TaskId) => void;
 };
 
 const TAB_ITEMS: readonly TabItem[] = [
@@ -245,7 +251,25 @@ export function TaskDetail(props: TaskDetailProps) {
       </If>
       <View class={editing() ? "hidden" : "flex-1 min-h-0 px-4 pt-3.5 pb-5"}>
         <If when={tab() === "spec"}>
-          <TaskDetailSpec spec={liveSpec()}>
+          <TaskDetailSpec
+            spec={liveSpec()}
+            afterDescription={
+              // Keyed by task: what is typed or failed belongs to one task.
+              <Each of={[props.task.id]} key={(id: TaskId) => id}>
+                {() => (
+                  <View class="gap-3.5">
+                    <TaskDecisions task={props.task} client={props.client} agents={props.agents ?? []} />
+                    <TaskLinks
+                      task={props.task}
+                      client={props.client}
+                      tasks={props.tasks ?? []}
+                      onSelectTask={props.onSelectTask}
+                    />
+                  </View>
+                )}
+              </Each>
+            }
+          >
             <TaskHistory edits={props.task.edits ?? []} agents={props.agents ?? []} />
           </TaskDetailSpec>
         </If>
