@@ -200,12 +200,14 @@ export function TaskDetail(props: TaskDetailProps) {
             onPress={props.onClose}
           />
         </View>
-        <Text
-          testID="task-detail-title"
-          class="text-[15px] leading-[20px] font-semibold text-foreground"
-        >
-          {liveTitle()}
-        </Text>
+        <If when={!editing()}>
+          <Text
+            testID="task-detail-title"
+            class="text-[15px] leading-[20px] font-semibold text-foreground"
+          >
+            {liveTitle()}
+          </Text>
+        </If>
         <View class="flex-row gap-1.5 flex-wrap">
           <Chip testID="task-detail-role" label={liveRole()} />
           <If when={repoLabel() != null && repoLabel() !== ""}>
