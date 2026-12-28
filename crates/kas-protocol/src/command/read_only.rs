@@ -286,6 +286,7 @@ classify!(
         CreatePairingCode { .. },
         ListRemoteAudit { .. },
         CloneRepo { .. },
+        CreateDir { .. },
     ],
 );
 

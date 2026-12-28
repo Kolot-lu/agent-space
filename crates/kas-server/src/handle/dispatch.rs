@@ -42,7 +42,8 @@ impl Handler {
             | Command::CreatePairingCode { .. }
             | Command::ListRemoteAudit { .. }
             | Command::BrowseDirs { .. }
-            | Command::CloneRepo { .. } => {
+            | Command::CloneRepo { .. }
+            | Command::CreateDir { .. } => {
                 unreachable!("remote commands are handled above")
             }
             Command::ListTasks { project } => self.list_tasks(project).await,

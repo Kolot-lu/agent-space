@@ -427,7 +427,7 @@ fn skill_settings_ui_only(command: &Command) -> Option<Parity> {
         | Command::ListRemoteAudit { .. } => {
             Parity::UiOnly("remote device pairing and audit are user controls")
         }
-        Command::BrowseDirs { .. } | Command::CloneRepo { .. } => {
+        Command::BrowseDirs { .. } | Command::CloneRepo { .. } | Command::CreateDir { .. } => {
             Parity::UiOnly("the user picks or clones a project folder on a device")
         }
         _ => return None,
@@ -655,6 +655,7 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::ListRemoteAudit { .. } => "ListRemoteAudit",
         Command::BrowseDirs { .. } => "BrowseDirs",
         Command::CloneRepo { .. } => "CloneRepo",
+        Command::CreateDir { .. } => "CreateDir",
         Command::ListQuestions { .. } => "ListQuestions",
         Command::GetQuestion { .. } => "GetQuestion",
         Command::AnswerQuestion { .. } => "AnswerQuestion",

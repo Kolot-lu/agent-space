@@ -8,6 +8,8 @@ export type FakeDeviceOptions = {
   readonly device?: string;
   readonly version?: string;
   readonly answer: (command: Command) => CommandOutput;
+  /** A message here makes the daemon refuse the command with it. */
+  readonly refuse?: (command: Command) => string | null;
   readonly onWelcome?: (info: { daemonVersion: string }) => void;
   readonly onOutcome?: (outcome: Outcome) => void;
   readonly onError?: (error: DaemonError) => void;
@@ -39,7 +41,11 @@ export function createFakeDevice(options: FakeDeviceOptions): FakeDevice {
       const frame = JSON.parse(data) as { type: string; id?: number; command?: Command };
       if (frame.type === "request" && frame.command != null) {
         sent.push(frame.command);
-        const outcome: Outcome = { status: "success", output: options.answer(frame.command) };
+        const refusal = options.refuse?.(frame.command) ?? null;
+        const outcome: Outcome =
+          refusal == null
+            ? { status: "success", output: options.answer(frame.command) }
+            : { status: "failure", error: { code: "bad_request", message: refusal } };
         queueMicrotask(() =>
           socket.simulateMessage(JSON.stringify({ type: "response", id: frame.id, outcome })),
         );

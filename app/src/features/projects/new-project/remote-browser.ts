@@ -2,6 +2,7 @@ import { signal } from "nsh";
 import {
   browseDirs,
   cloneRepo,
+  createDir,
   errorMessage,
   type DaemonClient,
   type DirListing,
@@ -11,7 +12,8 @@ export type RemoteBrowserMode = "browse" | "clone";
 
 /**
  * Folder choice on a remote device: browse its directories (`browse_dirs`) or
- * clone a repo there (`clone_repo`). The local folder picker is never used.
+ * clone a repo there (`clone_repo`); new folders are made there too (`create_dir`).
+ * The local folder picker is never used.
  */
 export function createRemoteBrowser(options: {
   readonly client: () => DaemonClient | null;
@@ -24,6 +26,47 @@ export function createRemoteBrowser(options: {
   const error = signal<string | null>(null);
   const cloneUrl = signal("");
   const cloneName = signal("");
+  /** The name field for a new folder is open. */
+  const naming = signal(false);
+  const folderName = signal("");
+
+  function startFolder(): void {
+    folderName.set("");
+    error.set(null);
+    naming.set(true);
+  }
+
+  function cancelFolder(): void {
+    error.set(null);
+    naming.set(false);
+  }
+
+  async function createFolder(): Promise<void> {
+    const client = options.client();
+    const current = listing();
+    const name = folderName().trim();
+    if (loading()) {
+      return;
+    }
+    if (client == null) {
+      error.set("The device is not connected.");
+      return;
+    }
+    if (current == null || name === "") {
+      error.set("Enter a folder name.");
+      return;
+    }
+    loading.set(true);
+    error.set(null);
+    try {
+      listing.set(await createDir(client, current.path, name));
+      naming.set(false);
+    } catch (caught) {
+      error.set(errorMessage(caught));
+    } finally {
+      loading.set(false);
+    }
+  }
 
   async function open(path?: string): Promise<void> {
     const client = options.client();
@@ -31,6 +74,7 @@ export function createRemoteBrowser(options: {
       error.set("The device is not connected.");
       return;
     }
+    naming.set(false);
     loading.set(true);
     error.set(null);
     try {
@@ -70,7 +114,22 @@ export function createRemoteBrowser(options: {
     }
   }
 
-  return { mode, listing, loading, error, cloneUrl, cloneName, open, useCurrent, clone };
+  return {
+    mode,
+    listing,
+    loading,
+    error,
+    cloneUrl,
+    cloneName,
+    naming,
+    folderName,
+    open,
+    useCurrent,
+    clone,
+    startFolder,
+    cancelFolder,
+    createFolder,
+  };
 }
 
 export type RemoteBrowser = ReturnType<typeof createRemoteBrowser>;

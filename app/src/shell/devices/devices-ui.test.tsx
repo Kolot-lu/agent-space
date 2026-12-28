@@ -82,6 +82,35 @@ test("a new project on a remote device browses its folders; the laptop picker is
   expect(hasText(app, "/home/deploy/shop-api")).toBe(true);
 });
 
+test("a folder can be created while browsing a remote device", async () => {
+  const app = await launch("./harness-new-remote.tsx", "id:projects-new");
+  await app.press("id:projects-new");
+  await app.waitFor("id:projects-create-remote-dir-shop-api");
+
+  await app.press("id:projects-create-remote-new");
+  await app.press("id:projects-create-remote-new-cancel");
+  await app.waitUntil(() => !app.shows("id:projects-create-remote-new-name"));
+
+  await app.press("id:projects-create-remote-new");
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.shows("id:projects-create-remote-new-name"));
+  expect(app.shows("id:projects-create-remote")).toBe(true);
+
+  await app.press("id:projects-create-remote-new");
+  await app.type("id:projects-create-remote-new-name", "taken\n");
+  await app.waitFor("id:projects-create-remote-error");
+  expect(hasText(app, "already exists")).toBe(true);
+  expect(app.shows("id:projects-create-remote-new-name")).toBe(true);
+
+  await app.press("id:projects-create-remote-new-cancel");
+  await app.press("id:projects-create-remote-new");
+  await app.type("id:projects-create-remote-new-name", "billing");
+  await app.press("id:projects-create-remote-new-create");
+  await app.waitUntil(() => hasText(app, "vps-hetzner: /home/deploy/billing"));
+  expect(app.shows("id:projects-create-remote-new-name")).toBe(false);
+  expect(app.shows("id:projects-create-remote-error")).toBe(false);
+});
+
 test("a new project on a remote device can clone a repo there", async () => {
   const app = await launch("./harness-new-remote.tsx", "id:projects-new");
   await app.press("id:projects-new");

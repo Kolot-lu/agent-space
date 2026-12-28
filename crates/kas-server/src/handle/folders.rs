@@ -1,7 +1,8 @@
-//! Folder browsing and cloning on this device.
+//! Folder browsing, creating and cloning on this device.
 
 use super::{Handler, failure};
-use kas_app::AppError;
+use crate::folders::Listing;
+use kas_app::{AppError, AppResult};
 use kas_protocol::{CommandOutput, DirEntryDto, Outcome};
 use std::path::{Path, PathBuf};
 
@@ -21,25 +22,18 @@ impl Handler {
             folders.list(path.as_deref().map(Path::new), &zones)
         })
         .await;
-        match listed {
-            Ok(Ok(listing)) => Outcome::Success {
-                output: CommandOutput::DirListing {
-                    path: text(&listing.path),
-                    parent: listing.parent.as_deref().map(text),
-                    entries: listing
-                        .entries
-                        .iter()
-                        .map(|item| DirEntryDto {
-                            name: item.name.clone(),
-                            path: text(&item.path),
-                            is_git: item.is_git,
-                        })
-                        .collect(),
-                },
-            },
-            Ok(Err(err)) => failure(err),
-            Err(err) => failure(AppError::Runtime(format!("folder listing stopped: {err}"))),
-        }
+        listing_outcome(listed)
+    }
+
+    pub(super) async fn create_dir(&self, parent: String, name: String) -> Outcome {
+        let zones = self.zone_roots().await;
+        let folders = std::sync::Arc::clone(&self.folders);
+        let listed = tokio::task::spawn_blocking(move || {
+            let created = folders.create_dir(Path::new(&parent), &name, &zones)?;
+            folders.list(Some(&created), &zones)
+        })
+        .await;
+        listing_outcome(listed)
     }
 
     pub(super) async fn clone_repo(&self, url: String, into: String) -> Outcome {
@@ -60,6 +54,28 @@ impl Handler {
             },
             Err(err) => failure(err),
         }
+    }
+}
+
+fn listing_outcome(listed: Result<AppResult<Listing>, tokio::task::JoinError>) -> Outcome {
+    match listed {
+        Ok(Ok(listing)) => Outcome::Success {
+            output: CommandOutput::DirListing {
+                path: text(&listing.path),
+                parent: listing.parent.as_deref().map(text),
+                entries: listing
+                    .entries
+                    .iter()
+                    .map(|item| DirEntryDto {
+                        name: item.name.clone(),
+                        path: text(&item.path),
+                        is_git: item.is_git,
+                    })
+                    .collect(),
+            },
+        },
+        Ok(Err(err)) => failure(err),
+        Err(err) => failure(AppError::Runtime(format!("folder work stopped: {err}"))),
     }
 }
 

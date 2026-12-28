@@ -30,6 +30,8 @@ export const RECONNECT_STABLE_MS = 30_000;
 
 export const DEFAULT_CLIENT_NAME = "kas-ui";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+/** A daemon that does not know a command never answers it; folder creation is quick otherwise. */
+export const CREATE_DIR_TIMEOUT_MS = 10_000;
 export const DEFAULT_SPAWN_READY_TIMEOUT_MS = 15_000;
 export const UI_TOKEN_FILE = "ui.token";
 

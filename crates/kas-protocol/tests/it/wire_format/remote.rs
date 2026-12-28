@@ -151,6 +151,20 @@ fn folder_commands_and_outputs() {
         },
         json!({ "type": "clone_repo", "url": "https://example.com/a.git", "into": "/srv/work/a" }),
     );
+    assert_wire(
+        &Command::CreateDir {
+            parent: "/srv/work".into(),
+            name: "app".into(),
+        },
+        json!({ "type": "create_dir", "parent": "/srv/work", "name": "app" }),
+    );
+    assert!(
+        !Command::CreateDir {
+            parent: String::new(),
+            name: String::new()
+        }
+        .is_read_only()
+    );
     assert!(Command::BrowseDirs { path: None }.is_read_only());
     assert!(
         !Command::CloneRepo {

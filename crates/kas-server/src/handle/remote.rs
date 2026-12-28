@@ -22,6 +22,9 @@ impl Handler {
             }
             Command::BrowseDirs { path } => self.browse_dirs(path.clone()).await,
             Command::CloneRepo { url, into } => self.clone_repo(url.clone(), into.clone()).await,
+            Command::CreateDir { parent, name } => {
+                self.create_dir(parent.clone(), name.clone()).await
+            }
             _ => return None,
         })
     }

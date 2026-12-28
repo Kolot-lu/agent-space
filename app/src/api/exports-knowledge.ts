@@ -127,7 +127,7 @@ export {
   type RemoteClientOptions,
 } from "./device-client";
 export { addAttachmentFromFile } from "./attachments";
-export { browseDirs, cloneRepo, type DirListing } from "./browse";
+export { browseDirs, cloneRepo, createDir, type DirListing } from "./browse";
 export {
   downloadChunked,
   isAbortError,

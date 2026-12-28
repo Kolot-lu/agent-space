@@ -2094,4 +2094,13 @@ pub enum Command {
         /// Absolute target folder inside the allowed roots.
         into: String,
     },
+    /// Creates one folder on the daemon's machine, inside the same roots as
+    /// [`Command::BrowseDirs`]. Nothing is ever overwritten.
+    /// Returns [`CommandOutput::DirListing`](crate::CommandOutput::DirListing) of the new folder.
+    CreateDir {
+        /// Folder to create it in (absolute, existing).
+        parent: String,
+        /// Name of the new folder: one path segment without a leading dot.
+        name: String,
+    },
 }

@@ -9,6 +9,7 @@ export type TextInputProps = {
   readonly disabled?: boolean;
   readonly readonly?: boolean;
   readonly masked?: boolean;
+  readonly autoFocus?: boolean;
   readonly multiline?: boolean;
   readonly testID?: string;
   readonly class?: string;
@@ -34,6 +35,7 @@ export function TextInput(props: TextInputProps) {
       disabled={props.disabled}
       readonly={props.readonly}
       masked={props.masked}
+      autoFocus={props.autoFocus}
       multiline={props.multiline}
       autoCorrect={props.autoCorrect ?? false}
       autoCapitalize={props.autoCapitalize}

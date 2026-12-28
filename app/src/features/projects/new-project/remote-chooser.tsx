@@ -1,4 +1,4 @@
-import { Scroll, Text, View } from "nsh";
+import { Overlay, Scroll, Text, View } from "nsh";
 import { Button as NshButton } from "nsh/base";
 import { Button, Icon, SegmentedControl, TextInput } from "../../../ui";
 import type { RemoteBrowser } from "./remote-browser";
@@ -47,15 +47,25 @@ export function RemoteChooser(props: {
             )}
           </Each>
         </Scroll>
-        <Button
-          label="Use this folder"
-          variant="primary"
-          class="self-start"
-          testID="projects-create-remote-use"
-          disabled={b.listing() == null || b.loading()}
-          busy={b.loading()}
-          onPress={() => void b.useCurrent()}
-        />
+        <View class="flex-row gap-2">
+          <Button
+            label="Use this folder"
+            variant="primary"
+            testID="projects-create-remote-use"
+            disabled={b.listing() == null || b.loading()}
+            busy={b.loading()}
+            onPress={() => void b.useCurrent()}
+          />
+          <Button
+            label="New folder"
+            testID="projects-create-remote-new"
+            disabled={b.listing() == null || b.loading() || b.naming()}
+            onPress={b.startFolder}
+          />
+        </View>
+        <If when={b.naming()}>
+          <NewFolder browser={b} />
+        </If>
       </If>
       <If when={b.mode() === "clone"}>
         <TextInput
@@ -90,6 +100,38 @@ export function RemoteChooser(props: {
           {b.error()}
         </Text>
       </If>
+    </View>
+  );
+}
+
+function NewFolder(props: { readonly browser: RemoteBrowser }) {
+  const b = props.browser;
+  return (
+    <View testID="projects-create-remote-new-folder" class="flex-row items-center gap-2">
+      {/* Draws nothing: it takes Escape first, so that closes this field and not the dialog. */}
+      <Overlay onCancel={b.cancelFolder} />
+      <TextInput
+        testID="projects-create-remote-new-name"
+        accessibilityLabel="New folder name"
+        placeholder="New folder name"
+        class="flex-1"
+        autoFocus
+        value={b.folderName()}
+        onChange={b.folderName.set}
+        onSubmit={() => void b.createFolder()}
+      />
+      <Button
+        label="Create"
+        testID="projects-create-remote-new-create"
+        disabled={b.loading()}
+        onPress={() => void b.createFolder()}
+      />
+      <Button
+        label="Cancel"
+        variant="ghost"
+        testID="projects-create-remote-new-cancel"
+        onPress={b.cancelFolder}
+      />
     </View>
   );
 }

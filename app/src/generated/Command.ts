@@ -1891,4 +1891,12 @@ url: string,
 /**
  * Absolute target folder inside the allowed roots.
  */
-into: string, };
+into: string, } | { "type": "create_dir", 
+/**
+ * Folder to create it in (absolute, existing).
+ */
+parent: string, 
+/**
+ * Name of the new folder: one path segment without a leading dot.
+ */
+name: string, };

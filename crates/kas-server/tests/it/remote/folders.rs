@@ -195,3 +195,49 @@ async fn clone_passes_url_and_target_to_the_cloner_and_reports_git_errors() {
         "an outside target never reaches the cloner"
     );
 }
+
+#[tokio::test]
+async fn create_dir_answers_with_the_new_folder_and_view_only_devices_may_not() {
+    let (_dir, home) = home();
+    let create = |name: &str| Command::CreateDir {
+        parent: home.display().to_string(),
+        name: name.to_owned(),
+    };
+    let harness = serve_remote_with(None, Some(folders(&home))).await;
+    let (viewer, full) = (client(1), client(2));
+    paired(&harness, &viewer, Domain::ViewOnly).await;
+    paired(&harness, &full, Domain::Full).await;
+
+    let mut view = device_connect(&harness, &viewer, daemon_key())
+        .await
+        .expect("open");
+    let error = failure_of(run(&mut view.ws, 1, create("app")).await);
+    assert_eq!(error.code, ErrorCode::Forbidden);
+    assert!(!home.join("app").exists());
+
+    let mut opened = device_connect(&harness, &full, daemon_key())
+        .await
+        .expect("open");
+    match run(&mut opened.ws, 1, create("app")).await {
+        Outcome::Success {
+            output:
+                CommandOutput::DirListing {
+                    path,
+                    parent,
+                    entries,
+                },
+        } => {
+            assert_eq!(PathBuf::from(path), home.join("app"));
+            assert_eq!(parent.map(PathBuf::from), Some(home.clone()));
+            assert_eq!(entries, []);
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let error = failure_of(run(&mut opened.ws, 2, create("app")).await);
+    assert_eq!(error.code, ErrorCode::BadRequest);
+    assert!(
+        error.message.contains("already exists"),
+        "{}",
+        error.message
+    );
+}

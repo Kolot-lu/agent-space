@@ -60,6 +60,8 @@ function answers(device: "local" | "vps"): (command: Command) => CommandOutput {
             { name: "scratch", path: "/home/deploy/scratch", is_git: false },
           ],
         };
+      case "create_dir":
+        return { type: "dir_listing", path: `${command.parent}/${command.name}`, parent: command.parent, entries: [] };
       case "clone_repo":
         return { type: "cloned_repo", path: command.into };
       case "inspect_folder":
@@ -100,6 +102,10 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
           createFakeDevice({
             device: device.id,
             answer: answers("vps"),
+            refuse: (command) =>
+              command.type === "create_dir" && command.name === "taken"
+                ? "a file or folder named \"taken\" already exists here"
+                : null,
             onWelcome: hooks.onWelcome,
             onOutcome: hooks.onOutcome,
           }),
