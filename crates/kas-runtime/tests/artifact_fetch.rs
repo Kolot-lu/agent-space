@@ -5,7 +5,8 @@
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::Path;
-use axum::http::StatusCode;
+use axum::http::header::USER_AGENT;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use kas_app::{
     Artifact, ArtifactFetcher, CancelFlag, InstallProgress, InstallStep, Unpack, Verify,
@@ -37,6 +38,16 @@ async fn spawn_fixture() -> SocketAddr {
                     tokio::time::sleep(Duration::from_millis(25)).await;
                 }
                 (StatusCode::OK, Bytes::from(out))
+            }),
+        )
+        .route(
+            "/user-agent",
+            get(|headers: HeaderMap| async move {
+                headers
+                    .get(USER_AGENT)
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or_default()
+                    .to_owned()
             }),
         )
         .route(
@@ -74,6 +85,20 @@ fn progress_log() -> (
         }
     };
     (progress, progress_cb)
+}
+
+/// The GitHub API refuses requests that do not say who asks.
+#[tokio::test]
+async fn requests_name_kas_as_the_user_agent() {
+    let addr = spawn_fixture().await;
+    let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+
+    let agent = fetcher
+        .get_text(&url(addr, "/user-agent"))
+        .await
+        .expect("text");
+
+    assert!(agent.starts_with("kas/"), "{agent:?}");
 }
 
 #[tokio::test]

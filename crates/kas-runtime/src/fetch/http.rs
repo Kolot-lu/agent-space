@@ -11,6 +11,13 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
+/// The GitHub API answers 403 to a request without a user agent.
+fn client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .use_rustls_tls()
+        .user_agent(concat!("kas/", env!("CARGO_PKG_VERSION")))
+}
+
 /// Downloads provider artifacts over HTTPS with rustls.
 pub struct HttpArtifactFetcher {
     client: reqwest::Client,
@@ -23,8 +30,7 @@ impl HttpArtifactFetcher {
     /// # Errors
     /// Returns when the HTTP client cannot be constructed.
     pub fn new() -> Result<Self, RuntimeError> {
-        let client = reqwest::Client::builder()
-            .use_rustls_tls()
+        let client = client_builder()
             .https_only(true)
             .build()
             .map_err(|source| RuntimeError::message(format!("http client: {source}")))?;
@@ -40,8 +46,7 @@ impl HttpArtifactFetcher {
     /// Returns when the HTTP client cannot be constructed.
     #[cfg(any(test, feature = "testing"))]
     pub fn new_localhost_http() -> Result<Self, RuntimeError> {
-        let client = reqwest::Client::builder()
-            .use_rustls_tls()
+        let client = client_builder()
             .build()
             .map_err(|source| RuntimeError::message(format!("http client: {source}")))?;
         Ok(Self {
