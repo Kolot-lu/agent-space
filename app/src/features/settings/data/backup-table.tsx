@@ -11,7 +11,7 @@ import {
 } from "./format";
 
 const INCOMPATIBLE_HINT =
-  "Made by a newer Agent Space. Update the app to restore it.";
+  "Made by a newer Kolot Agent Space. Update the app to restore it.";
 
 export type BackupTableProps = {
   readonly items: readonly BackupInfo[];
@@ -165,7 +165,7 @@ function BackupRows(props: {
             }
           >
             <Text class="text-[13px] leading-[18px] text-foreground">
-              {`Restore the backup from ${when}? Agent Space restarts. Your current data is saved as a backup first, so you can undo this.`}
+              {`Restore the backup from ${when}? Kolot Agent Space restarts. Your current data is saved as a backup first, so you can undo this.`}
             </Text>
           </Banner>
         </View>

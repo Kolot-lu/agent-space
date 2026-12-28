@@ -3,7 +3,7 @@
 <!-- Generated from the live tool list. Do not edit by hand. -->
 
 Kolot Agent Space exposes its coordination features as [MCP](https://modelcontextprotocol.io) tools.
-Agents started by Agent Space get them automatically: the daemon serves MCP over streamable HTTP at
+Agents started by Kolot Agent Space get them automatically: the daemon serves MCP over streamable HTTP at
 `/mcp`, registers the endpoint with each agent it starts and gives every agent its own bearer token.
 External AI apps use the same endpoint and the same tools.
 

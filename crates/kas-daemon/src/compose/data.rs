@@ -18,7 +18,7 @@ impl std::fmt::Display for SchemaTooNewError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "This database was created by a newer Agent Space (schema {}, this app supports {}). Update the app, or restore an older backup: kas backup list / kas backup restore <name>.",
+            "This database was created by a newer Kolot Agent Space (schema {}, this app supports {}). Update the app, or restore an older backup: kas backup list / kas backup restore <name>.",
             self.found, self.supported
         )
     }

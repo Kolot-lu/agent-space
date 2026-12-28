@@ -14,7 +14,7 @@ import { formatTokenCount } from "../workspace/token-format";
 
 export const USAGE_TITLE = "Usage & limits";
 export const USAGE_SUBTITLE =
-  "Provider limits as each CLI reports them, plus tokens from Agent Space's own counters.";
+  "Provider limits as each CLI reports them, plus tokens from Kolot Agent Space's own counters.";
 export const USAGE_EMPTY_TABLE = "No token usage recorded yet.";
 export const USAGE_PAUSE_NOTE =
   "At 100% its agents pause and you get a notification.";

@@ -35,7 +35,7 @@ export function UpdatesSettings(props: UpdatesSettingsProps) {
               <View class="flex-1 min-w-[240px] gap-0.5">
                 <Text class="text-[15px] leading-[20px] font-semibold text-foreground">Updates</Text>
                 <Text testID="updates-version" class="text-[13px] leading-[18px] text-muted-foreground">
-                  {`Agent Space ${current().current} · ${lastCheck()}`}
+                  {`Kolot Agent Space ${current().current} · ${lastCheck()}`}
                 </Text>
               </View>
               <If when={current().available != null && current().phase !== "idle"}>

@@ -95,7 +95,7 @@ pub(super) fn from_bytes(bytes: &[u8]) -> AppResult<ArchiveManifest> {
         .map_err(|err| AppError::Validation(format!("manifest.json is not valid: {err}")))?;
     if dto.format != ARCHIVE_FORMAT {
         return Err(AppError::Validation(
-            "not an Agent Space archive".to_owned(),
+            "not a Kolot Agent Space archive".to_owned(),
         ));
     }
     if dto.format_version > ARCHIVE_FORMAT_VERSION {

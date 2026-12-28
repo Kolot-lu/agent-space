@@ -56,7 +56,7 @@ function hintFor(phase: ImportController["phase"] extends () => infer P ? P : ne
     case "review":
       return "Nothing changes until you press Import. The summary below is a dry run.";
     case "progress":
-      return "Keep Agent Space open until this finishes.";
+      return "Keep Kolot Agent Space open until this finishes.";
     case "result":
       return "Here is what changed on this computer.";
     default:
@@ -95,7 +95,7 @@ function PickStep(props: ImportSheetProps) {
             />
           </View>
           <Text class="text-[12px] text-fg-3">
-            The file is read on the computer that runs Agent Space.
+            The file is read on the computer that runs Kolot Agent Space.
           </Text>
         </View>
         <If when={c.inspecting()}>

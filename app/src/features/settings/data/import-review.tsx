@@ -106,7 +106,7 @@ function FileFacts(props: ImportReviewProps) {
         </Text>
       </View>
       <Chip label={`Format v${preview()?.format_version ?? 1}`} />
-      <Chip label={`Agent Space ${preview()?.app_version ?? ""}`} />
+      <Chip label={`Kolot Agent Space ${preview()?.app_version ?? ""}`} />
       <Chip label={`${preview()?.projects.length ?? 0} projects`} />
       <Button
         label="Choose another…"

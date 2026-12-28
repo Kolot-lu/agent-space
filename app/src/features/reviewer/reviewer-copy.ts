@@ -10,7 +10,7 @@ export const REVIEWER_SUBTITLE =
   "Reviews every task before it reaches you or the coordinator.";
 export const REVIEWER_SUGGESTED = "Suggested";
 export const REVIEWER_NOTE =
-  "Use a different model than the authors. With no choice, Agent Space picks a ready provider other than the author's.";
+  "Use a different model than the authors. With no choice, Kolot Agent Space picks a ready provider other than the author's.";
 export const REVIEWER_SAVE = "Save";
 export const REVIEWER_QUEUED = "Reviewer queued";
 export const REVIEWER_RUNNING = "Reviewer is checking this task";

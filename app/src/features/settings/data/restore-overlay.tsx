@@ -32,7 +32,7 @@ export function RestoreOverlay(props: RestoreOverlayProps) {
         </Text>
         <Text class="text-[13px] leading-[18px] text-muted-foreground text-center">
           {() =>
-            `Agent Space is restarting with the backup from ${label()}. Your current data was saved as a backup first.`
+            `Kolot Agent Space is restarting with the backup from ${label()}. Your current data was saved as a backup first.`
           }
         </Text>
       </Panel>

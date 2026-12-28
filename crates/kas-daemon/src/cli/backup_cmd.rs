@@ -73,7 +73,7 @@ fn restore_io(
         let _ = writeln!(err, "error: {e}");
         2u8
     })?;
-    let _ = writeln!(out, "Restart Agent Space to apply.");
+    let _ = writeln!(out, "Restart Kolot Agent Space to apply.");
     Ok(())
 }
 
@@ -148,7 +148,7 @@ mod tests {
         assert!(
             String::from_utf8(out)
                 .expect("utf8")
-                .contains("Restart Agent Space")
+                .contains("Restart Kolot Agent Space")
         );
     }
 }

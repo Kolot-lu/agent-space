@@ -49,7 +49,7 @@ export function countsLine(counts: TemplateCountsDto): string {
 /** Where an imported template was read from, for the detail panel. */
 export function originDetail(origin: TemplateOriginDto): string {
   if (origin.type === "starter") {
-    return "Ships with Agent Space";
+    return "Ships with Kolot Agent Space";
   }
   if (origin.type === "git") {
     return origin.path != null && origin.path !== "" ? `${origin.url} · ${origin.path}` : origin.url;

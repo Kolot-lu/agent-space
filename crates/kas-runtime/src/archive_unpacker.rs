@@ -46,7 +46,7 @@ impl ArchiveUnpacker for FsArchiveUnpacker {
                 Ok(Some(ArchiveFormat::Zip)) => {}
                 Ok(_) => {
                     return Err(AppError::Validation(
-                        "Not an Agent Space archive".to_owned(),
+                        "Not a Kolot Agent Space archive".to_owned(),
                     ));
                 }
                 Err(err) => return Err(crate::attachment_unpack::map_archive_error(err)),

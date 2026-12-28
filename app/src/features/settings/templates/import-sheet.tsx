@@ -27,8 +27,8 @@ export function TemplateImportSheet(props: TemplateImportSheetProps) {
           title={git() ? "Import from git" : "Import from file"}
           hint={
             git()
-              ? "Reads template.kastemplate from a repository, cloned on the computer that runs Agent Space."
-              : "Reads a .kastemplate file on the computer that runs Agent Space."
+              ? "Reads template.kastemplate from a repository, cloned on the computer that runs Kolot Agent Space."
+              : "Reads a .kastemplate file on the computer that runs Kolot Agent Space."
           }
         />
         <View class="px-[18px] pt-2.5 pb-4 gap-3">

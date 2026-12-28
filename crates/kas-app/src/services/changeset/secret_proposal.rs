@@ -83,7 +83,7 @@ impl ChangesetService {
             },
             ChangeAuthor::User => "You".to_owned(),
             ChangeAuthor::Client { name } => name.clone(),
-            ChangeAuthor::System => "Agent Space".to_owned(),
+            ChangeAuthor::System => "Kolot Agent Space".to_owned(),
         })
     }
 }

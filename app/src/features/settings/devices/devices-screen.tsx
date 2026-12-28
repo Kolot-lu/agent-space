@@ -77,7 +77,7 @@ function DevicesBody(props: {
         <View class="flex-1 gap-1">
           <Text class="text-[20px] leading-[26px] font-semibold text-foreground">Devices</Text>
           <Text class="text-[13px] leading-[18px] text-muted-foreground">
-            Machines running the Agent Space daemon. Each project lives on one device; this app
+            Machines running the Kolot Agent Space daemon. Each project lives on one device; this app
             controls them all.
           </Text>
         </View>

@@ -37,7 +37,7 @@ impl From<StoreError> for AppError {
     fn from(value: StoreError) -> Self {
         match value {
             StoreError::SchemaTooNew { found, supported } => AppError::Validation(format!(
-                "This database was created by a newer Agent Space (schema {found}, this app supports {supported}). Update the app, or restore an older backup: kas backup list / kas backup restore <name>."
+                "This database was created by a newer Kolot Agent Space (schema {found}, this app supports {supported}). Update the app, or restore an older backup: kas backup list / kas backup restore <name>."
             )),
             StoreError::Cancelled => AppError::Cancelled("export cancelled".to_owned()),
             other => AppError::Storage(other.to_string()),

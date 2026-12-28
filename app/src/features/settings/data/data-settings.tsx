@@ -75,7 +75,7 @@ export function DataSettings(props: DataSettingsProps) {
       testID="data-settings"
       title="Data"
       titleTestID="data-title"
-      subtitle="Where Agent Space keeps its own data and how it is backed up."
+      subtitle="Where Kolot Agent Space keeps its own data and how it is backed up."
     >
       <If when={controller.reconnected() != null}>
         <Banner
@@ -175,7 +175,7 @@ export function DataSettings(props: DataSettingsProps) {
                   Backups
                 </Text>
                 <Text class="text-[13px] leading-[18px] text-muted-foreground">
-                  Agent Space backs up the database before every update, once a
+                  Kolot Agent Space backs up the database before every update, once a
                   day, and when you ask. Your code is never in backups — it
                   stays in your repositories.
                 </Text>

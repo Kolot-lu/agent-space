@@ -54,7 +54,7 @@ export function MemoryAskDialog(props: MemoryAskDialogProps) {
               {() => askTitleText(view().ram)}
             </Text>
             <Text class="text-[13px] leading-[18px] text-muted-foreground">
-              Agent Space will kill the selected commands. Their agents are told
+              Kolot Agent Space will kill the selected commands. Their agents are told
               the command was killed and can run it again later.
             </Text>
           </View>

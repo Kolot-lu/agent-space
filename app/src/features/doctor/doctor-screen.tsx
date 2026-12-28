@@ -79,7 +79,7 @@ export function DoctorScreen(props: DoctorScreenProps) {
   }
   function subtitle(): string {
     if (diagnostics()) {
-      return "Developer details: what we found on this computer, versions, paths and the commands we run. You don't need this page to use Agent Space; set up providers on the Providers page.";
+      return "Developer details: what we found on this computer, versions, paths and the commands we run. You don't need this page to use Kolot Agent Space; set up providers on the Providers page.";
     }
     if (loading() && report() == null) {
       return "Checking this machine for AI coding CLIs and git. You need at least one working provider to continue.";
