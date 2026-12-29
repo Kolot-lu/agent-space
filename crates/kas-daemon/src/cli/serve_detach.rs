@@ -37,7 +37,11 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
     let exe = std::env::current_exe().context("find the running executable")?;
     let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
     args.push(DETACHED_FLAG.into());
+    #[cfg(unix)]
     let path = tool_path(&mut args).await;
+    // Windows apps get the user's PATH from the system.
+    #[cfg(not(unix))]
+    let path: Option<String> = None;
     let envs: Vec<(&str, &str)> = path.iter().map(|path| ("PATH", path.as_str())).collect();
     let log = background_log(data_dir);
     let spec = DetachedSpec {
@@ -80,12 +84,6 @@ async fn tool_path(args: &mut Vec<OsString>) -> Option<String> {
         args.extend(["--path-note".into(), warning.into()]);
     }
     found.path.into_string().ok()
-}
-
-/// Windows apps get the user's PATH from the system.
-#[cfg(not(unix))]
-async fn tool_path(_args: &mut Vec<OsString>) -> Option<String> {
-    None
 }
 
 async fn wait_until_listening(
