@@ -1,8 +1,9 @@
 import {
   createAttachmentCache,
+  errorMessage,
   type DaemonClient,
 } from "../../api";
-import { View, cleanup, signal, type JSX } from "nsh";
+import { View, type JSX } from "nsh";
 import type {
   Agent,
   AgentId,
@@ -14,7 +15,7 @@ import { Composer, type ComposerHandle } from "../../ui";
 import { WorkingIndicator } from "./working-indicator";
 import { createComposerSources } from "./composer-suggestions";
 import { createComposerAttachments } from "./composer-attachments";
-import { DELIVERY_NOTE_MS, deliveryNote } from "./delivery-note";
+import { createConversation, type Conversation } from "./conversation";
 import { QueuedPrompts } from "./queued-prompts";
 import { createQueuedPrompts } from "./queued-prompts-state";
 import {
@@ -26,8 +27,14 @@ export type AgentChatComposerProps = {
   readonly agent?: Agent;
   readonly projectId?: ProjectId;
   readonly client?: DaemonClient;
-  readonly draft: string;
-  readonly onDraft: (value: string) => void;
+  /** The field's text, files and sending state; without one the composer keeps its own. */
+  readonly conversation?: Conversation;
+  /** The user changed the text. */
+  readonly onEdit?: () => void;
+  /** Awaited before the message leaves the field; it may never settle (the user said no). */
+  readonly beforeSend?: () => Promise<void> | void;
+  /** The agent sleeps: a send wakes it first and takes a while. */
+  readonly asleep?: boolean;
   /** Resolves with what happened to the message (sent, steered or queued) when known. */
   readonly onSend: (
     text: string,
@@ -38,7 +45,6 @@ export type AgentChatComposerProps = {
   readonly disabled?: boolean;
   /** Why nothing can be sent right now; typing still works and the draft stays. */
   readonly sendBlocked?: string | null;
-  readonly sending?: boolean;
   readonly working?: boolean;
   readonly onStop?: () => void;
   readonly pickFiles?: PickChatFilesFn;
@@ -66,12 +72,15 @@ export type AgentChatComposerProps = {
  * Used by agent detail and the coordinator Feed.
  */
 export function AgentChatComposer(props: AgentChatComposerProps) {
+  const own = createConversation();
+  const conversation = (): Conversation => props.conversation ?? own;
   const cache =
     props.client != null ? createAttachmentCache(props.client) : null;
   const attachments = createComposerAttachments({
     client: () => props.client,
     project: () => props.agent?.project_id ?? props.projectId,
     cache: () => cache,
+    draft: () => conversation().attachments,
   });
   const sources = createComposerSources({
     client: () => props.client,
@@ -85,15 +94,6 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
     client: () => props.client,
     agent: () => props.agent?.id ?? props.queueAgentId ?? null,
   });
-  const notice = signal<string | null>(null);
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  cleanup(() => clearTimeout(noticeTimer));
-
-  function showDelivery(delivery: PromptDelivery | void | null): void {
-    clearTimeout(noticeTimer);
-    notice.set(deliveryNote(delivery ?? null, targetName()));
-    noticeTimer = setTimeout(() => notice.set(null), DELIVERY_NOTE_MS);
-  }
   props.onBindDrop?.((paths) => attachments.addPaths(paths));
   props.onBindPasteImage?.((bytes, mime) =>
     attachments.addScreenshot(bytes, mime),
@@ -108,14 +108,38 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
   }
 
   async function send(): Promise<void> {
+    const target = conversation();
+    const ready = props.beforeSend?.();
+    if (ready != null) {
+      await ready;
+    }
+    if (target.sending() != null) {
+      return;
+    }
+    const name = targetName();
+    const text = target.draft();
     const ids = attachments.readyIds();
-    const delivery = await props.onSend(props.draft, ids);
-    attachments.clear();
-    showDelivery(delivery);
+    const putBack = attachments.take();
+    target.sending.set(props.asleep === true ? `Waking up ${name} to send…` : "Sending…");
+    target.draft.set("");
+    target.error.set(null);
+    target.delivery.set(null);
+    try {
+      target.showDelivery(await props.onSend(text, ids), name);
+    } catch (err) {
+      // What was typed meanwhile stays, after the message that did not go.
+      const typed = target.draft();
+      target.draft.set(typed.trim() === "" ? text : `${text}\n\n${typed}`);
+      putBack();
+      target.error.set(errorMessage(err));
+    } finally {
+      target.sending.set(null);
+    }
   }
 
   async function sendQueuedNow(): Promise<void> {
-    showDelivery(await queue.sendNow());
+    const target = conversation();
+    target.showDelivery(await queue.sendNow(), targetName());
   }
 
   return (
@@ -133,18 +157,22 @@ export function AgentChatComposer(props: AgentChatComposerProps) {
       testID={props.testID ?? "workspace-send-input"}
       sendTestID={props.sendTestID ?? "workspace-send"}
       stopTestID={props.stopTestID ?? "workspace-composer-stop"}
-      value={props.draft}
-      onChange={props.onDraft}
-      // The caller shows why a send failed; the text and the attachments stay.
-      onSend={() => void send().catch(() => undefined)}
+      value={conversation().draft()}
+      onChange={(value) => {
+        conversation().draft.set(value);
+        props.onEdit?.();
+      }}
+      onSend={() => void send()}
       placeholder={props.placeholder ?? "Message the agent"}
       accessibilityLabel={props.accessibilityLabel ?? "Message the agent"}
       targetName={targetName()}
       disabled={props.disabled}
       sendBlocked={props.sendBlocked}
-      sending={props.sending}
+      sending={conversation().sending() != null}
       working={props.working}
-      notice={props.sendBlocked ?? notice()}
+      notice={
+        props.sendBlocked ?? conversation().sending() ?? conversation().delivery()
+      }
       onStop={props.onStop}
       toolbar={props.toolbar}
       suggestions={sources}

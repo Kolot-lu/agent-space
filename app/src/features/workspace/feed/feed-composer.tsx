@@ -10,10 +10,8 @@ import { PAUSED_PLACEHOLDER, showsStoppedBar, StoppedAgentBar } from "../stopped
 
 export type FeedComposerProps = Pick<
   AgentChatComposerProps,
-  | "draft"
-  | "onDraft"
+  | "conversation"
   | "onSend"
-  | "sending"
   | "working"
   | "onStop"
   | "pickFiles"
@@ -25,7 +23,6 @@ export type FeedComposerProps = Pick<
 > & {
   readonly client: DaemonClient;
   readonly projectId: ProjectId;
-  readonly sendingVisible: boolean;
   readonly errorText: string | null;
   readonly coordinator: Agent | null;
   readonly startDisabled: boolean;
@@ -33,19 +30,11 @@ export type FeedComposerProps = Pick<
 };
 
 /**
- * Sending hint, send error, and the coordinator composer with attachments.
+ * Send error, and the coordinator composer with attachments.
  */
 export function FeedComposer(props: FeedComposerProps) {
   return (
     <View class="flex-none">
-      <If when={props.sendingVisible}>
-        <Text
-          testID="feed-sending"
-          class="px-5 pb-2 text-[12px] font-mono text-muted-foreground flex-none"
-        >
-          sending…
-        </Text>
-      </If>
       <If when={props.errorText != null && props.errorText !== ""}>
         <Text
           testID="feed-send-error"
@@ -66,10 +55,9 @@ export function FeedComposer(props: FeedComposerProps) {
         <AgentChatComposer
           projectId={props.projectId}
           client={props.client}
-          draft={props.draft}
-          onDraft={props.onDraft}
+          conversation={props.conversation}
+          asleep={props.coordinator?.status.type === "asleep"}
           onSend={props.onSend}
-          sending={props.sending}
           sendBlocked={props.sendBlocked}
           working={props.working}
           queueAgentId={props.queueAgentId}

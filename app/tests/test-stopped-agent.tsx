@@ -75,7 +75,7 @@ function Harness() {
             await controlAgent(fake.client, flags, target, "resume");
           }}
           onSend={(target, text, attachments) =>
-            sendToAgent(fake.client, flags, target, text, attachments)
+            sendToAgent(fake.client, target, text, attachments)
           }
         />
       </If>

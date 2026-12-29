@@ -22,6 +22,7 @@ import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { AgentSidePanel } from "./agent-side-panel";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
+import { agentConversation } from "./conversation";
 import { PAUSED_PLACEHOLDER, showsStoppedBar, StoppedAgentBar } from "./stopped-agent-bar";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
 
@@ -31,12 +32,9 @@ export type { AgentDetailProps } from "./agent-detail-props";
  * Agent header, activity stream, Pause / Resume / Stop, and Send input.
  */
 export function AgentDetail(props: AgentDetailProps) {
-  const draft = signal("");
   const localError = signal<string | null>(null);
   /** The message that waits until the user agrees to start its stopped agent. */
   const asking = signal<{ readonly agentId: AgentId; readonly go: () => void } | null>(null);
-  /** The agent being started for a message. */
-  const starting = signal<AgentId | null>(null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
   const asked = createAgentQuestions({
@@ -81,41 +79,22 @@ export function AgentDetail(props: AgentDetailProps) {
     if (props.onSend == null) {
       return;
     }
-    // The message on its way is still in the field: Enter must not send it twice.
-    if (starting() === agent.id) {
-      return new Promise<never>(() => undefined);
-    }
     localError.set(null);
-    const resume = isTerminalAgentStatus(agent.status) ? props.onResume : undefined;
-    if (resume != null) {
-      // Cancel or an edit drops the question; this send then never happens.
-      await new Promise<void>((go) => asking.set({ agentId: agent.id, go }));
-      asking.set(null);
-      starting.set(agent.id);
+    if (isTerminalAgentStatus(agent.status)) {
+      await props.onResume?.(agent);
     }
-    try {
-      await resume?.(agent);
-      const delivery = await props.onSend(agent, trimmed, attachments);
-      // Keep what was typed while the message was on its way.
-      if (draft() === text) {
-        draft.set("");
-      }
-      return delivery;
-    } catch (err) {
-      localError.set(errorMessage(err));
-      throw err;
-    } finally {
-      if (resume != null) {
-        starting.set(null);
-      }
-    }
+    return props.onSend(agent, trimmed, attachments);
   }
 
-  function editDraft(value: string): void {
-    if (value !== draft()) {
-      asking.set(null);
+  /** A stopped agent is started for a message only after the user agrees. */
+  function confirmStart(agent: Agent): Promise<void> | void {
+    if (!isTerminalAgentStatus(agent.status) || props.onResume == null) {
+      return;
     }
-    draft.set(value);
+    // Cancel or an edit drops the question; this send then never happens.
+    return new Promise<void>((go) => asking.set({ agentId: agent.id, go })).then(() =>
+      asking.set(null),
+    );
   }
 
   return (
@@ -131,6 +110,8 @@ export function AgentDetail(props: AgentDetailProps) {
         }
       >
         {(agentSig) => {
+          const conversation = () => agentConversation(props.client, agentSig());
+          const sendError = () => conversation().error() ?? localError() ?? props.error ?? "";
           const commandHint = () => {
             const runs = props.commandsStore?.runs() ?? null;
             if (runs == null) {
@@ -208,18 +189,12 @@ export function AgentDetail(props: AgentDetailProps) {
               )}
             </If>
 
-            <If
-              when={
-                props.offline == null &&
-                (localError() ?? props.error ?? null) != null &&
-                (localError() ?? props.error ?? "") !== ""
-              }
-            >
+            <If when={props.offline == null && sendError() !== ""}>
               <Text
                 testID="workspace-detail-error"
                 class="px-5 pb-2 text-[13px] text-destructive flex-none"
               >
-                {localError() ?? props.error}
+                {sendError()}
               </Text>
             </If>
 
@@ -240,7 +215,7 @@ export function AgentDetail(props: AgentDetailProps) {
                   disabled={
                     props.busy === true ||
                     props.offline != null ||
-                    starting() === agentSig().id
+                    conversation().sending() != null
                   }
                   onStart={
                     props.onResume != null
@@ -261,8 +236,10 @@ export function AgentDetail(props: AgentDetailProps) {
               <AgentChatComposer
                 agent={agentSig()}
                 client={props.client}
-                draft={draft()}
-                onDraft={editDraft}
+                conversation={conversation()}
+                onEdit={() => asking.set(null)}
+                beforeSend={() => confirmStart(agentSig())}
+                asleep={agentSig().status.type === "asleep"}
                 onSend={(text, attachments) =>
                   submitSend(agentSig(), text, attachments)
                 }
@@ -273,7 +250,6 @@ export function AgentDetail(props: AgentDetailProps) {
                       ? PAUSED_PLACEHOLDER
                       : undefined
                 }
-                sending={props.busy === true || starting() === agentSig().id}
                 sendBlocked={props.offline}
                 working={
                   agentActionFlags(agentSig().status).canPause &&

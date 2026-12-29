@@ -134,7 +134,6 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           questionDialog={props.questionDialog}
           answeringId={props.answeringId}
           answerError={props.answerError}
-          sending={props.busy}
           sendError={props.error}
           onSend={(
             text: string,
@@ -145,7 +144,6 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
               props.client,
               props.project,
               props.store,
-              props.flags,
               text,
               permissionMode,
               attachments ?? [],
@@ -278,7 +276,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           limits={props.limits}
           nowMs={props.limitsNowMs}
           onSend={(agent, text, attachments) =>
-            sendToAgent(props.client, props.flags, agent, text, attachments)
+            sendToAgent(props.client, agent, text, attachments)
           }
           onAnswerPermission={(request, optionId) =>
             answerPermissionRequest(props.client, props.flags, request, optionId)

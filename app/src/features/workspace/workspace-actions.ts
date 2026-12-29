@@ -75,15 +75,17 @@ export async function controlAgent(
   });
 }
 
-/** Sends prompt text to an agent; resolves with sent, steered or queued. */
+/**
+ * Sends prompt text to an agent; resolves with sent, steered or queued. Sends are not "busy":
+ * one that takes long holds only its own conversation.
+ */
 export async function sendToAgent(
   client: DaemonClient,
-  flags: WorkspaceBusy,
   agent: Agent,
   text: string,
   attachments: readonly AttachmentId[] = [],
 ): Promise<PromptDelivery> {
-  return withBusy(flags, () => sendInput(client, agent.id, text, attachments));
+  return sendInput(client, agent.id, text, attachments);
 }
 
 /** Sends text to the coordinator, refreshes the workspace store, and says what happened. */
@@ -91,20 +93,17 @@ export async function sendCoordinatorMessage(
   client: DaemonClient,
   project: Project,
   store: WorkspaceSignals,
-  flags: WorkspaceBusy,
   text: string,
   permissionMode?: PermissionMode,
   attachments: readonly AttachmentId[] = [],
   coordinatorId?: AgentId,
 ): Promise<PromptDelivery> {
-  return withBusy(flags, async () => {
-    const delivery =
-      attachments.length > 0 && coordinatorId != null
-        ? await sendInput(client, coordinatorId, text, attachments)
-        : await sendToCoordinator(client, project.id, text, permissionMode);
-    await refreshWorkspace(client, project, store);
-    return delivery;
-  });
+  const delivery =
+    attachments.length > 0 && coordinatorId != null
+      ? await sendInput(client, coordinatorId, text, attachments)
+      : await sendToCoordinator(client, project.id, text, permissionMode);
+  await refreshWorkspace(client, project, store);
+  return delivery;
 }
 
 /** Answers a permission request. */

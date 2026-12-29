@@ -77,7 +77,6 @@ export function mountQueuedPrompts(working: boolean): void {
     }
   }
 
-  const draft = signal("");
   mount(() => (
     <Window id="main">
       <View testID="queued-harness" class="flex-1 bg-background justify-end px-5 py-3">
@@ -85,10 +84,7 @@ export function mountQueuedPrompts(working: boolean): void {
           <AgentChatComposer
             agent={AGENT}
             client={fake.client}
-            draft={draft()}
-            onDraft={(value) => draft.set(value)}
             onSend={async () => {
-              draft.set("");
               return { type: "queued_for_turn", prompt: "p3", position: 3 };
             }}
             working={working}

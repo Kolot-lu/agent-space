@@ -170,7 +170,12 @@ export function Composer(props: ComposerProps) {
   function canSend(): boolean {
     const hasText = currentMarkdown().trim() !== "";
     const hasFiles = props.canSendAttachments === true;
-    return (hasText || hasFiles) && props.disabled !== true && props.sendBlocked == null;
+    return (
+      (hasText || hasFiles) &&
+      props.disabled !== true &&
+      props.sending !== true &&
+      props.sendBlocked == null
+    );
   }
 
   function showStop(): boolean {
@@ -213,7 +218,7 @@ export function Composer(props: ComposerProps) {
     return props.placeholder ?? `Message ${targetName()}…`;
   }
 
-  const sendEnabled = () => canSend() && props.sending !== true;
+  const sendEnabled = () => canSend();
   const chips = () => props.attachments ?? [];
 
   return (

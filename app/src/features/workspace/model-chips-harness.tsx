@@ -69,8 +69,6 @@ export function mountModelChipsHarness(mode: ModelChipsHarnessMode): void {
           <AgentChatComposer
             agent={agent()}
             client={fake.client}
-            draft=""
-            onDraft={() => undefined}
             onSend={() => undefined}
             toolbar={
               <ComposerToolbar

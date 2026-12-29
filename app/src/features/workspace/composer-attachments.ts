@@ -17,7 +17,7 @@ import {
 import { fileNameFromPath } from "../../ui/composer";
 import { laptopFiles } from "./laptop-files";
 
-type DraftAttachment = {
+export type DraftAttachment = {
   readonly localId: string;
   readonly name: string;
   readonly size: number | null;
@@ -30,26 +30,38 @@ type DraftAttachment = {
   readonly progress: number | null;
 };
 
+/** The files waiting in one message field, and their uploads. */
+export function createAttachmentDraft() {
+  return {
+    items: signal<readonly DraftAttachment[]>([]),
+    uploads: new Map<string, AbortController>(),
+    seq: 0,
+  };
+}
+
+export type AttachmentDraft = ReturnType<typeof createAttachmentDraft>;
+
 /** Whole percent of `done` in `total`, never 100 before the end. */
 function wholePercent(done: number, total: number): number {
   return total <= 0 ? 100 : Math.min(100, Math.floor((done / total) * 100));
 }
 
 /**
- * Pending composer attachments: upload, chips, ready ids, and clear-after-send.
+ * Pending composer attachments: upload, chips, ready ids, and taking them for a send.
  */
 export function createComposerAttachments(options: {
   readonly client: () => DaemonClient | undefined;
   readonly project: () => ProjectId | undefined;
   readonly cache: () => AttachmentCache | null;
+  /** Where the files are kept; a composer that shows several conversations passes theirs. */
+  readonly draft?: () => AttachmentDraft;
   /** Laptop file access; tests inject fakes. */
   readonly files?: LaptopFiles;
 }) {
-  const items = signal<readonly DraftAttachment[]>([]);
-  const uploads = new Map<string, AbortController>();
+  const own = createAttachmentDraft();
+  const draft = (): AttachmentDraft => options.draft?.() ?? own;
+  const items = (): readonly DraftAttachment[] => draft().items();
   const files = options.files ?? laptopFiles;
-  let seq = 0;
-
   function chips(): ComposerAttachmentChip[] {
     return items().map((item) => ({
       id: item.localId,
@@ -79,40 +91,45 @@ export function createComposerAttachments(options: {
   }
 
   function remove(localId: string): void {
-    uploads.get(localId)?.abort();
-    uploads.delete(localId);
-    items.set(items().filter((item) => item.localId !== localId));
+    const at = draft();
+    at.uploads.get(localId)?.abort();
+    at.uploads.delete(localId);
+    at.items.set(at.items().filter((item) => item.localId !== localId));
   }
 
-  function clear(): void {
-    for (const upload of uploads.values()) {
-      upload.abort();
-    }
-    uploads.clear();
-    items.set([]);
+  /**
+   * Takes the files out of the field for a send; uploads still running stay. Returns a way to
+   * put them back where they came from.
+   */
+  function take(): () => void {
+    const at = draft();
+    const taken = at.items().filter((item) => item.status !== "uploading");
+    at.items.set(at.items().filter((item) => item.status === "uploading"));
+    return () => at.items.set([...taken, ...at.items()]);
   }
 
-  function patch(localId: string, next: Partial<DraftAttachment>): void {
-    items.set(
-      items().map((item) =>
+  function patch(at: AttachmentDraft, localId: string, next: Partial<DraftAttachment>): void {
+    at.items.set(
+      at.items().map((item) =>
         item.localId === localId ? { ...item, ...next } : item,
       ),
     );
   }
 
   async function finish(
+    at: AttachmentDraft,
     localId: string,
     uploaded: Promise<AttachmentDto>,
   ): Promise<void> {
     try {
       const attachment = await uploaded;
-      uploads.delete(localId);
-      let previewSrc = items().find((item) => item.localId === localId)
+      at.uploads.delete(localId);
+      let previewSrc = at.items().find((item) => item.localId === localId)
         ?.previewSrc ?? null;
       if (attachment.kind === "image" && previewSrc == null) {
         previewSrc = (await options.cache()?.getImageSrc(attachment.id)) ?? null;
       }
-      patch(localId, {
+      patch(at, localId, {
         status: "ready",
         attachment,
         name: attachment.name,
@@ -123,8 +140,8 @@ export function createComposerAttachments(options: {
         progress: null,
       });
     } catch (err) {
-      uploads.delete(localId);
-      patch(localId, {
+      at.uploads.delete(localId);
+      patch(at, localId, {
         status: "error",
         error: errorMessage(err),
       });
@@ -132,12 +149,13 @@ export function createComposerAttachments(options: {
   }
 
   function begin(
+    at: AttachmentDraft,
     partial: Omit<DraftAttachment, "localId" | "status" | "error" | "attachment" | "progress">,
   ): string {
-    seq += 1;
-    const localId = `att-${seq}`;
-    items.set([
-      ...items(),
+    at.seq += 1;
+    const localId = `att-${at.seq}`;
+    at.items.set([
+      ...at.items(),
       {
         ...partial,
         localId,
@@ -169,13 +187,15 @@ export function createComposerAttachments(options: {
     if (ready == null) {
       return;
     }
-    const localId = begin({
+    const at = draft();
+    const localId = begin(at, {
       name,
       size: bytes.byteLength,
       kind: mime != null && mime.startsWith("image/") ? "image" : "file",
       previewSrc,
     });
     await finish(
+      at,
       localId,
       addAttachmentBytes(ready.client, ready.project, name, mime, bytes),
     );
@@ -188,19 +208,21 @@ export function createComposerAttachments(options: {
     }
     const name = fileNameFromPath(path);
     const image = /\.(png|jpe?g|gif|webp)$/i.test(name);
-    const localId = begin({
+    const at = draft();
+    const localId = begin(at, {
       name,
       size: null,
       kind: image ? "image" : "file",
       previewSrc: null,
     });
     const controller = new AbortController();
-    uploads.set(localId, controller);
+    at.uploads.set(localId, controller);
     await finish(
+      at,
       localId,
       addAttachmentFromFile(ready.client, ready.project, path, files, {
         signal: controller.signal,
-        onProgress: (done, total) => patch(localId, { progress: wholePercent(done, total) }),
+        onProgress: (done, total) => patch(at, localId, { progress: wholePercent(done, total) }),
       }),
     );
   }
@@ -221,7 +243,7 @@ export function createComposerAttachments(options: {
     readyIds,
     canSend,
     remove,
-    clear,
+    take,
     addBytes,
     addPath,
     addPaths,

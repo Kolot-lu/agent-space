@@ -45,6 +45,7 @@ import {
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
 import { ComposerToolbar } from "../composer-toolbar";
+import { coordinatorConversation } from "../conversation";
 import { FeedComposer, FeedDropHost } from "./feed-composer";
 import { FeedStream } from "./feed-stream";
 
@@ -69,7 +70,6 @@ export type FeedScreenProps = {
   readonly questionDialog?: QuestionDialogController;
   readonly answeringId?: string | null;
   readonly answerError?: string | null;
-  readonly sending?: boolean;
   readonly sendError?: string | null;
   readonly onSend: (
     text: string,
@@ -86,8 +86,6 @@ export type FeedScreenProps = {
  * Project Feed: reports, status lines, coordinator activity, autonomy, composer.
  */
 export function FeedScreen(props: FeedScreenProps) {
-  const draft = signal("");
-  const optimistic = signal(false);
   const localError = signal<string | null>(null);
   const localMode = signal<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const feed = createFeedController({
@@ -125,35 +123,23 @@ export function FeedScreen(props: FeedScreenProps) {
     projectId: () => props.project.id,
   });
 
+  const conversation = () => coordinatorConversation(props.client, props.project.id);
+
   async function submit(
     raw: string,
     attachments: readonly AttachmentId[],
   ): Promise<PromptDelivery | void> {
-    const text = raw.trim();
-    if (text === "" && attachments.length === 0) {
-      localError.set("Enter a message to send.");
-      return;
-    }
     localError.set(null);
-    optimistic.set(true);
-    try {
-      const modeForSend =
-        props.coordinator == null && localMode() !== DEFAULT_PERMISSION_MODE
-          ? localMode()
-          : undefined;
-      const delivery = await props.onSend(text, modeForSend, attachments);
-      draft.set("");
-      return delivery;
-    } catch (err) {
-      localError.set(errorMessage(err));
-    } finally {
-      optimistic.set(false);
-    }
+    const modeForSend =
+      props.coordinator == null && localMode() !== DEFAULT_PERMISSION_MODE
+        ? localMode()
+        : undefined;
+    return props.onSend(raw.trim(), modeForSend, attachments);
   }
 
   // While the link is down the banner says so; what failed because of it is not repeated.
-  const errorText = () => (link.up() ? (localError() ?? props.sendError ?? null) : null);
-  const isSending = () => optimistic() || props.sending === true;
+  const errorText = () => (link.up() ? (conversation().error() ?? localError() ?? props.sendError ?? null) : null);
+  const isSending = () => conversation().sending() != null;
   const coordinatorWorking = (): boolean => {
     const coord = props.coordinator;
     if (coord == null) {
@@ -287,11 +273,8 @@ export function FeedScreen(props: FeedScreenProps) {
         <FeedComposer
           client={props.client}
           projectId={props.project.id}
-          draft={draft()}
-          onDraft={(value) => draft.set(value)}
+          conversation={conversation()}
           onSend={(text, attachments) => submit(text, attachments)}
-          sending={isSending()}
-          sendingVisible={isSending()}
           sendBlocked={props.offline}
           working={coordinatorWorking()}
           queueAgentId={coordinatorId()}
