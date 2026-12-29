@@ -130,7 +130,7 @@ export function UpdateBanner(props: UpdateBannerProps) {
         {(message) => (
           <View class="px-4 py-1 border-b border-border bg-surface-2">
             <Text testID="update-error" class="text-[12px] leading-[16px] text-muted-foreground">
-              {`Update: ${message()}`}
+              {message()}
             </Text>
           </View>
         )}

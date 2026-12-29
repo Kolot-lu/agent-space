@@ -16,7 +16,7 @@ pub type UpdateLog = Arc<Mutex<Vec<String>>>;
 #[derive(Default)]
 pub struct FakeReleaseFeed {
     latest: Mutex<Option<ReleaseCandidate>>,
-    fail_check: Mutex<bool>,
+    fail_check: Mutex<Option<String>>,
     reject_signature: Mutex<bool>,
     fail_download: Mutex<bool>,
     downloads: Mutex<u32>,
@@ -39,9 +39,14 @@ impl FakeReleaseFeed {
         });
     }
 
-    /// Makes the next checks fail.
+    /// Makes the next checks fail with a generic runtime message.
     pub fn fail_check(&self, fail: bool) {
-        *lock(&self.fail_check) = fail;
+        *lock(&self.fail_check) = fail.then_some("feed unreachable".to_owned());
+    }
+
+    /// Makes the next checks fail with this runtime message.
+    pub fn fail_check_message(&self, message: impl Into<String>) {
+        *lock(&self.fail_check) = Some(message.into());
     }
 
     /// Makes the next checks fail as an untrusted release (bad signature).
@@ -67,8 +72,8 @@ impl ReleaseFeed for FakeReleaseFeed {
         if *lock(&self.reject_signature) {
             return Err(AppError::Validation("signature does not match".to_owned()));
         }
-        if *lock(&self.fail_check) {
-            return Err(AppError::Runtime("feed unreachable".to_owned()));
+        if let Some(message) = lock(&self.fail_check).clone() {
+            return Err(AppError::Runtime(message));
         }
         Ok(lock(&self.latest).clone())
     }

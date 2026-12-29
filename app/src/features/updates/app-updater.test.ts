@@ -52,13 +52,29 @@ test("nothing found or not installable stays idle and downloads nothing", async 
   expect(manual.stage()).toBe("idle");
 });
 
-test("a failing check is quiet: it records the error and stays idle", async () => {
+test("a failing check is quiet: it records a short error and stays idle", async () => {
   const updater = createAppUpdater({
     api: { ...fakeApi(null, []), check: async () => Promise.reject(new Error("no network")) },
   });
   await updater.check();
-  expect(updater.error()).toBe("no network");
+  expect(updater.error()).toBe("Could not check for updates: no internet connection");
   expect(updater.stage()).toBe("idle");
+});
+
+test("404 on the manifest is not an error", async () => {
+  const updater = createAppUpdater({
+    api: {
+      ...fakeApi(null, []),
+      check: async () =>
+        Promise.reject(
+          new Error(
+            "https://github.com/Kolot-lu/agent-space/releases/latest/download/latest.json: HTTP 404",
+          ),
+        ),
+    },
+  });
+  await updater.check();
+  expect(updater.error()).toBe(null);
 });
 
 test("start checks now and then on the interval until stopped", async () => {

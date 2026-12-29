@@ -2,6 +2,7 @@
 
 mod apply;
 mod check;
+mod check_message;
 mod startup;
 mod types;
 

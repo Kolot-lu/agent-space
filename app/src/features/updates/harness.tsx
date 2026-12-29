@@ -37,6 +37,8 @@ export type UpdatesView =
   | "failed"
   | "app-only"
   | "error-line"
+  | "check-error-503"
+  | "check-error-none"
   | "settings"
   | "settings-manual"
   | "settings-cannot-install";
@@ -54,6 +56,11 @@ const STATUS: Record<UpdatesView, UpdateStatus> = {
   failed: FAILED,
   "app-only": sampleStatus(),
   "error-line": { ...sampleStatus(), error: "The release signature could not be verified." },
+  "check-error-503": {
+    ...sampleStatus(),
+    error: "Could not check for updates: the server answered 503",
+  },
+  "check-error-none": sampleStatus(),
   settings: READY,
   "settings-manual": { ...READY, settings: { check: true, install: "manual" } },
   "settings-cannot-install": CANNOT_INSTALL,
@@ -71,9 +78,18 @@ export function mountUpdatesHarness(view: UpdatesView): void {
   function Harness() {
     const fake = createUpdateFake(STATUS[view]);
     const store = createUpdateStore();
-    const app = createAppUpdater({
-      api: view === "app-only" ? APP_ONLY_API : { ...APP_ONLY_API, check: async () => null },
-    });
+    const appOnlyCheck =
+      view === "app-only"
+        ? APP_ONLY_API
+        : view === "check-error-none"
+          ? {
+              ...APP_ONLY_API,
+              check: async () => {
+                throw new Error("https://example.test/latest.json: HTTP 404");
+              },
+            }
+          : { ...APP_ONLY_API, check: async () => null };
+    const app = createAppUpdater({ api: appOnlyCheck });
     void app.check();
     const controller = createUpdatesController({ store, app });
     effect(() => {

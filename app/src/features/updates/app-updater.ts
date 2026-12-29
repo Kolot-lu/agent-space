@@ -7,6 +7,7 @@ import {
   type AppUpdate,
 } from "nsh/updater";
 import { errorMessage } from "../../api";
+import { appUpdateCheckBannerError } from "./check-error";
 
 /** The slice of `nsh/updater` the app uses; replaced in tests. */
 export type UpdaterApi = {
@@ -74,7 +75,7 @@ export function createAppUpdater(options: AppUpdaterOptions = {}) {
       await api.installOnQuit();
       stage.set("staged");
     } catch (caught) {
-      error.set(errorMessage(caught));
+      error.set(appUpdateCheckBannerError(caught));
       stage.set("idle");
     }
   }

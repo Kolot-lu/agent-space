@@ -117,6 +117,18 @@ fn assert_untrusted(status: &UpdateStatus) {
 }
 
 #[tokio::test]
+async fn a_missing_manifest_is_not_an_error() {
+    let mut files = good_release(&triple());
+    files.missing_manifest = true;
+    let rig = rig(files).await;
+    let status = check(&rig).await;
+    assert_eq!(status.phase, UpdatePhase::Idle);
+    assert_eq!(status.available, None);
+    assert_eq!(status.error, None);
+    assert!(status.last_check_at.is_some());
+}
+
+#[tokio::test]
 async fn the_same_or_an_older_release_is_not_offered() {
     let files = release(CURRENT, &triple(), &key(1));
     let rig = rig(files).await;

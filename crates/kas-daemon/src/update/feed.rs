@@ -59,26 +59,41 @@ impl HttpReleaseFeed {
         self.data_dir.join("updates").join(version)
     }
 
-    async fn get_small(&self, name: &str) -> AppResult<Vec<u8>> {
+    async fn get_small(&self, name: &str) -> AppResult<Option<Vec<u8>>> {
         let url = format!("{}/releases/latest/download/{name}", self.base);
-        let mut response = self.get(&url).await?;
+        let Some(mut response) = self.get_optional(&url).await? else {
+            return Ok(None);
+        };
         let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(net("read"))? {
+        while let Some(chunk) = response.chunk().await.map_err(|err| net_err("read", err))? {
             if body.len() + chunk.len() > MAX_SUMS_BYTES {
                 return Err(AppError::Validation(format!("{name} is too large")));
             }
             body.extend_from_slice(&chunk);
         }
-        Ok(body)
+        Ok(Some(body))
     }
 
-    async fn get(&self, url: &str) -> AppResult<reqwest::Response> {
-        self.client
+    async fn get_optional(&self, url: &str) -> AppResult<Option<reqwest::Response>> {
+        let response = self
+            .client
             .get(url)
             .send()
             .await
-            .and_then(reqwest::Response::error_for_status)
-            .map_err(net("fetch"))
+            .map_err(|err| net_err("fetch", err))?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        response
+            .error_for_status()
+            .map(Some)
+            .map_err(|err| net_err("fetch", err))
+    }
+
+    async fn get(&self, url: &str) -> AppResult<reqwest::Response> {
+        self.get_optional(url)
+            .await?
+            .ok_or_else(|| AppError::Runtime("the release file is missing".into()))
     }
 
     async fn fetch_archive(
@@ -100,7 +115,7 @@ impl HttpReleaseFeed {
             .await
             .map_err(io("create"))?;
         let (mut done, mut reported) = (0_u64, 0_u64);
-        while let Some(chunk) = response.chunk().await.map_err(net("download"))? {
+        while let Some(chunk) = response.chunk().await.map_err(|err| net_err("download", err))? {
             done += chunk.len() as u64;
             if done > MAX_ARCHIVE_BYTES {
                 return Err(AppError::Runtime("the update archive is too large".into()));
@@ -151,8 +166,15 @@ fn runtime(err: &kas_runtime::RuntimeError) -> AppError {
     AppError::Runtime(err.to_string())
 }
 
-fn net(action: &'static str) -> impl FnOnce(reqwest::Error) -> AppError {
-    move |err| AppError::Runtime(format!("{action} the release files: {}", err.without_url()))
+fn net_err(action: &'static str, err: reqwest::Error) -> AppError {
+    let reason = if err.is_connect() || err.is_timeout() {
+        "no internet connection".to_owned()
+    } else if let Some(status) = err.status() {
+        format!("HTTP {}", status.as_u16())
+    } else {
+        err.without_url().to_string()
+    };
+    AppError::Runtime(format!("{action} the release files: {reason}"))
 }
 
 fn io(action: &'static str) -> impl FnOnce(std::io::Error) -> AppError {
@@ -162,8 +184,14 @@ fn io(action: &'static str) -> impl FnOnce(std::io::Error) -> AppError {
 #[async_trait::async_trait]
 impl ReleaseFeed for HttpReleaseFeed {
     async fn latest_after(&self, current: &str) -> AppResult<Option<ReleaseCandidate>> {
-        let sums = self.get_small("SHA256SUMS").await?;
-        let signature = self.get_small("SHA256SUMS.sig").await?;
+        let Some(sums) = self.get_small("SHA256SUMS").await? else {
+            return Ok(None);
+        };
+        let Some(signature) = self.get_small("SHA256SUMS.sig").await? else {
+            return Err(AppError::Validation(
+                "the release signature file is missing".into(),
+            ));
+        };
         verify_signature(&sums, &signature, &self.keys)
             .map_err(|err| AppError::Validation(err.to_string()))?;
         let text = String::from_utf8(sums)

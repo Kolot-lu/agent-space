@@ -92,6 +92,18 @@ test("a status error shows as a muted line", async () => {
   expect(app.shows("id:update-banner")).toBe(false);
 });
 
+test("a short check error shows without a URL", async () => {
+  const app = await openShot("check-error-503", "id:update-error");
+  expect(texts(app)).toContain("Could not check for updates: the server answered 503");
+  expect(texts(app)).not.toMatch(/https?:\/\//);
+});
+
+test("no manifest does not show the inline error line", async () => {
+  const app = await openShot("check-error-none", "id:updates-harness");
+  await app.waitUntil(() => !app.shows("id:update-error"));
+  expect(app.shows("id:update-error")).toBe(false);
+});
+
 test("an app-only update says so and Update now never touches the daemon", async () => {
   const app = await openShot("app-only", "id:update-banner");
   expect(texts(app)).toContain("App update 0.8.0 ready");

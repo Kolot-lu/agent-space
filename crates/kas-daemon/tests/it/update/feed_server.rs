@@ -18,6 +18,8 @@ pub(crate) struct Files {
     pub(crate) sums: Vec<u8>,
     pub(crate) signature: Vec<u8>,
     pub(crate) archive: Vec<u8>,
+    /// Answer 404 for the latest-manifest files.
+    pub(crate) missing_manifest: bool,
     /// Serve an endless archive instead of `archive`.
     pub(crate) endless_archive: bool,
     /// Promise a long archive, send a little and break the connection.
@@ -48,6 +50,9 @@ pub(crate) async fn start(files: Files) -> FeedServer {
 
 async fn small(State(files): State<Shared>, Path(name): Path<String>) -> Response {
     let files = files.lock().unwrap().clone();
+    if files.missing_manifest {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     match name.as_str() {
         "SHA256SUMS" => files.sums.into_response(),
         "SHA256SUMS.sig" => files.signature.into_response(),
@@ -124,6 +129,7 @@ pub(crate) fn release_of(
         sums,
         signature,
         archive,
+        missing_manifest: false,
         endless_archive: false,
         truncated_archive: false,
     }

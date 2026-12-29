@@ -97,3 +97,37 @@ test("status.error and store errors surface as the inline error", async () => {
   await wait(10);
   expect(controller.error()).toBe("release signature is not valid");
 });
+
+test("app check 404 does not surface an inline error", async () => {
+  const updater = createAppUpdater({
+    api: {
+      check: async () => {
+        throw new Error("https://example.test/latest.json: HTTP 404");
+      },
+      download: async () => undefined,
+      installOnQuit: async () => undefined,
+      installAndRestart: async () => undefined,
+    },
+  });
+  await updater.check();
+  const { store } = await boundUpdateStore(sampleStatus());
+  const controller = createUpdatesController({ store, app: updater });
+  expect(controller.error()).toBe(null);
+});
+
+test("app check 503 surfaces a short line without a URL", async () => {
+  const updater = createAppUpdater({
+    api: {
+      check: async () => {
+        throw new Error("https://example.test/latest.json: HTTP 503");
+      },
+      download: async () => undefined,
+      installOnQuit: async () => undefined,
+      installAndRestart: async () => undefined,
+    },
+  });
+  await updater.check();
+  const { store } = await boundUpdateStore(sampleStatus());
+  const controller = createUpdatesController({ store, app: updater });
+  expect(controller.error()).toBe("Could not check for updates: the server answered 503");
+});

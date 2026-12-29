@@ -49,14 +49,14 @@ impl UpdateService {
                     }
                     _ => None,
                 };
+                let banner =
+                    untrusted.or_else(|| Some(super::check_message::check_banner_message(&err)));
                 let now = self.now_secs();
                 self.update(|inner| {
                     inner.phase = before;
                     inner.failed_checks = inner.failed_checks.saturating_add(1);
                     inner.retry_at = Some(now + retry_delay(inner.failed_checks));
-                    if untrusted.is_some() {
-                        inner.error = untrusted;
-                    }
+                    inner.error = banner;
                 });
                 return Ok(self.status());
             }

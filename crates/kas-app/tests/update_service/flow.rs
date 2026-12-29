@@ -88,6 +88,42 @@ async fn feed_failure_keeps_the_previous_status() {
 }
 
 #[tokio::test]
+async fn a_missing_release_manifest_is_not_an_error() {
+    let fx = fixture().await;
+    fx.feed.offer(None);
+    let status = fx.service.check().await.unwrap();
+    assert_eq!(status.phase, UpdatePhase::Idle);
+    assert_eq!(status.available, None);
+    assert_eq!(status.error, None);
+    assert!(status.last_check_at.is_some());
+}
+
+#[tokio::test]
+async fn a_feed_error_shows_a_short_banner_message() {
+    let fx = fixture().await;
+    fx.feed
+        .fail_check_message("fetch the release files: HTTP 503");
+    let status = fx.service.check().await.unwrap();
+    assert_eq!(status.phase, UpdatePhase::Idle);
+    assert_eq!(
+        status.error.as_deref(),
+        Some("Could not check for updates: the server answered 503")
+    );
+}
+
+#[tokio::test]
+async fn a_network_feed_error_shows_a_short_banner_message() {
+    let fx = fixture().await;
+    fx.feed
+        .fail_check_message("fetch the release files: no internet connection");
+    let status = fx.service.check().await.unwrap();
+    assert_eq!(
+        status.error.as_deref(),
+        Some("Could not check for updates: no internet connection")
+    );
+}
+
+#[tokio::test]
 async fn an_untrusted_release_is_reported_and_keeps_the_phase() {
     let fx = fixture().await;
     fx.feed.reject_signature(true);
