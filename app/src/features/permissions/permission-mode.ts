@@ -32,10 +32,24 @@ const COPY: Readonly<Record<PermissionMode, Omit<PermissionModeOption, "value">>
 const ORDER: readonly PermissionMode[] = ["manual", "accept_edits", "auto"];
 
 /**
- * Ordered options for the permission-mode selector (Ask me → Full auto).
+ * Providers whose "Ask me" changes no files: they cannot ask before an edit, so KAS starts them
+ * in their read-only mode.
  */
-export const PERMISSION_MODE_OPTIONS: readonly PermissionModeOption[] =
-  ORDER.map((value) => ({ value, ...COPY[value] }));
+const READ_ONLY_MANUAL: Readonly<Record<string, string>> = {
+  cursor: "Read-only: Cursor cannot ask before each edit, so it changes no files",
+};
+
+/**
+ * Ordered options for the permission-mode selector (Ask me → Full auto), with the hints of the
+ * agent's provider.
+ */
+export function permissionModeOptions(provider?: string): readonly PermissionModeOption[] {
+  return ORDER.map((value) => ({
+    value,
+    label: COPY[value].label,
+    hint: permissionModeHint(value, provider),
+  }));
+}
 
 /** Label for a {@link PermissionMode}. */
 export function permissionModeLabel(mode: PermissionMode): string {
@@ -43,6 +57,7 @@ export function permissionModeLabel(mode: PermissionMode): string {
 }
 
 /** Short description for a {@link PermissionMode}. */
-export function permissionModeHint(mode: PermissionMode): string {
-  return COPY[mode].hint;
+export function permissionModeHint(mode: PermissionMode, provider?: string): string {
+  const readOnly = mode === "manual" && provider != null ? READ_ONLY_MANUAL[provider] : undefined;
+  return readOnly ?? COPY[mode].hint;
 }

@@ -2,9 +2,9 @@ import { expect, test } from "nsh/test";
 import type { PermissionMode } from "../../generated";
 import {
   DEFAULT_PERMISSION_MODE,
-  PERMISSION_MODE_OPTIONS,
   permissionModeHint,
   permissionModeLabel,
+  permissionModeOptions,
 } from "./permission-mode";
 
 const ALL_MODES: readonly PermissionMode[] = [
@@ -13,8 +13,8 @@ const ALL_MODES: readonly PermissionMode[] = [
   "auto",
 ];
 
-test("PERMISSION_MODE_OPTIONS lists every mode in Ask me → Full auto order", () => {
-  expect(PERMISSION_MODE_OPTIONS.map((o) => o.value)).toEqual([
+test("permissionModeOptions lists every mode in Ask me → Full auto order", () => {
+  expect(permissionModeOptions().map((o) => o.value)).toEqual([
     "manual",
     "accept_edits",
     "auto",
@@ -35,4 +35,12 @@ test("permissionModeHint covers every PermissionMode", () => {
   for (const mode of ALL_MODES) {
     expect(permissionModeHint(mode).length).toBeGreaterThan(0);
   }
+});
+
+test("Ask me on a Cursor agent says it only reads; other providers keep their text", () => {
+  const manual = (provider: string): string => permissionModeOptions(provider)[0]!.hint;
+  expect(manual("cursor")).toContain("changes no files");
+  expect(manual("claude")).toBe("Every tool call waits for your answer in Needs you");
+  expect(manual("opencode")).toBe(manual("claude"));
+  expect(permissionModeHint("accept_edits", "cursor")).toBe(permissionModeHint("accept_edits"));
 });

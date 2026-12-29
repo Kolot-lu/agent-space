@@ -1,6 +1,6 @@
 import { effect, computed } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Agent, PermissionMode, ProviderInfo } from "../../generated";
+import type { Agent, PermissionMode, ProjectId, ProviderInfo } from "../../generated";
 import {
   DEFAULT_PERMISSION_MODE,
   PermissionModeSelect,
@@ -8,6 +8,7 @@ import {
 } from "../permissions";
 import { createModelCatalog } from "../settings/model-catalog";
 import { isTerminalAgentStatus } from "./agent-actions";
+import { createCoordinatorProvider } from "./coordinator-provider";
 import { contextMeter, type ContextMeter } from "./context-meter";
 import { ContextMeterChip } from "./context-meter-chip";
 import { ModelChips } from "./model-chips";
@@ -18,6 +19,8 @@ export type ComposerToolbarProps = {
   readonly client?: DaemonClient;
   readonly providers?: readonly ProviderInfo[];
   readonly disabled?: boolean;
+  /** Before the agent exists: the project, to know which provider it will run on. */
+  readonly projectId?: ProjectId;
   /** Mode picked before the agent exists, and where to keep it. */
   readonly pendingMode?: PermissionMode;
   readonly onPendingMode?: (mode: PermissionMode) => void;
@@ -38,6 +41,10 @@ export function ComposerToolbar(props: ComposerToolbarProps) {
       void catalog.loadModels(id).catch(() => undefined);
     }
   });
+  const nextProvider = createCoordinatorProvider(
+    () => (props.agent == null ? props.client : undefined),
+    () => props.projectId,
+  );
   const mode = (): PermissionMode =>
     props.agent?.permission_mode ?? props.pendingMode ?? DEFAULT_PERMISSION_MODE;
   const showMode = () =>
@@ -84,6 +91,7 @@ export function ComposerToolbar(props: ComposerToolbarProps) {
         <PermissionModeSelect
           variant="chip"
           testID="composer-permission-mode"
+          provider={props.agent?.model.provider ?? nextProvider()}
           value={mode()}
           onChange={changeMode}
           disabled={props.disabled === true || (props.agent != null && props.client == null)}

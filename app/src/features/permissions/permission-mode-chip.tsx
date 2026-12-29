@@ -1,6 +1,6 @@
 import type { PermissionMode } from "../../generated";
 import { ChipMenu, ComposerChip } from "../../ui";
-import { PERMISSION_MODE_OPTIONS, permissionModeHint, permissionModeLabel } from "./permission-mode";
+import { permissionModeHint, permissionModeLabel, permissionModeOptions } from "./permission-mode";
 
 export type PermissionModeChipProps = {
   readonly value: PermissionMode;
@@ -9,6 +9,8 @@ export type PermissionModeChipProps = {
   readonly busy?: boolean;
   readonly error?: string | null;
   readonly testID: string;
+  /** The agent's provider: some hints differ by it. */
+  readonly provider?: string;
 };
 
 /**
@@ -19,7 +21,7 @@ export function PermissionModeChip(props: PermissionModeChipProps) {
   return (
     <ChipMenu
       testID={props.testID}
-      options={PERMISSION_MODE_OPTIONS}
+      options={permissionModeOptions(props.provider)}
       value={props.value}
       onPick={(mode) => props.onChange(mode as PermissionMode)}
       disabled={props.disabled}
@@ -31,7 +33,7 @@ export function PermissionModeChip(props: PermissionModeChipProps) {
           icon="shield"
           label={permissionModeLabel(props.value)}
           accessibilityLabel={`Permission mode: ${permissionModeLabel(props.value)}`}
-          tooltip={permissionModeHint(props.value)}
+          tooltip={permissionModeHint(props.value, props.provider)}
           expanded={open}
           disabled={props.disabled}
           busy={props.busy}

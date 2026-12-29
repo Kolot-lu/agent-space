@@ -60,6 +60,7 @@ them); keyword search works.
   supported CLI for you and guide the sign-in; `kas doctor` prints what it finds.
   Claude Code also needs the `claude-agent-acp` adapter; KAS downloads it for you (in the
   app, or with `kas provider install claude`). One on your `PATH` is used instead.
+  Cursor cannot ask before each edit, so a Cursor agent set to "Ask me" only reads.
 - Linux: the desktop app needs the GTK 4 and WebKitGTK 6 runtime libraries.
 
 Releases are stable-only: pre-releases are not published and the updater never offers

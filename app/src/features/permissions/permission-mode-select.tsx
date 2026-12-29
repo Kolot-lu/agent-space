@@ -1,7 +1,7 @@
 import { Text, View } from "nsh";
 import type { PermissionMode } from "../../generated";
 import { SegmentedControl } from "../../ui";
-import { PERMISSION_MODE_OPTIONS } from "./permission-mode";
+import { permissionModeOptions } from "./permission-mode";
 import { PermissionModeChip, type PermissionModeChipProps } from "./permission-mode-chip";
 
 export type PermissionModeSelectProps = Omit<PermissionModeChipProps, "testID"> & {
@@ -24,13 +24,14 @@ export function PermissionModeSelect(props: PermissionModeSelectProps) {
         disabled={props.disabled}
         busy={props.busy}
         error={props.error}
+        provider={props.provider}
       />
     );
   }
   return (
     <View class="gap-1 self-start" testID={testID}>
       <SegmentedControl
-        options={PERMISSION_MODE_OPTIONS}
+        options={permissionModeOptions(props.provider)}
         value={props.value}
         onChange={props.onChange}
         disabled={props.disabled}

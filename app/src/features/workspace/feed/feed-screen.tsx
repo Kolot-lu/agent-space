@@ -281,6 +281,7 @@ export function FeedScreen(props: FeedScreenProps) {
           toolbar={
             <ComposerToolbar
               agent={props.coordinator ?? undefined}
+              projectId={props.project.id}
               client={props.client}
               providers={props.providers}
               disabled={isSending()}

@@ -19,8 +19,8 @@ export { PermissionBar, type PermissionBarProps } from "./permission-bar";
 export { NeedsYouInbox, type NeedsYouInboxProps } from "./needs-you-inbox";
 export {
   DEFAULT_PERMISSION_MODE,
-  PERMISSION_MODE_OPTIONS,
   permissionModeHint,
+  permissionModeOptions,
   permissionModeLabel,
   type PermissionModeOption,
 } from "./permission-mode";

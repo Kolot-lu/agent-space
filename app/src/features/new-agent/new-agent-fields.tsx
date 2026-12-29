@@ -81,6 +81,7 @@ export function NewAgentFields(props: NewAgentFieldsProps) {
       </If>
       <PermissionModeSelect
         testID="new-agent-permission"
+        provider={props.model?.provider}
         value={props.permissionMode}
         onChange={props.onPermissionModeChange}
         disabled={props.disabled}
