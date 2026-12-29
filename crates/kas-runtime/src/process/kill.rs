@@ -171,7 +171,7 @@ fn group_signal_args(signal: &str, pgid: u32) -> [String; 4] {
 }
 
 #[cfg(unix)]
-async fn signal_group(pid: u32, signal: &str) -> Result<(), RuntimeError> {
+pub(crate) async fn signal_group(pid: u32, signal: &str) -> Result<(), RuntimeError> {
     let status = null_status("kill", &group_signal_args(signal, pid))
         .await
         .map_err(|source| RuntimeError::io(format!("kill -s {signal} -- -{pid}"), source))?;

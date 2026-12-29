@@ -37,10 +37,12 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
     let exe = std::env::current_exe().context("find the running executable")?;
     let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
     args.push(DETACHED_FLAG.into());
+    let path = tool_path(&mut args).await;
+    let envs: Vec<(&str, &str)> = path.iter().map(|path| ("PATH", path.as_str())).collect();
     let log = background_log(data_dir);
     let spec = DetachedSpec {
         args: &args,
-        envs: &[],
+        envs: &envs,
         log: Some(&log),
     };
     let mut child = spawn_detached(&exe, &spec).context("start the background daemon")?;
@@ -53,6 +55,31 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
         log.display()
     );
     Ok(())
+}
+
+/// The PATH for the background daemon: an app opened from Finder, the Dock or a desktop launcher
+/// has only the system's short one. A failure is passed on so that it lands in the daemon's log.
+#[cfg(unix)]
+async fn tool_path(args: &mut Vec<OsString>) -> Option<String> {
+    let current = std::env::var_os("PATH");
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let found = kas_runtime::login_path(
+        std::env::var_os("SHELL").map(PathBuf::from),
+        current.as_deref(),
+        home.as_deref(),
+        kas_runtime::LOGIN_PATH_TIMEOUT,
+    )
+    .await;
+    if let Some(warning) = found.warning {
+        args.extend(["--path-note".into(), warning.into()]);
+    }
+    found.path.into_string().ok()
+}
+
+/// Windows apps get the user's PATH from the system.
+#[cfg(not(unix))]
+async fn tool_path(_args: &mut Vec<OsString>) -> Option<String> {
+    None
 }
 
 async fn wait_until_listening(

@@ -164,6 +164,9 @@ pub struct ServeArgs {
     /// Also append the log to this file (next to stderr).
     #[arg(long)]
     pub log_file: Option<PathBuf>,
+    /// Set on the background copy when the login shell's PATH could not be read.
+    #[arg(long, hide = true)]
+    pub path_note: Option<String>,
     /// How the daemon was started.
     #[command(flatten)]
     pub mode: ServeMode,

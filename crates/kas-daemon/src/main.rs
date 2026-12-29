@@ -206,6 +206,17 @@ async fn update(args: UpdateArgs) -> ExitCode {
     .await
 }
 
+/// Says which PATH the daemon looks up tools in and hands to agents and commands.
+fn log_tool_path(note: Option<&str>) {
+    if let Some(note) = note {
+        tracing::warn!(
+            "could not read the login shell's PATH: {note}; added the usual tool folders instead"
+        );
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    tracing::info!(path = %path.to_string_lossy(), "PATH for tools, agents and commands");
+}
+
 async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
     // Checked first: a wrong value must not migrate data or start a background daemon.
     let secrets_backend = SecretsBackend::from_env()?;
@@ -220,6 +231,7 @@ async fn serve(args: ServeArgs, local_offset: UtcOffset) -> anyhow::Result<()> {
         return launch_background(&data_dir, args.bind).await;
     }
     let started_by = args.mode.started_by();
+    log_tool_path(args.path_note.as_deref());
     let iroh = args
         .iroh
         .then(|| IrohSettings::new(args.iroh_relay.as_deref(), args.iroh_no_default_relays))
