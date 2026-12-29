@@ -141,6 +141,16 @@ listed in `SHA256SUMS`.
 **Windows (SmartScreen).** In the "Windows protected your PC" dialog click
 **More info**, then **Run anyway**.
 
+### macOS asks for access to folders
+
+The agent CLIs (Claude Code, Cursor Agent and others) and the MCP servers in your own
+configuration run as children of the app, so macOS shows their requests under the app's
+name. In the first minutes you may see prompts such as "Kolot Agent Space would like to
+access files in your Documents folder" or "on a network volume". The app does not need
+them. Allow only the folders your projects live in. Denying a prompt is safe; at worst an
+agent cannot read that folder. You can change your answers later in
+**System Settings → Privacy & Security → Files and Folders**.
+
 ## Run on a server or VPS (no desktop app)
 
 The daemon and the agents run on the server and keep working when your computer is off.
