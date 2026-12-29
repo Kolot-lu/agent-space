@@ -3,7 +3,7 @@
 use super::super::busy_job::BusyJobPorts;
 use super::super::classify;
 use crate::AppResult;
-use crate::ports::ProviderSetupState;
+use crate::ports::{ProviderSetupState, SetupFix};
 use kas_domain::SecretKey;
 use std::time::{Duration, Instant};
 
@@ -90,6 +90,6 @@ impl SignInPollTask {
             .ports
             .take_previous()
             .unwrap_or_else(|| self.previous.clone());
-        self.ports.finish_problem(status, message);
+        self.ports.finish_problem(status, message, SetupFix::SignIn);
     }
 }

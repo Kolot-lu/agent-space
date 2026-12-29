@@ -41,6 +41,7 @@ export const SAMPLE_SETUP_STATUSES: Readonly<Record<string, ProviderSetupStatus>
   problem: base("claude", "problem", {
     problem: {
       message: "Your Claude Code session ended. Agents using it are paused until you sign in again.",
+      fix: "sign_in",
       fix_command: "claude /login",
     },
   }),

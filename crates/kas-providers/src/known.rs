@@ -84,6 +84,12 @@ pub(crate) const FAKE_PROVIDER: KnownProvider = KnownProvider {
     availability: ProviderAvailability::Available,
 };
 
+/// Name shown for `id`; the id itself when the catalog does not know it.
+#[must_use]
+pub(crate) fn display_name(id: &str) -> &str {
+    lookup(id).map_or(id, |known| known.display_name)
+}
+
 /// Whether `provider` is in the catalog as planned (no launch profile yet).
 #[must_use]
 pub(crate) fn is_planned(provider: &ProviderId) -> bool {

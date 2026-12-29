@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import type { Event, InstallProgress, ProviderSetupStatus } from "../../generated";
 import { openedClient } from "../../api/fake-client";
 import { SAMPLE_SETUP_STATUSES } from "./samples";
+import { storeCardActions } from "./provider-lists";
 import { createProviderSetupStore } from "./store";
 
 function wait(ms: number): Promise<void> {
@@ -223,4 +224,26 @@ test("the next action clears the note", async () => {
   await store.update("claude");
   await store.remove("claude");
   expect(store.updateNotice()["claude"]).toBeUndefined();
+});
+
+test("the problem card's repair actions run the same store calls on every page", async () => {
+  for (const id of ["claude", "cursor"]) {
+    const problem: ProviderSetupStatus = {
+      provider: id,
+      state: "problem",
+      found: [],
+      problem: { message: "The program is missing", fix: "reinstall" },
+    };
+    for (const [action, expected] of [
+      ["onReinstall", ["provider_remove", "provider_install"]],
+      ["onRemove", ["provider_remove"]],
+      ["onUpdate", ["provider_update"]],
+    ] as const) {
+      const sent = await commandsOf([problem], async (store) => {
+        storeCardActions(store, id, () => undefined).repair[action]();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(types(sent), `${id} ${action}`).toEqual(expected);
+    }
+  }
 });

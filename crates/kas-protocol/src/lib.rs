@@ -65,7 +65,7 @@ pub use dto::{
     RulePairIssue, RuleScope, RuleSource, RuleView, SaveAsDto, SearchKind, SearchMode, SecretDto,
     SecretNameViewDto, SecretScopeDto, SecretUseDto, SecretUseOutcomeDto, SemanticModelInfo,
     SemanticSearchStatus, Sender, ServerKindDto, ServerStateDto, SettingsAutonomyDto,
-    SettingsSectionDto, SetupProblem, SignInProgress, SizeDurationsDto, SkillInputDto,
+    SettingsSectionDto, SetupFix, SetupProblem, SignInProgress, SizeDurationsDto, SkillInputDto,
     SkillSourceDto, SkillViewDto, SleepReason, SourceRef, StaleReason, StaleRule, StatsWindowDto,
     StopReason, StorageClass, StorageDisk, StorageItem, StorageItemKind, StorageReport, SystemLoad,
     SystemLoadSnapshot, Task, TaskBrief, TaskCancellation, TaskCheckpoints, TaskContextKind,

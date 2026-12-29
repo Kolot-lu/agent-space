@@ -80,7 +80,7 @@ export function ProviderCard(props: ProviderCardProps) {
           onReopen={props.onReopen}
           onCancelSignIn={props.onCancelSignIn}
           onManage={props.onManage}
-          onFix={props.onFix}
+          repair={props.repair}
           settings={props.settings}
           writeClipboard={props.writeClipboard}
           testID={testID}

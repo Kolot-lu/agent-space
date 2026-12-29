@@ -145,7 +145,7 @@ pub use provider_install::{
 };
 pub use provider_setup::{
     AccountLabel, AdapterDownload, AuthMethod, BinarySource, InstallProgress, InstallStep,
-    ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SetupProblem,
+    ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SetupFix, SetupProblem,
     SignInProgress,
 };
 pub use questions::QuestionRepo;

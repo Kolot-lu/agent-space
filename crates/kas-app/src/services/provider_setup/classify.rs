@@ -5,7 +5,7 @@
 
 use super::path_is_app_managed;
 use crate::ports::{
-    AdapterDownload, AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus,
+    AdapterDownload, AuthMethod, BinarySource, ProviderSetupState, ProviderSetupStatus, SetupFix,
     SetupProblem,
 };
 use kas_domain::ProviderId;
@@ -42,9 +42,11 @@ fn need_adapter(status: &mut ProviderSetupStatus) {
             status.state = ProviderSetupState::Problem;
             status.checking = false;
             status.problem = Some(SetupProblem {
-                message: "KAS still has to download the adapter it starts Claude Code with."
-                    .to_owned(),
                 fix_command: Some("kas provider install claude".to_owned()),
+                ..SetupProblem::new(
+                    "KAS still has to download the adapter it starts Claude Code with.",
+                    SetupFix::Other,
+                )
             });
         }
         _ => return,
@@ -73,6 +75,13 @@ fn build(
     if observed.problem.is_some() {
         status.state = ProviderSetupState::Problem;
         status.auth = api_key_auth(has_api_key);
+        status.found = observed
+            .found
+            .iter()
+            .filter(|(candidate, _)| candidate != path)
+            .cloned()
+            .collect();
+        route_problem(&mut status);
         return status;
     }
     if has_api_key {
@@ -87,6 +96,29 @@ fn build(
     }
     status.state = ProviderSetupState::NeedsSignIn;
     status
+}
+
+/// Decides what fixes a program that is missing or does not start, from facts only: who owns
+/// the file and whether another copy was found. A program KAS manages is installed again; one
+/// the user installed is never overwritten, so a found copy is used or a KAS copy is installed.
+pub(super) fn route_problem(status: &mut ProviderSetupStatus) {
+    let Some(problem) = status.problem.as_mut() else {
+        return;
+    };
+    if !problem.fix.replaces_program() {
+        return;
+    }
+    let owned = status
+        .binary
+        .as_ref()
+        .is_some_and(|(_, source)| *source == BinarySource::AppManaged);
+    problem.fix = if owned {
+        SetupFix::Reinstall
+    } else if status.found.is_empty() {
+        SetupFix::InstallCopy
+    } else {
+        SetupFix::UseFound
+    };
 }
 
 fn unselected(

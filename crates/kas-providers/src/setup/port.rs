@@ -2,6 +2,7 @@
 
 use super::detect::{SearchRoots, detect_installs};
 use super::probe::{ProbeReport, ProcessSetupProbe};
+use crate::known;
 use crate::profiles::{AdapterLookup, setup_spec_for};
 use kas_app::{
     AppResult, AuthMethod, BinarySource, ProcessSpawner, ProviderSetup, ProviderSetupState,
@@ -56,10 +57,10 @@ impl ProfileProviderSetup {
         status: &mut ProviderSetupStatus,
     ) -> AppResult<()> {
         if !path.is_file() {
-            status.problem = Some(SetupProblem {
-                message: format!("binary not found at {}", path.display()),
-                fix_command: None,
-            });
+            status.problem = Some(SetupProblem::program_missing(
+                known::display_name(provider.as_str()),
+                path,
+            ));
             return Ok(());
         }
         let report = self.probe.probe(provider, path).await?;

@@ -4,9 +4,10 @@ mod poll;
 mod ports;
 
 use super::ProviderSetupService;
+use super::classify::route_problem;
 use super::install::{BusyKind, BusyReservation, cancel_busy, map_busy_slot, with_busy_slot};
 use super::status_overlay::signing_in_status;
-use crate::ports::{CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupProblem};
+use crate::ports::{CancelFlag, ProviderSetupState, ProviderSetupStatus, SetupFix, SetupProblem};
 use crate::services::lock;
 use crate::{AppError, AppResult};
 use kas_domain::ProviderId;
@@ -170,18 +171,44 @@ impl ProviderSetupService {
         mut previous: ProviderSetupStatus,
         err: &AppError,
     ) -> ProviderSetupStatus {
-        let problem = SetupProblem {
-            message: err.to_string(),
-            fix_command: fix_command_for(provider, err),
+        let problem = if program_could_not_start(err) {
+            let name = self.display_name(provider);
+            match previous.binary.as_ref() {
+                Some((path, _)) => SetupProblem::program_broken(&name, path),
+                None => SetupProblem::new(
+                    format!("The {name} program does not start."),
+                    SetupFix::Reinstall,
+                ),
+            }
+        } else {
+            SetupProblem {
+                fix_command: fix_command_for(provider, err),
+                ..SetupProblem::new(err.to_string(), SetupFix::SignIn)
+            }
         };
         previous.state = ProviderSetupState::Problem;
-        previous.problem = Some(problem.clone());
+        previous.problem = Some(problem);
+        route_problem(&mut previous);
         previous.install = None;
         previous.sign_in = None;
-        lock(&self.last_problems).insert(provider.as_str().to_owned(), problem);
+        if let Some(problem) = previous.problem.clone() {
+            lock(&self.last_problems).insert(provider.as_str().to_owned(), problem);
+        }
         self.publish(previous.clone());
         previous
     }
+}
+
+/// The login program was not there to start: the file is gone, so signing in again cannot help.
+fn program_could_not_start(err: &AppError) -> bool {
+    let message = err.to_string();
+    message.contains("spawn") && is_not_found(&message)
+}
+
+fn is_not_found(message: &str) -> bool {
+    message.contains("No such file or directory")
+        || message.contains("os error 2")
+        || message.contains("cannot find the file")
 }
 
 fn fix_command_for(provider: &ProviderId, err: &AppError) -> Option<String> {

@@ -7,7 +7,10 @@ const CHOSEN: ProviderSetupStatus = {
   provider: "claude",
   state: "problem",
   found: [],
-  problem: { message: "KAS still has to download the adapter it starts Claude Code with." },
+  problem: {
+    message: "KAS still has to download the adapter it starts Claude Code with.",
+    fix: "other",
+  },
   adapter_download: { bytes: 230_400_000 },
 };
 

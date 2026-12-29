@@ -49,7 +49,7 @@ pub use ports::{
     RUN_LOG_MAX_BYTES, RUN_LOG_MAX_PER_PROJECT, RUN_LOG_TAIL_BYTES, RepoDefaultBranch,
     RepoDetector, ReportRepo, ResourceBudget, ResourceView, RestoreOutcome, ReviewRepo, RunLogLine,
     RunLogSize, RunLogStore, RunLogWriter, RunningProcess, ScanSnapshot, ScannedNode, SecretRepo,
-    SecretStore, ServingAgents, SettingsRepo, SetupProblem, SignInProgress, SignInStart,
+    SecretStore, ServingAgents, SettingsRepo, SetupFix, SetupProblem, SignInProgress, SignInStart,
     SkillFiles, SkillText, SnapshotCheckout, StorageMarks, StorageScanner, StoredFile,
     StoredModelCatalog, StoredResources, StoredSettings, SyncOutcome, SystemLoad, SystemMonitor,
     TRUNCATED_MIDDLE_MARKER, TaskModelTokens, TaskRepo, Timestamp, ToolHealth, Unpack,

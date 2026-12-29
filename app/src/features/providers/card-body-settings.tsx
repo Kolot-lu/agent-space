@@ -1,6 +1,7 @@
-import { Text, View, signal } from "nsh";
+import { View, signal } from "nsh";
 import { Button } from "../../ui";
 import { ReadySummary } from "./card-body-ready";
+import { ConfirmBar, type Confirm } from "./confirm-bar";
 
 /** Management actions of a ready provider (Settings › Providers). */
 export type ProviderSettingsActions = {
@@ -19,23 +20,6 @@ export type SettingsReadyBodyProps = {
   readonly busy: boolean;
   readonly actions: ProviderSettingsActions;
   readonly testID: string;
-};
-
-type Confirm = "sign_out" | "reinstall" | "remove";
-
-const CONFIRM_COPY: Record<Confirm, { readonly text: (name: string) => string; readonly label: string }> = {
-  sign_out: {
-    text: (name) => `Sign out of ${name}? Agents using it pause until you sign in again.`,
-    label: "Sign out",
-  },
-  reinstall: {
-    text: (name) => `Reinstall ${name}? The app-managed copy is replaced; your sign-in stays.`,
-    label: "Reinstall",
-  },
-  remove: {
-    text: (name) => `Remove ${name} from this computer? You can install it again later.`,
-    label: "Remove",
-  },
 };
 
 /** `ready` card body, settings variant: account, models, version and management actions. */
@@ -61,27 +45,13 @@ export function SettingsReadyBody(props: SettingsReadyBodyProps) {
       />
 
       <If when={confirm() != null}>
-        <View testID={`${props.testID}-confirm`} class="gap-2">
-          <Text class="text-[13px] leading-[18px] text-foreground">
-            {confirm() != null ? CONFIRM_COPY[confirm()!].text(props.name) : ""}
-          </Text>
-          <View class="flex-row gap-1.5">
-            <Button
-              label={confirm() != null ? CONFIRM_COPY[confirm()!].label : ""}
-              size="sm"
-              variant={confirm() === "sign_out" ? "default" : "danger"}
-              testID={`${props.testID}-confirm-yes`}
-              onPress={() => run(confirm()!)}
-            />
-            <Button
-              label="Cancel"
-              size="sm"
-              variant="ghost"
-              testID={`${props.testID}-confirm-no`}
-              onPress={() => confirm.set(null)}
-            />
-          </View>
-        </View>
+        <ConfirmBar
+          kind={confirm() ?? "remove"}
+          name={props.name}
+          onYes={() => run(confirm() ?? "remove")}
+          onNo={() => confirm.set(null)}
+          testID={props.testID}
+        />
       </If>
 
       <If when={confirm() == null}>

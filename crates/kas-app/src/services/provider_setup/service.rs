@@ -262,6 +262,14 @@ impl ProviderSetupService {
         *lock(&self.adapter_bytes) = download.bytes;
     }
 
+    pub(super) fn display_name(&self, provider: &ProviderId) -> String {
+        self.connector
+            .providers()
+            .into_iter()
+            .find(|info| &info.id == provider)
+            .map_or_else(|| provider.to_string(), |info| info.display_name)
+    }
+
     pub(super) fn ensure_available(&self, provider: &ProviderId) -> AppResult<()> {
         match self
             .connector
@@ -317,6 +325,14 @@ impl ProviderSetupService {
         if status.state == ProviderSetupState::Ready
             || status.state == ProviderSetupState::Installing
             || status.state == ProviderSetupState::SigningIn
+        {
+            return;
+        }
+        // A program that is not there outranks an older failure: reinstalling is the way out.
+        if status
+            .problem
+            .as_ref()
+            .is_some_and(|problem| problem.fix.replaces_program())
         {
             return;
         }

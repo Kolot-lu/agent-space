@@ -2,9 +2,10 @@
 
 use super::auth::{parse_provider_auth, status_args, status_fix_command};
 use crate::cli::{Caller, log_start};
+use crate::known;
 use crate::process::STATUS_PROBE_TIMEOUT;
 use crate::profiles::probe_version;
-use kas_app::{AccountLabel, AppResult, ProcessSpawner, ProcessSpec, SetupProblem};
+use kas_app::{AccountLabel, AppResult, ProcessSpawner, ProcessSpec, SetupFix, SetupProblem};
 use kas_domain::ProviderId;
 use std::path::Path;
 use std::sync::Arc;
@@ -54,17 +55,22 @@ impl ProcessSetupProbe {
                 version,
                 logged_in: false,
                 account: None,
-                problem: Some(problem(
-                    format!("could not run `{provider_name}` status"),
-                    status_fix_command(provider),
+                problem: Some(SetupProblem::program_broken(
+                    known::display_name(provider_name),
+                    binary,
                 )),
             });
         };
-        Ok(report_from_status(provider, version, &output.text))
+        Ok(report_from_status(provider, binary, version, &output.text))
     }
 }
 
-fn report_from_status(provider: &ProviderId, version: Option<String>, text: &str) -> ProbeReport {
+fn report_from_status(
+    provider: &ProviderId,
+    binary: &Path,
+    version: Option<String>,
+    text: &str,
+) -> ProbeReport {
     let provider_name = provider.as_str();
     match parse_provider_auth(provider, text) {
         Some(auth) => ProbeReport {
@@ -72,6 +78,16 @@ fn report_from_status(provider: &ProviderId, version: Option<String>, text: &str
             logged_in: auth.logged_in,
             account: auth.account,
             problem: None,
+        },
+        // Neither the version nor the status can be read: the program itself is broken.
+        None if version.is_none() => ProbeReport {
+            version,
+            logged_in: false,
+            account: None,
+            problem: Some(SetupProblem::program_broken(
+                known::display_name(provider_name),
+                binary,
+            )),
         },
         None => ProbeReport {
             version,
@@ -87,7 +103,7 @@ fn report_from_status(provider: &ProviderId, version: Option<String>, text: &str
 
 fn problem(message: String, fix_command: Option<String>) -> SetupProblem {
     SetupProblem {
-        message,
         fix_command,
+        ..SetupProblem::new(message, SetupFix::Other)
     }
 }

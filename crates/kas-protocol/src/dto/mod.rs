@@ -117,7 +117,8 @@ pub use project::{
 };
 pub use provider_setup::{
     AccountLabel, AdapterDownload, AuthMethod, BinarySource, InstallProgress, InstallStep,
-    ProviderBinary, ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
+    ProviderBinary, ProviderSetupState, ProviderSetupStatus, SetupFix, SetupProblem,
+    SignInProgress,
 };
 pub use questions::{
     AnswerSourceDto, QuestionAnswerDto, QuestionDto, QuestionOptionDto, QuestionStatusDto,

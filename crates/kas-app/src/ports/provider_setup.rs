@@ -2,7 +2,7 @@
 
 use crate::AppResult;
 use kas_domain::{ProviderId, SecretKey, SecretValue};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Card state for a provider setup snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,13 +81,76 @@ pub struct AccountLabel {
     pub plan: Option<String>,
 }
 
+/// What the user can do about a [`SetupProblem`]. Decided by the daemon so the app never has to
+/// guess it from the message.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SetupFix {
+    /// The program runs but the account must sign in again.
+    SignIn,
+    /// The program is missing or does not start, and KAS manages it: install it again.
+    Reinstall,
+    /// The program is missing or does not start, and the user installed it: install a KAS copy
+    /// beside it. Their own folder is not touched.
+    InstallCopy,
+    /// The program is missing or does not start, and another copy was found: use that one.
+    UseFound,
+    /// The last install or update did not finish; try it again.
+    InstallFailed,
+    /// Nothing the app can do directly; the message explains.
+    #[default]
+    Other,
+}
+
 /// A probe failure the UI can show, plus an optional command to copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetupProblem {
     /// Human-readable failure. Must not contain secrets.
     pub message: String,
+    /// What the user can do about it.
+    pub fix: SetupFix,
     /// Optional shell command that may fix the problem.
     pub fix_command: Option<String>,
+}
+
+impl SetupFix {
+    /// Whether the program itself has to be replaced, whatever the way to do it.
+    #[must_use]
+    pub fn replaces_program(self) -> bool {
+        matches!(self, Self::Reinstall | Self::InstallCopy | Self::UseFound)
+    }
+}
+
+impl SetupProblem {
+    /// A problem with no command to copy.
+    #[must_use]
+    pub fn new(message: impl Into<String>, fix: SetupFix) -> Self {
+        Self {
+            message: message.into(),
+            fix,
+            fix_command: None,
+        }
+    }
+
+    /// The chosen program is not where it was saved. Setup routes the fix by who owns the file.
+    #[must_use]
+    pub fn program_missing(display_name: &str, path: &Path) -> Self {
+        Self::new(
+            format!("The {display_name} program is missing: {}", path.display()),
+            SetupFix::Reinstall,
+        )
+    }
+
+    /// The program is there but does not start. Setup routes the fix by who owns the file.
+    #[must_use]
+    pub fn program_broken(display_name: &str, path: &Path) -> Self {
+        Self::new(
+            format!(
+                "The {display_name} program does not start: {}",
+                path.display()
+            ),
+            SetupFix::Reinstall,
+        )
+    }
 }
 
 /// Setup snapshot for one provider.

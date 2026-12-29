@@ -3,11 +3,13 @@
 use kas_app::{
     AccountLabel as AppAccount, AuthMethod as AppAuth, BinarySource as AppSource,
     InstallProgress as AppProgress, InstallStep as AppStep, ProviderSetupState as AppState,
-    ProviderSetupStatus as AppStatus, SetupProblem as AppProblem, SignInProgress as AppSignIn,
+    ProviderSetupStatus as AppStatus, SetupFix as AppFix, SetupProblem as AppProblem,
+    SignInProgress as AppSignIn,
 };
 use kas_protocol::{
     AccountLabel, AdapterDownload, AuthMethod, BinarySource, InstallProgress, InstallStep,
-    ProviderBinary, ProviderSetupState, ProviderSetupStatus, SetupProblem, SignInProgress,
+    ProviderBinary, ProviderSetupState, ProviderSetupStatus, SetupFix, SetupProblem,
+    SignInProgress,
 };
 
 /// Maps a setup snapshot. Paths become strings. The API key is not part of the snapshot.
@@ -102,6 +104,14 @@ fn account_label(label: &AppAccount) -> AccountLabel {
 fn setup_problem(problem: &AppProblem) -> SetupProblem {
     SetupProblem {
         message: problem.message.clone(),
+        fix: match problem.fix {
+            AppFix::SignIn => SetupFix::SignIn,
+            AppFix::Reinstall => SetupFix::Reinstall,
+            AppFix::InstallCopy => SetupFix::InstallCopy,
+            AppFix::UseFound => SetupFix::UseFound,
+            AppFix::InstallFailed => SetupFix::InstallFailed,
+            AppFix::Other => SetupFix::Other,
+        },
         fix_command: problem.fix_command.clone(),
     }
 }

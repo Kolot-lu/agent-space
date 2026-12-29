@@ -5,7 +5,7 @@ use super::{ADAPTER_ONLY_DIR, ActiveInstall, download_adapter};
 use crate::events::AppEvent;
 use crate::ports::{
     ArtifactFetcher, BinarySource, InstallPlan, InstallProgress, ProviderSetupState,
-    ProviderSetupStatus,
+    ProviderSetupStatus, SetupFix,
 };
 use crate::services::lock;
 use crate::services::provider_setup::busy_job::BusyJobPorts;
@@ -247,7 +247,8 @@ impl InstallTask {
         let status = previous.unwrap_or_else(|| {
             ProviderSetupStatus::empty(self.ports.provider.clone(), ProviderSetupState::Problem)
         });
-        self.ports.finish_problem(status, message);
+        self.ports
+            .finish_problem(status, message, SetupFix::InstallFailed);
     }
 }
 

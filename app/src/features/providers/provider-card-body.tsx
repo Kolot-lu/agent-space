@@ -7,6 +7,7 @@ import {
   NotInstalledBody,
 } from "./card-body-install";
 import { ProblemBody } from "./card-body-problem";
+import type { ProblemRepairActions } from "./card-body-problem-actions";
 import { SettingsReadyBody, type ProviderSettingsActions } from "./card-body-settings";
 import { ReadyBody } from "./card-body-ready";
 import { NeedsSignInBody, SigningInBody } from "./card-body-sign-in";
@@ -24,7 +25,8 @@ export type ProviderCardBodyProps = {
   readonly onReopen?: () => void;
   readonly onCancelSignIn?: () => void;
   readonly onManage?: () => void;
-  readonly onFix?: () => void;
+  /** Ways out of a problem card; the same on every page. */
+  readonly repair?: ProblemRepairActions;
   /** Settings variant: management actions replace Manage on a ready card. */
   readonly settings?: ProviderSettingsActions;
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
@@ -121,9 +123,17 @@ export function ProviderCardBody(props: ProviderCardBodyProps) {
         <ProblemBody
           name={meta.displayName}
           message={status.problem?.message ?? "Something went wrong."}
+          fix={status.problem?.fix}
           fixCommand={status.problem?.fix_command}
+          found={status.found.map((row) => row.path)}
+          binary={status.binary ?? undefined}
           busy={busy}
-          onFix={props.onFix}
+          actions={{
+            onSignIn: props.onSignIn,
+            onInstall: props.onInstall,
+            onUseBinary: props.onUseBinary,
+            repair: props.repair,
+          }}
           writeClipboard={props.writeClipboard}
           testID={props.testID}
         />

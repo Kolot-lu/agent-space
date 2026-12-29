@@ -65,6 +65,10 @@ export function storeCardActions(
     onApiKey,
     onReopen: () => void store.signInReopen(id),
     onCancelSignIn: () => void store.signInCancel(id),
-    onFix: () => void store.signIn(id),
+    repair: {
+      onUpdate: () => void store.update(id),
+      onReinstall: () => void store.reinstall(id),
+      onRemove: () => void store.remove(id),
+    },
   };
 }

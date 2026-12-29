@@ -6,6 +6,7 @@ mod common;
 mod cursor_profile;
 mod fake_session;
 mod limit_classify;
+mod missing_program;
 mod model_discovery;
 mod no_direct_spawn;
 mod opencode_profile;

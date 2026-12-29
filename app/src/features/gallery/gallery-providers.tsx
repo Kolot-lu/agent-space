@@ -92,7 +92,7 @@ export function GalleryProviderCardsSection() {
                 onReopen={() => undefined}
                 onCancelSignIn={() => undefined}
                 onManage={() => undefined}
-                onFix={() => undefined}
+                repair={{}}
               />
             </View>
           )}

@@ -101,11 +101,34 @@ pub struct AccountLabel {
     pub plan: Option<String>,
 }
 
+/// What the user can do about a [`SetupProblem`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SetupFix {
+    /// The program runs but the account must sign in again.
+    SignIn,
+    /// The program is missing or does not start, and KAS manages it: install it again.
+    Reinstall,
+    /// The program is missing or does not start, and the user installed it: install a KAS copy
+    /// beside it.
+    InstallCopy,
+    /// The program is missing or does not start, and another copy was found: use that one.
+    UseFound,
+    /// The last install or update did not finish; try it again.
+    InstallFailed,
+    /// Nothing the app can do directly; the message explains.
+    #[default]
+    Other,
+}
+
 /// A probe failure and an optional command to copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SetupProblem {
     /// Human-readable failure. Must not contain secrets.
     pub message: String,
+    /// What the user can do about it.
+    #[serde(default)]
+    pub fix: SetupFix,
     /// Optional shell command that may fix the problem.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

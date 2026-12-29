@@ -342,6 +342,7 @@ export * from "./SessionPolicy";
 export * from "./SessionSlots";
 export * from "./SettingsAutonomyDto";
 export * from "./SettingsSectionDto";
+export * from "./SetupFix";
 export * from "./SetupProblem";
 export * from "./SignInProgress";
 export * from "./SizeDurationsDto";

@@ -9,7 +9,8 @@ pub(crate) use kas_app::testing::{
 };
 pub(crate) use kas_app::{
     AccountLabel, AppError, AppEvent, AuthMethod, BinarySource, InstallPlan, ProviderAuthPorts,
-    ProviderSetupService, ProviderSetupState, SecretStore, SettingsRepo, SignInProgress,
+    ProviderSetupService, ProviderSetupState, SecretStore, SettingsRepo, SetupFix, SetupProblem,
+    SignInProgress,
 };
 pub(crate) use kas_domain::{ProviderId, SecretKey, SecretValue};
 use std::path::PathBuf;
@@ -149,6 +150,8 @@ pub(crate) async fn wait_until(
 mod api_key;
 #[path = "provider_setup/concurrency.rs"]
 mod concurrency;
+#[path = "provider_setup/fix_kind.rs"]
+mod fix_kind;
 #[path = "provider_setup/install.rs"]
 mod install;
 #[path = "provider_setup/sign_in.rs"]

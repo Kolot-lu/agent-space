@@ -5,7 +5,7 @@ use super::shared_probe::ProviderChanges;
 use crate::events::{AppEvent, EventBus};
 use crate::ports::{
     CancelFlag, ProviderSetup, ProviderSetupState, ProviderSetupStatus, SecretStore, SettingsRepo,
-    SetupProblem,
+    SetupFix, SetupProblem,
 };
 use crate::services::lock;
 use kas_domain::ProviderId;
@@ -45,11 +45,13 @@ impl BusyJobPorts {
             .publish(AppEvent::ProviderStateChanged { status });
     }
 
-    pub(super) fn finish_problem(&self, mut status: ProviderSetupStatus, message: String) {
-        let problem = SetupProblem {
-            message,
-            fix_command: None,
-        };
+    pub(super) fn finish_problem(
+        &self,
+        mut status: ProviderSetupStatus,
+        message: String,
+        fix: SetupFix,
+    ) {
+        let problem = SetupProblem::new(message, fix);
         status.state = ProviderSetupState::Problem;
         status.problem = Some(problem.clone());
         status.install = None;

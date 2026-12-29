@@ -53,8 +53,8 @@ async fn state_mapping_table() {
 
     fixture.setup.set_logged_in(false, None);
     fixture.setup.set_problem(Some(kas_app::SetupProblem {
-        message: "could not read auth status".into(),
         fix_command: Some("claude auth status".into()),
+        ..kas_app::SetupProblem::new("could not read auth status", kas_app::SetupFix::Other)
     }));
     let problem = fixture.service.status(&claude).await.expect("problem");
     assert_eq!(problem.state, ProviderSetupState::Problem);
