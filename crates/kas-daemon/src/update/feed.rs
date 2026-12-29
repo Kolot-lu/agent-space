@@ -115,7 +115,11 @@ impl HttpReleaseFeed {
             .await
             .map_err(io("create"))?;
         let (mut done, mut reported) = (0_u64, 0_u64);
-        while let Some(chunk) = response.chunk().await.map_err(|err| net_err("download", err))? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|err| net_err("download", err))?
+        {
             done += chunk.len() as u64;
             if done > MAX_ARCHIVE_BYTES {
                 return Err(AppError::Runtime("the update archive is too large".into()));
