@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A coordinator plans the work and starts workers that message each other through the app.
 - Find, install (Claude Code, Cursor Agent) and sign in to a CLI from the app; `kas doctor` checks it.
 - KAS downloads the adapter it starts an installed Claude Code with: from the app, or with `kas provider install claude` on a server.
+- Update says when the newest version is already installed. A provider card with a problem names
+  the fix: reinstall a missing or broken CLI, install a KAS copy beside your own, or sign in again.
 
 #### Tasks and review
 
