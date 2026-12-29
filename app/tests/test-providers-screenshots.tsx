@@ -40,7 +40,6 @@ function ScreenshotBoard() {
                   onReopen={() => undefined}
                   onCancelSignIn={() => undefined}
                   onManage={() => undefined}
-                  onFix={() => undefined}
                 />
               </View>
             )}

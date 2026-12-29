@@ -243,7 +243,7 @@ test("the problem card's repair actions run the same store calls on every page",
         storeCardActions(store, id, () => undefined).repair[action]();
         await new Promise((resolve) => setTimeout(resolve, 20));
       });
-      expect(types(sent), `${id} ${action}`).toEqual(expected);
+      expect([id, action, types(sent)]).toEqual([id, action, expected]);
     }
   }
 });
