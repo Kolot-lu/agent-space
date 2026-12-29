@@ -8,6 +8,8 @@ use kas_domain::ProviderId;
 use std::path::PathBuf;
 
 const INSTALL_SCRIPT: &str = "https://cursor.com/install";
+/// The launcher script inside the unpacked archive.
+const ENTRY: &str = "dist-package/cursor-agent";
 const CURSOR_DOWNLOAD_HOST: &str = "https://downloads.cursor.com/";
 
 /// Builds the latest Cursor Agent install plan for `platform`.
@@ -29,7 +31,9 @@ pub(super) async fn plan_latest(
             unpack: Unpack::TarGz,
             dest: PathBuf::from("cursor-agent"),
         }],
-        entry: PathBuf::from("cursor-agent"),
+        // The archive has one top folder (Cursor's own installer strips it); the script
+        // stays next to its `node` inside it.
+        entry: PathBuf::from(ENTRY),
     };
     plan.validate()?;
     Ok(plan)
@@ -109,6 +113,24 @@ DOWNLOAD_URL="https://downloads.cursor.com/lab/2026.12.10-bbb5732/${OS}/${ARCH}/
             "https://downloads.cursor.com/lab/2026.12.10-bbb5732/darwin/arm64/agent-cli-package.tar.gz"
         );
         ensure_cursor_download_host(&url).expect("pinned host");
+    }
+
+    /// The archive has one top folder, which Cursor's own installer strips; KAS keeps it, so the
+    /// launcher script is found at `dist-package/cursor-agent`, next to its `node`.
+    #[tokio::test]
+    async fn the_entry_is_the_script_in_the_archive_top_folder() {
+        use super::plan_latest;
+        use kas_app::testing::FakeArtifactFetcher;
+        let fetcher = FakeArtifactFetcher::new();
+        fetcher.set_text("https://cursor.com/install", FIXTURE);
+        let plan = plan_latest(&fetcher, platform_for("macos", "aarch64"))
+            .await
+            .expect("plan");
+        assert_eq!(
+            plan.entry,
+            std::path::PathBuf::from("dist-package/cursor-agent")
+        );
+        assert_eq!(plan.artifacts.len(), 1);
     }
 
     #[test]

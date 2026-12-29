@@ -51,6 +51,10 @@ async fn spawn_fixture() -> SocketAddr {
             }),
         )
         .route(
+            "/cursor-package",
+            get(|| async { (StatusCode::OK, Bytes::from(cursor_package())) }),
+        )
+        .route(
             "/text/{name}",
             get(|Path(name): Path<String>| async move { format!("text-{name}") }),
         );
@@ -62,6 +66,26 @@ async fn spawn_fixture() -> SocketAddr {
         axum::serve(listener, app).await.expect("serve");
     });
     addr
+}
+
+/// An archive laid out like Cursor's agent package: one top folder with the script and `node`.
+fn cursor_package() -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut builder = tar::Builder::new(gz);
+    for name in [
+        "dist-package/cursor-agent",
+        "dist-package/node",
+        "dist-package/index.js",
+    ] {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(name.len() as u64);
+        header.set_mode(0o755);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, name, name.as_bytes())
+            .expect("append");
+    }
+    builder.into_inner().expect("tar").finish().expect("gzip")
 }
 
 fn good_digest() -> String {
@@ -130,6 +154,36 @@ async fn downloads_with_checksum_and_reports_progress() {
             .iter()
             .any(|sample| sample.step == InstallStep::Download && sample.done_bytes > 0)
     );
+}
+
+/// The top folder of an archive is kept, so a plan must name its entry inside it.
+#[tokio::test]
+async fn an_archive_keeps_its_top_folder() {
+    let addr = spawn_fixture().await;
+    let fetcher = HttpArtifactFetcher::new_localhost_http().expect("client");
+    let dir = tempfile::tempdir().expect("dir");
+    fetcher
+        .fetch(
+            &Artifact {
+                url: url(addr, "/cursor-package"),
+                size: None,
+                verify: Verify::HttpsOnly,
+                unpack: Unpack::TarGz,
+                dest: "cursor-agent".into(),
+            },
+            dir.path(),
+            &(|_: InstallProgress| {}),
+            &CancelFlag::new(),
+        )
+        .await
+        .expect("fetch");
+    let package = dir.path().join("dist-package");
+    assert!(package.join("cursor-agent").is_file());
+    assert!(
+        package.join("node").is_file(),
+        "the script stays next to its node"
+    );
+    assert!(!dir.path().join("cursor-agent").exists());
 }
 
 #[tokio::test]

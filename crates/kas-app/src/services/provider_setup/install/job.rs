@@ -56,6 +56,13 @@ impl InstallTask {
         if self.ports.cancel.is_cancelled() {
             return Err(InstallFailure::Cancelled);
         }
+        // A download that lacks the file to launch must not replace a working install.
+        if !self.staging_dir.join(&self.plan.entry).is_file() {
+            return Err(InstallFailure::Failed(format!(
+                "the download has no file {}",
+                self.version_dir.join(&self.plan.entry).display()
+            )));
+        }
         tokio::fs::write(
             self.staging_dir.join(DOWNLOADS_NOTE),
             downloads_note(&self.plan),

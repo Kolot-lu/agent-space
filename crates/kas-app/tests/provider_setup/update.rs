@@ -212,3 +212,97 @@ async fn a_failed_check_of_the_latest_version_is_reported() {
     assert!(err.to_string().contains("offline"), "{err}");
     assert_eq!(fixture.fetcher.fetched().len(), 2);
 }
+
+fn cursor_plan(version: &str, url: &str) -> InstallPlan {
+    let mut plan = plan_with(&provider("cursor"), version, &[url]);
+    plan.artifacts[0].dest = PathBuf::from("dist-package/cursor-agent");
+    plan.entry = PathBuf::from("dist-package/cursor-agent");
+    plan
+}
+
+#[tokio::test]
+async fn an_install_without_its_entry_fails_and_keeps_what_was_chosen() {
+    let fixture = fixture();
+    let cursor = provider("cursor");
+    let chosen = choose_binary(&fixture, &cursor).await;
+    let mut plan = cursor_plan("2026.1.1-abc", "c");
+    // The archive puts the script somewhere else than the plan says.
+    plan.entry = PathBuf::from("cursor-agent");
+    fixture.planner.set_plan(plan);
+
+    fixture.service.install(&cursor).await.expect("start");
+    let status = wait_until(&fixture, &cursor, |status| {
+        status.state == ProviderSetupState::Problem
+    })
+    .await;
+
+    let message = status.problem.expect("problem").message;
+    assert!(message.contains("cursor-agent"), "{message}");
+    assert_eq!(
+        fixture
+            .settings
+            .provider_binary(&cursor)
+            .await
+            .expect("read"),
+        Some(chosen)
+    );
+    assert!(
+        !fixture
+            .providers_root
+            .join("cursor")
+            .join("2026.1.1-abc")
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn an_install_that_left_the_script_in_a_folder_works() {
+    let fixture = fixture();
+    let cursor = installed(&fixture, cursor_plan("2026.1.1-abc", "c")).await;
+    let entry = fixture
+        .providers_root
+        .join("cursor")
+        .join("2026.1.1-abc")
+        .join("dist-package")
+        .join("cursor-agent");
+    assert!(entry.is_file());
+    assert_eq!(
+        fixture
+            .settings
+            .provider_binary(&cursor)
+            .await
+            .expect("read"),
+        Some(entry)
+    );
+}
+
+#[tokio::test]
+async fn update_repairs_an_install_that_points_at_a_missing_script() {
+    let fixture = fixture();
+    let cursor = provider("cursor");
+    // What an earlier release left: the files under the archive's top folder, the choice
+    // pointing at a script beside it that is not there.
+    let version = fixture.providers_root.join("cursor").join("2026.1.1-abc");
+    std::fs::create_dir_all(version.join("dist-package")).expect("dir");
+    std::fs::write(version.join("dist-package").join("cursor-agent"), b"x").expect("script");
+    fixture
+        .settings
+        .save_provider_binary(&cursor, &version.join("cursor-agent"))
+        .await
+        .expect("choose");
+    fixture.planner.set_plan(cursor_plan("2026.1.1-abc", "c"));
+
+    let status = fixture.service.update(&cursor).await.expect("update");
+    assert_eq!(status.state, ProviderSetupState::Installing);
+    settled(&fixture, &cursor).await;
+
+    assert_eq!(fixture.fetcher.fetched(), vec!["c"]);
+    assert_eq!(
+        fixture
+            .settings
+            .provider_binary(&cursor)
+            .await
+            .expect("read"),
+        Some(version.join("dist-package").join("cursor-agent"))
+    );
+}
