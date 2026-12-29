@@ -62,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Intel Macs have no semantic search (ONNX Runtime has no build for them); keyword search works.
 - Releases are not signed with an Apple or Windows certificate, so the system warns at first launch.
+- Tested by hand only on macOS (Apple Silicon) and an Ubuntu 24.04 server; the other builds pass
+  the automatic tests or are built by the release workflow, but nobody has tried them by hand yet.
 - Codex CLI is listed as coming soon.
 - Linux arm64 has the daemon only, and the Linux app needs GTK 4 and WebKitGTK 6.
 - Notifications come from the running app: none after it is closed, and on macOS only from a packaged app.

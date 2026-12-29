@@ -53,6 +53,13 @@ Alpine and other musl systems are not supported.
 Known limit: on Intel Macs there is no semantic search (ONNX Runtime has no build for
 them); keyword search works.
 
+Tested by hand for 0.1.0: the desktop app on macOS (Apple Silicon) and `kas` on an
+Ubuntu 24.04 x86_64 server. The automatic tests run on every change on macOS (Apple
+Silicon), Windows and Linux x86_64. The Windows builds, the Linux desktop app, the Intel
+Mac app and `kas` on Linux arm64 are built by the release workflow, but nobody has tried
+them by hand yet. Reports are welcome in
+[issues](https://github.com/Kolot-lu/agent-space/issues).
+
 - **git** on your `PATH`; in a git repository with a commit, KAS gives every worker its
   own git worktree.
 - **At least one agent CLI**, installed and signed in: Claude Code or Cursor Agent
