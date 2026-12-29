@@ -34,11 +34,9 @@ impl AgentService {
     }
 
     async fn resume_limit_with_session(&self, id: AgentId, prompt: String) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
-        if let Err(err) = agent.apply(AgentCommand::LimitReset) {
-            return Err(AppError::Domain(err));
-        }
-        let agent = self.save_agent(agent).await?;
+        let agent = self
+            .update_agent(id, |agent| agent.apply(AgentCommand::LimitReset))
+            .await?;
         if let Err(err) = self
             .send_input(ProjectScope::Project(agent.project_id()), id, prompt)
             .await
@@ -49,11 +47,8 @@ impl AgentService {
     }
 
     async fn resume_limit_without_session(&self, id: AgentId, prompt: String) -> AppResult<Agent> {
-        let mut agent = self.load_agent(id).await?;
-        if let Err(err) = agent.apply(AgentCommand::Stop) {
-            return Err(AppError::Domain(err));
-        }
-        self.save_agent(agent).await?;
+        self.update_agent(id, |agent| agent.apply(AgentCommand::Stop))
+            .await?;
         if let Err(err) = self.restart(id).await {
             return self.fail_limit_resume(id, err).await;
         }
@@ -69,13 +64,11 @@ impl AgentService {
 
     async fn fail_limit_resume(&self, id: AgentId, err: AppError) -> AppResult<Agent> {
         let reason = format!("limit reset, but the session could not be resumed: {err}");
-        let mut agent = self.load_agent(id).await?;
-        if let Err(domain_err) = agent.apply(AgentCommand::Fail {
+        let command = AgentCommand::Fail {
             reason: reason.clone(),
-        }) {
-            return Err(AppError::Domain(domain_err));
-        }
-        let _ = self.save_agent(agent).await?;
+        };
+        self.update_agent(id, move |agent| agent.apply(command))
+            .await?;
         if let Some(reports) = self.reports()
             && let Err(report_err) = reports.agent_failed(id, reason, false).await
         {

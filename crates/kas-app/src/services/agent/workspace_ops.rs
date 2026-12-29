@@ -48,7 +48,7 @@ impl AgentService {
         repo: Option<RepoId>,
         branch: Option<String>,
     ) -> AppResult<PathBuf> {
-        let mut entity = self.load_present_agent(agent).await?;
+        let entity = self.load_present_agent(agent).await?;
         let project = self.load_project(entity.project_id()).await?;
         let repo_entity = resolve_agent_repo(&project, &entity, repo)?;
         if let Some(path) = entity
@@ -63,12 +63,13 @@ impl AgentService {
         let path = self
             .create_requested_worktree(&zone, &entity, repo_entity, branch.as_deref())
             .await?;
-        entity.set_workspace(attach_checkout(
-            entity.workspace(),
-            repo_entity.id(),
-            path.clone(),
-        ));
-        self.save_agent(entity).await?;
+        // Attached to the checkouts the agent has now: creating this one took a while.
+        let (repo, checkout) = (repo_entity.id(), path.clone());
+        self.update_agent(entity.id(), move |agent| {
+            agent.set_workspace(attach_checkout(agent.workspace(), repo, checkout));
+            Ok(())
+        })
+        .await?;
         self.schedule_storage_scan(project.id());
         Ok(path)
     }
@@ -87,7 +88,7 @@ impl AgentService {
         agent: AgentId,
         repo: Option<RepoId>,
     ) -> AppResult<Vec<ReleasedCheckout>> {
-        let mut entity = self.load_present_agent(agent).await?;
+        let entity = self.load_present_agent(agent).await?;
         let Some(workspace) = entity.workspace().cloned() else {
             return Ok(Vec::new());
         };
@@ -108,8 +109,11 @@ impl AgentService {
                     .await?
             }
         };
-        entity.set_workspace(next);
-        self.save_agent(entity).await?;
+        self.update_agent(entity.id(), move |agent| {
+            agent.set_workspace(next);
+            Ok(())
+        })
+        .await?;
         self.schedule_storage_scan(project.id());
         Ok(released)
     }

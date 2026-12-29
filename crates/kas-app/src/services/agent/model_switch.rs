@@ -21,7 +21,7 @@ impl AgentService {
         id: AgentId,
         choice: ModelChoice,
     ) -> AppResult<Agent> {
-        let mut agent = self.load_scoped_agent(scope, id).await?;
+        let agent = self.load_scoped_agent(scope, id).await?;
         if agent.model().provider != choice.provider {
             return Err(AppError::Validation(format!(
                 "agent uses provider `{}`, not `{}`",
@@ -32,8 +32,11 @@ impl AgentService {
         if let Some(session) = session_from_map(&self.sessions, id) {
             session.set_model(&choice).await?;
         }
-        agent.set_model(choice);
-        self.save_agent(agent).await
+        self.update_agent(id, move |agent| {
+            agent.set_model(choice);
+            Ok(())
+        })
+        .await
     }
 
     /// Validates `model` / `reasoning_effort` against the agent provider's catalog, then

@@ -209,6 +209,8 @@ impl AgentConnector for FakeConnector {
             pid: Mutex::new(self.resume.next_pid()),
             fail_next_prompt: Mutex::new(false),
             fail_next_cancel: Mutex::new(false),
+            fail_next_answer: Mutex::new(false),
+            held_prompt: Mutex::new(None),
             fail_next_set_permission_mode: Mutex::new(false),
             delay_next_set_permission_mode: Mutex::new(None),
             fail_next_set_model: Mutex::new(false),

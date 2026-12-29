@@ -1,10 +1,11 @@
 //! Event sink wiring: turn/permission/error/exit events from a live session into domain
 //! commands, mailbox delivery and permission auto-resolution.
 
+use super::load_agent;
 use super::permissions::{cancel_request, close_pending, policy_auto_option, resolve_permission};
 use super::read_guard::read_only_refusal;
 use super::turn_time::{TurnClock, add_assignee_active_time};
-use super::{load_agent, save_agent};
+use super::update::update_agent;
 use crate::ports::{AgentSession, EventSink, PermissionPrompt};
 use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
@@ -59,27 +60,9 @@ impl EventSink for AgentEventSink {
                 if let Some(active) = self.turn.finish(at) {
                     add_assignee_active_time(&self.deps, self.agent_id, active).await;
                 }
-                // The end of a turn a pause cancelled: whatever runs by now is another.
-                if self.liveness.cancelled_turn_ended(self.agent_id) {
-                    return;
-                }
-                if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
-                    && matches!(agent.status(), AgentStatus::WaitingLimit { .. })
-                {
-                    return;
-                }
-                let _ = self.apply_command(AgentCommand::TurnFinished).await;
-                // Detached: delivery may itself prompt this agent's session, which is this
-                // live-session task's own caller for `TurnFinished` — awaiting it inline here
-                // would self-deadlock-guard against that re-entrant prompt. Errors are logged,
-                // not fatal, and never block the event stream.
-                let mailbox = Arc::clone(&self.mailbox);
-                let agent_id = self.agent_id;
-                tokio::spawn(async move {
-                    if let Err(err) = mailbox.after_turn(agent_id, cancelled).await {
-                        tracing::warn!(%agent_id, %err, "mailbox delivery after turn finished failed");
-                    }
-                });
+                self.end_turn(cancelled).await;
+                // Input that waits for the end of this turn goes on now.
+                self.liveness.turn_ended(self.agent_id);
             }
             AgentEventKind::PermissionRequested { .. } => {
                 let _ = self.apply_command(AgentCommand::PermissionRequested).await;
@@ -203,6 +186,36 @@ impl EventSink for AgentEventSink {
 }
 
 impl AgentEventSink {
+    async fn end_turn(&self, cancelled: bool) {
+        // The end of a turn a pause cancelled: whatever runs by now is another.
+        if self.liveness.cancelled_turn_ended(self.agent_id) {
+            return;
+        }
+        if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
+            && matches!(agent.status(), AgentStatus::WaitingLimit { .. })
+        {
+            return;
+        }
+        // Nobody reads an answer to what the ended turn still asks.
+        if let Err(err) = close_pending(&self.deps, &[self.agent_id]).await {
+            tracing::warn!(agent_id = %self.agent_id, %err, "closing permission requests failed");
+        }
+        if let Err(err) = self.apply_command(AgentCommand::TurnFinished).await {
+            tracing::debug!(agent_id = %self.agent_id, %err, "turn end left the status as it is");
+        }
+        // Detached: delivery may itself prompt this agent's session, which is this
+        // live-session task's own caller for `TurnFinished` — awaiting it inline here
+        // would self-deadlock-guard against that re-entrant prompt. Errors are logged,
+        // not fatal, and never block the event stream.
+        let mailbox = Arc::clone(&self.mailbox);
+        let agent_id = self.agent_id;
+        tokio::spawn(async move {
+            if let Err(err) = mailbox.after_turn(agent_id, cancelled).await {
+                tracing::warn!(%agent_id, %err, "mailbox delivery after turn finished failed");
+            }
+        });
+    }
+
     /// Rejects an edit inside a read-only snapshot in every mode; returns whether it did.
     async fn refuse_read_only_edit(
         &self,
@@ -284,27 +297,33 @@ impl AgentEventSink {
             used_tokens,
             window_tokens,
         };
-        let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
-            return;
-        };
-        if agent.context_usage() == Some(usage) {
+        // Most updates repeat the last one.
+        if let Ok(agent) = load_agent(&self.deps, self.agent_id).await
+            && agent.context_usage() == Some(usage)
+        {
             return;
         }
-        agent.set_context_usage(usage);
-        if let Err(err) = save_agent(&self.deps, agent).await {
+        let stored = update_agent(&self.deps, self.agent_id, move |agent| {
+            agent.set_context_usage(usage);
+            Ok(())
+        });
+        if let Err(err) = stored.await {
             tracing::warn!(agent_id = %self.agent_id, %err, "could not store context usage");
         }
     }
 
     async fn record_usage(&self, tokens: TokenUsage, at: time::OffsetDateTime) {
-        let Ok(mut agent) = load_agent(&self.deps, self.agent_id).await else {
-            return;
+        let stored = update_agent(&self.deps, self.agent_id, move |agent| {
+            agent.record_usage(tokens);
+            Ok(())
+        });
+        let agent = match stored.await {
+            Ok(agent) => agent,
+            Err(err) => {
+                tracing::warn!(agent_id = %self.agent_id, %err, "could not store token usage");
+                return;
+            }
         };
-        agent.record_usage(tokens);
-        if let Err(err) = save_agent(&self.deps, agent.clone()).await {
-            tracing::warn!(agent_id = %self.agent_id, %err, "could not store token usage");
-            return;
-        }
         let Some(ledger) = &self.usage else {
             return;
         };
@@ -326,9 +345,8 @@ impl AgentEventSink {
     }
 
     async fn apply_command(&self, command: AgentCommand) -> AppResult<Agent> {
-        let mut agent = load_agent(&self.deps, self.agent_id).await?;
-        agent.apply(command)?;
-        let saved = save_agent(&self.deps, agent).await?;
+        let change = move |agent: &mut Agent| agent.apply(command);
+        let saved = update_agent(&self.deps, self.agent_id, change).await?;
         self.liveness.observe(&saved, self.deps.clock.now());
         Ok(saved)
     }

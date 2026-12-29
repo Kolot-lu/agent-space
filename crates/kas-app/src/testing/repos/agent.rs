@@ -1,7 +1,7 @@
 //! In-memory [`AgentRepo`].
 
 use super::table::{Table, not_found};
-use crate::ports::AgentRepo;
+use crate::ports::{AgentChange, AgentRepo};
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{Agent, AgentId, AgentName, ProjectId};
@@ -77,21 +77,15 @@ impl AgentRepo for InMemoryAgentRepo {
     }
 
     async fn save(&self, agent: &Agent) -> AppResult<()> {
+        write(&mut lock(&self.table), agent)
+    }
+
+    async fn update(&self, id: AgentId, change: AgentChange) -> AppResult<Agent> {
         let mut table = lock(&self.table);
-        if let Some(existing) = table.values().find(|other| {
-            !agent.is_removed()
-                && !other.is_removed()
-                && other.project_id() == agent.project_id()
-                && other.name() == agent.name()
-                && other.id() != agent.id()
-        }) {
-            return Err(AppError::AlreadyExists {
-                entity: "agent",
-                id: existing.id().to_string(),
-            });
-        }
-        table.upsert(agent.id(), agent.clone());
-        Ok(())
+        let mut agent = table.get(&id).ok_or_else(|| not_found("agent", &id))?;
+        change(&mut agent)?;
+        write(&mut table, &agent)?;
+        Ok(agent)
     }
 
     async fn delete(&self, id: AgentId) -> AppResult<()> {
@@ -100,4 +94,21 @@ impl AgentRepo for InMemoryAgentRepo {
             .map(|_| ())
             .ok_or_else(|| not_found("agent", &id))
     }
+}
+
+fn write(table: &mut Table<AgentId, Agent>, agent: &Agent) -> AppResult<()> {
+    if let Some(existing) = table.values().find(|other| {
+        !agent.is_removed()
+            && !other.is_removed()
+            && other.project_id() == agent.project_id()
+            && other.name() == agent.name()
+            && other.id() != agent.id()
+    }) {
+        return Err(AppError::AlreadyExists {
+            entity: "agent",
+            id: existing.id().to_string(),
+        });
+    }
+    table.upsert(agent.id(), agent.clone());
+    Ok(())
 }

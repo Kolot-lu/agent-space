@@ -45,7 +45,7 @@ impl AgentService {
         id: AgentId,
         reason: SleepReason,
     ) -> AppResult<bool> {
-        let mut agent = self.load_agent(id).await?;
+        let agent = self.load_agent(id).await?;
         let idle = matches!(agent.status(), AgentStatus::Idle);
         if !idle && !matches!(agent.status(), AgentStatus::WaitingLimit { .. }) {
             return Ok(false);
@@ -61,8 +61,14 @@ impl AgentService {
             self.deps.mcp.revoke(id)?;
         }
         if idle {
-            agent.apply(AgentCommand::Sleep)?;
-            self.save_agent(agent).await?;
+            self.update_agent(id, |agent| {
+                // A session that failed while it was closed keeps its failure.
+                if matches!(agent.status(), AgentStatus::Idle) {
+                    agent.apply(AgentCommand::Sleep)?;
+                }
+                Ok(())
+            })
+            .await?;
         }
         self.append_event(id, AgentEventKind::SessionClosed { reason })
             .await;

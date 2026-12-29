@@ -1,5 +1,4 @@
-//! Idle clock, per-agent session locks and cancelled turns, shared by the service and its
-//! event sinks.
+//! Idle clock, per-agent locks and turn ends, shared by the service and its event sinks.
 
 use super::lock;
 use kas_domain::{Agent, AgentId, AgentStatus};
@@ -19,6 +18,9 @@ pub(crate) struct Liveness {
     /// Turns a pause cancelled whose end is still to come. Dropping the sender wakes the
     /// waiters.
     cancelling: Mutex<HashMap<AgentId, watch::Sender<()>>>,
+    /// Changes whenever the end of a turn has been handled.
+    turn_ends: Mutex<HashMap<AgentId, watch::Sender<()>>>,
+    deliveries: Mutex<HashMap<AgentId, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Liveness {
@@ -57,6 +59,27 @@ impl Liveness {
         lock(&self.cancelling)
             .get(&agent)
             .map(watch::Sender::subscribe)
+    }
+
+    /// Changes each time the end of a turn of `agent` has been handled from now on.
+    pub(crate) fn turn_ends(&self, agent: AgentId) -> watch::Receiver<()> {
+        lock(&self.turn_ends)
+            .entry(agent)
+            .or_insert_with(|| watch::channel(()).0)
+            .subscribe()
+    }
+
+    /// Notes that the end of a turn of `agent` has been handled.
+    pub(crate) fn turn_ended(&self, agent: AgentId) {
+        if let Some(ends) = lock(&self.turn_ends).get(&agent) {
+            ends.send_replace(());
+        }
+    }
+
+    /// Held while queued prompts of `agent` are sent, so that two senders do not send the
+    /// same ones. Taken before the session lock, never inside it.
+    pub(crate) fn delivery_lock(&self, agent: AgentId) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(lock(&self.deliveries).entry(agent).or_default())
     }
 
     /// The async session lock of `agent`.

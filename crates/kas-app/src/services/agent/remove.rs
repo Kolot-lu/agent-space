@@ -65,9 +65,11 @@ impl AgentService {
         // Holds off a wake between the checks and the removal.
         let held = gate.lock().await;
         let agent = self.load_scoped_agent(scope, id).await?;
-        let mut removed = agent.clone();
-        removed
-            .remove(self.deps.clock.now())
+        let removed_at = self.deps.clock.now();
+        // Refused before anything is touched.
+        agent
+            .clone()
+            .remove(removed_at)
             .map_err(|err| refused(&agent, err))?;
         self.refuse_with_work_in_review(&agent).await?;
         let unsaved = self.unsaved_checkouts(&agent).await?;
@@ -94,7 +96,10 @@ impl AgentService {
         self.deps.mcp.revoke(id)?;
         super::permissions::close_pending(&self.deps, &[id]).await?;
         self.unassign_open_tasks(&agent).await?;
-        self.deps.agents.save(&removed).await?;
+        self.deps
+            .agents
+            .update(id, Box::new(move |agent| agent.remove(removed_at)))
+            .await?;
         drop(held);
         self.clear_spawn_warning(id);
         self.deps.bus.publish(AppEvent::AgentDeleted { id });

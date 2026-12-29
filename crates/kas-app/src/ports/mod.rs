@@ -153,7 +153,8 @@ pub use remote::{DeviceCrypto, PairedClientRepo, RemoteAuditRepo};
 pub use repo_files::RepoFiles;
 pub use reports::{FeedRepo, ReportRepo};
 pub use repos::{
-    AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo, TaskRepo,
+    AgentChange, AgentRepo, MessageRepo, PermissionRepo, ProjectIdentityUndoRepo, ProjectRepo,
+    TaskRepo,
 };
 pub use resources::{
     BackgroundGate, DeviceProfile, HostFacts, HostProbe, IndexPace, LimitsMode, PauseReason,

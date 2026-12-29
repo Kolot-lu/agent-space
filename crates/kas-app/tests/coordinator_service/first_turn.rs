@@ -1,7 +1,7 @@
 //! A note that reaches a coordinator while it is being spawned must not take its first turn.
 
 use super::*;
-use kas_app::{AgentRepo, AppResult, ProjectScope};
+use kas_app::{AgentChange, AgentRepo, AppResult, ProjectScope};
 use kas_domain::{
     Agent, AgentId, AgentName, AgentStatus, MessageKind, ProjectId, Recipient, Sender,
 };
@@ -56,6 +56,10 @@ impl AgentRepo for NoteOnFirstSave {
             )
             .await
             .map(|_| ())
+    }
+
+    async fn update(&self, id: AgentId, change: AgentChange) -> AppResult<Agent> {
+        self.inner.update(id, change).await
     }
 
     async fn delete(&self, id: AgentId) -> AppResult<()> {

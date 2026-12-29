@@ -99,11 +99,28 @@ impl AgentService {
         &self,
         id: AgentId,
     ) -> AppResult<Option<PromptDelivery>> {
+        self.drain(id, false).await
+    }
+
+    /// As [`Self::drain_prompt_queue`], but also while the status shows a turn that nothing
+    /// ends.
+    pub(super) async fn drain_past_stale_turn(
+        &self,
+        id: AgentId,
+    ) -> AppResult<Option<PromptDelivery>> {
+        self.drain(id, true).await
+    }
+
+    async fn drain(&self, id: AgentId, stale_turn: bool) -> AppResult<Option<PromptDelivery>> {
+        let sends = self.liveness.delivery_lock(id);
+        let _sending = sends.lock().await;
         let (agent, items) = {
             let gate = self.liveness.session_lock(id);
             let _held = gate.lock().await;
             let agent = self.load_agent(id).await?;
-            let ready = matches!(agent.status(), AgentStatus::Idle) || needs_start(agent.status());
+            let ready = matches!(agent.status(), AgentStatus::Idle)
+                || needs_start(agent.status())
+                || (stale_turn && turn_in_flight(agent.status()));
             if !ready {
                 return Ok(None);
             }

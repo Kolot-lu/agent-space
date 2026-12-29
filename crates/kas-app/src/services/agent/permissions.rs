@@ -1,7 +1,8 @@
 //! Explicit permission-request resolution, shared by the user-driven API and the connector's
 //! own auto-resolution path in [`super::delivery`].
 
-use super::{AgentService, load_agent, save_agent, session_from_map};
+use super::update::update_agent;
+use super::{AgentService, session_from_map};
 use crate::ports::{AgentSession, PermissionPrompt};
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
 use kas_domain::{
@@ -93,12 +94,15 @@ impl AgentService {
         id: AgentId,
         mode: PermissionMode,
     ) -> AppResult<Agent> {
-        let mut agent = self.load_scoped_agent(scope, id).await?;
-        agent.set_permission_mode(mode);
+        self.load_scoped_agent(scope, id).await?;
+        let change = move |agent: &mut Agent| {
+            agent.set_permission_mode(mode);
+            Ok(())
+        };
+        let agent = self.update_agent(id, change).await?;
         let guarded = agent
             .workspace()
             .is_some_and(|workspace| !workspace.read_only_checkouts().is_empty());
-        self.save_agent(agent).await?;
         apply_policy_to_pending(&self.deps, &self.sessions, id, mode, guarded).await?;
         if let Some(session) = session_from_map(&self.sessions, id)
             && let Err(err) = session.set_permission_mode(mode).await
@@ -147,13 +151,17 @@ pub(super) async fn resolve_permission(
         request: request.clone(),
     });
     let agent_id = request.agent_id();
+    // Stored before the session hears it: the agent goes on at once, and a session that no
+    // longer knows the request must not leave it waiting.
+    update_agent(deps, agent_id, |agent| {
+        if matches!(agent.status(), AgentStatus::WaitingPermission) {
+            agent.apply(AgentCommand::PermissionResolved)?;
+        }
+        Ok(())
+    })
+    .await?;
     if let Some(session) = session_from_map(sessions, agent_id) {
         session.answer_permission(request_id, &option_id).await?;
-    }
-    let mut agent = load_agent(deps, agent_id).await?;
-    if matches!(agent.status(), AgentStatus::WaitingPermission) {
-        agent.apply(AgentCommand::PermissionResolved)?;
-        save_agent(deps, agent).await?;
     }
     Ok(request)
 }

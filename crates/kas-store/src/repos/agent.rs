@@ -7,9 +7,9 @@ use crate::repos::{
     blocking, decode_optional_payload, delete_by_id, execute_unit, get_payload_by_id,
     query_payloads,
 };
-use kas_app::{AgentRepo, AppError, AppResult};
+use kas_app::{AgentChange, AgentRepo, AppError, AppResult};
 use kas_domain::{Agent, AgentId, AgentName, AgentWorkspace, ProjectId};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 /// SQLite-backed agent repository.
 #[derive(Clone)]
@@ -74,46 +74,21 @@ impl AgentRepo for SqliteAgentRepo {
 
     async fn save(&self, agent: &Agent) -> AppResult<()> {
         let agent = agent.clone();
+        blocking(&self.db, move |conn| write(conn, &agent)).await
+    }
+
+    async fn update(&self, id: AgentId, change: AgentChange) -> AppResult<Agent> {
+        // The connection stays locked for the whole closure, so no write comes between.
         blocking(&self.db, move |conn| {
-            let name_key = name_key(&agent);
-            let conflict: Option<String> = conn
-                .query_row(
-                    "SELECT id FROM agents
-                     WHERE project_id = ?1 AND name = ?2 AND id != ?3",
-                    params![
-                        agent.project_id().to_string(),
-                        name_key,
-                        agent.id().to_string()
-                    ],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(StoreError::from)?;
-            if let Some(existing_id) = conflict {
-                return Err(AppError::AlreadyExists {
+            let payload = get_payload_by_id(conn, "agents", &id.to_string())?;
+            let mut agent: Agent =
+                decode_optional_payload(payload)?.ok_or_else(|| AppError::NotFound {
                     entity: "agent",
-                    id: existing_id,
-                });
-            }
-            let payload = to_json(&agent)?;
-            let workspace_kind = workspace_kind_column(agent.workspace());
-            execute_unit(
-                conn,
-                "INSERT INTO agents (id, project_id, name, payload, workspace_kind)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT(id) DO UPDATE SET
-                   project_id = excluded.project_id,
-                   name = excluded.name,
-                   payload = excluded.payload,
-                   workspace_kind = excluded.workspace_kind",
-                params![
-                    agent.id().to_string(),
-                    agent.project_id().to_string(),
-                    name_key,
-                    payload,
-                    workspace_kind
-                ],
-            )
+                    id: id.to_string(),
+                })?;
+            change(&mut agent)?;
+            write(conn, &agent)?;
+            Ok(agent)
         })
         .await
     }
@@ -124,6 +99,48 @@ impl AgentRepo for SqliteAgentRepo {
         })
         .await
     }
+}
+
+fn write(conn: &Connection, agent: &Agent) -> AppResult<()> {
+    let name_key = name_key(agent);
+    let conflict: Option<String> = conn
+        .query_row(
+            "SELECT id FROM agents
+             WHERE project_id = ?1 AND name = ?2 AND id != ?3",
+            params![
+                agent.project_id().to_string(),
+                name_key,
+                agent.id().to_string()
+            ],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    if let Some(existing_id) = conflict {
+        return Err(AppError::AlreadyExists {
+            entity: "agent",
+            id: existing_id,
+        });
+    }
+    let payload = to_json(agent)?;
+    let workspace_kind = workspace_kind_column(agent.workspace());
+    execute_unit(
+        conn,
+        "INSERT INTO agents (id, project_id, name, payload, workspace_kind)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id = excluded.project_id,
+           name = excluded.name,
+           payload = excluded.payload,
+           workspace_kind = excluded.workspace_kind",
+        params![
+            agent.id().to_string(),
+            agent.project_id().to_string(),
+            name_key,
+            payload,
+            workspace_kind
+        ],
+    )
 }
 
 /// Value of the `name` column, which only keeps names unique within a project. A removed agent

@@ -2,9 +2,12 @@
 
 use crate::AppResult;
 use kas_domain::{
-    Agent, AgentId, AgentName, Message, MessageId, PermissionRequest, PermissionRequestId, Project,
-    ProjectId, ProjectIdentity, Task, TaskId,
+    Agent, AgentId, AgentName, DomainError, Message, MessageId, PermissionRequest,
+    PermissionRequestId, Project, ProjectId, ProjectIdentity, Task, TaskId,
 };
+
+/// A change to a stored agent, run by [`AgentRepo::update`] inside the store.
+pub type AgentChange = Box<dyn FnOnce(&mut Agent) -> Result<(), DomainError> + Send>;
 
 /// One-step undo store for coordinator identity edits.
 #[async_trait::async_trait]
@@ -98,6 +101,15 @@ pub trait AgentRepo: Send + Sync {
     /// Returns [`crate::AppError::AlreadyExists`] when another agent in the same project already
     /// uses the same name, or storage failures.
     async fn save(&self, agent: &Agent) -> AppResult<()>;
+
+    /// Loads an agent, applies `change` and stores the result in one step, so that no other
+    /// write comes between. Returns the stored agent. Use it for every change of an agent that
+    /// exists: a separate load and [`Self::save`] would undo what was stored meanwhile.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::NotFound`] when the id is missing, the refusal of `change` as
+    /// [`crate::AppError::Domain`] (nothing is stored then), and fails like [`Self::save`].
+    async fn update(&self, id: AgentId, change: AgentChange) -> AppResult<Agent>;
 
     /// Deletes an agent by id.
     ///

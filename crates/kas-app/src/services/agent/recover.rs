@@ -91,13 +91,22 @@ impl AgentService {
     }
 
     /// Records that the daemon took an agent's session away.
-    async fn cut_off(&self, mut agent: Agent) -> AppResult<Agent> {
-        if agent.workspace().is_none() && !matches!(agent.status(), AgentStatus::Idle) {
-            agent.apply(AgentCommand::Stop)?;
-            return self.save_agent(agent).await;
+    async fn cut_off(&self, agent: Agent) -> AppResult<Agent> {
+        let saved = self
+            .update_agent(agent.id(), |agent| {
+                // Without a working directory there is nothing to wake it into.
+                let lost =
+                    agent.workspace().is_none() && !matches!(agent.status(), AgentStatus::Idle);
+                agent.apply(if lost {
+                    AgentCommand::Stop
+                } else {
+                    AgentCommand::Suspend
+                })
+            })
+            .await?;
+        if matches!(saved.status(), AgentStatus::Stopped) {
+            return Ok(saved);
         }
-        agent.apply(AgentCommand::Suspend)?;
-        let saved = self.save_agent(agent).await?;
         self.append_event(
             saved.id(),
             AgentEventKind::SessionClosed {

@@ -60,6 +60,11 @@ impl Asking {
         )));
     }
 
+    async fn status(&self) -> AgentStatus {
+        let agent = self.service.get(ProjectScope::Owner, self.agent.id()).await;
+        agent.unwrap().status().clone()
+    }
+
     async fn answer(&self) -> AppResult<PermissionRequest> {
         self.service
             .answer_permission(
@@ -185,4 +190,28 @@ async fn a_request_from_a_turn_that_was_stopped_is_not_left_pending() {
         .await
         .unwrap();
     assert_eq!(pending, Vec::new());
+}
+
+#[tokio::test]
+async fn the_end_of_a_turn_ends_the_wait_and_closes_the_request() {
+    let t = asking().await;
+    t.fx.connector
+        .session(t.agent.id())
+        .unwrap()
+        .emit_turn_finished()
+        .await;
+    t.assert_closed().await;
+    assert_eq!(t.status().await, AgentStatus::Idle);
+}
+
+#[tokio::test]
+async fn an_answer_the_session_no_longer_knows_does_not_leave_the_agent_waiting() {
+    let t = asking().await;
+    t.fx.connector
+        .session(t.agent.id())
+        .unwrap()
+        .forget_next_request();
+    let err = t.answer().await.expect_err("the session refused");
+    assert!(matches!(err, AppError::NotFound { .. }), "{err:?}");
+    assert_eq!(t.status().await, AgentStatus::Running);
 }

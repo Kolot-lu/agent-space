@@ -4,7 +4,10 @@ use crate::AppError;
 use crate::ports::{AgentRepo, IdGen};
 use crate::testing::SequentialIdGen;
 use crate::testing::suites::helpers::{assert_not_found, unwrap_ok, worker_agent};
-use kas_domain::{Agent, AgentId, AgentName, ModelChoice, ModelId, ProjectId, ProviderId};
+use kas_domain::{
+    Agent, AgentCommand, AgentId, AgentName, AgentStatus, ModelChoice, ModelId, ProjectId,
+    ProviderId, SessionId,
+};
 
 /// Runs the generic [`AgentRepo`] checks against `repo`.
 ///
@@ -93,6 +96,47 @@ pub async fn run(repo: &dyn AgentRepo) {
 
     round_trip_workspaces(repo, &ids, project_a).await;
     removed_agents(repo, &ids).await;
+    updates(repo, &ids).await;
+}
+
+/// An update changes the stored agent; a refused or impossible one stores nothing.
+async fn updates(repo: &dyn AgentRepo, ids: &SequentialIdGen) {
+    let project = ProjectId::from_uuid(ids.next_uuid());
+    let id = AgentId::from_uuid(ids.next_uuid());
+    let Some(agent) = worker_agent(id, project, "carol") else {
+        return;
+    };
+    let missing = repo.update(id, Box::new(|_| Ok(()))).await;
+    assert!(matches!(
+        missing,
+        Err(AppError::NotFound {
+            entity: "agent",
+            ..
+        })
+    ));
+    assert!(repo.save(&agent).await.is_ok());
+
+    let started = repo
+        .update(id, Box::new(|agent| agent.apply(AgentCommand::Start)))
+        .await;
+    assert!(matches!(
+        started,
+        Ok(ref agent) if *agent.status() == AgentStatus::Starting
+    ));
+    assert_eq!(repo.get(id).await.ok().flatten(), started.ok());
+
+    let refused = repo
+        .update(
+            id,
+            Box::new(|agent| {
+                agent.set_session(SessionId::new("half-done")?);
+                agent.apply(AgentCommand::Resume)
+            }),
+        )
+        .await;
+    assert!(matches!(refused, Err(AppError::Domain(_))));
+    let stored = repo.get(id).await.ok().flatten();
+    assert!(stored.is_some_and(|agent| agent.session_id().is_none()));
 }
 
 /// A removed agent frees its name, leaves the list and stays readable.

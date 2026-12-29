@@ -5,6 +5,7 @@ use crate::testing::util::lock;
 use crate::{AppError, AppResult};
 use kas_domain::{PermissionMode, SessionId};
 use std::sync::{Arc, Mutex};
+use tokio::sync::Notify;
 
 /// Records prompts, cancels, permission answers and closes for one fake session.
 #[derive(Clone, Default)]
@@ -35,6 +36,8 @@ pub struct FakeSession {
     pub(super) pid: Mutex<Option<u32>>,
     pub(super) fail_next_prompt: Mutex<bool>,
     pub(super) fail_next_cancel: Mutex<bool>,
+    pub(super) fail_next_answer: Mutex<bool>,
+    pub(super) held_prompt: Mutex<Option<Arc<Notify>>>,
     pub(super) fail_next_set_permission_mode: Mutex<bool>,
     pub(super) delay_next_set_permission_mode: Mutex<Option<std::time::Duration>>,
     pub(super) fail_next_set_model: Mutex<bool>,
@@ -85,9 +88,24 @@ impl FakeSession {
         *lock(&self.fail_next_prompt) = true;
     }
 
+    /// Makes the next [`AgentSession::prompt`] call return only once the returned handle is
+    /// notified, like a provider that takes its time to accept it.
+    #[must_use]
+    pub fn hold_next_prompt(&self) -> Arc<Notify> {
+        let release = Arc::new(Notify::new());
+        *lock(&self.held_prompt) = Some(Arc::clone(&release));
+        release
+    }
+
     /// Makes the next [`AgentSession::cancel`] call fail once (for `pause_all` failure paths).
     pub fn fail_next_cancel(&self) {
         *lock(&self.fail_next_cancel) = true;
+    }
+
+    /// Makes the next [`AgentSession::answer_permission`] call fail like a session that no
+    /// longer knows the request.
+    pub fn forget_next_request(&self) {
+        *lock(&self.fail_next_answer) = true;
     }
 
     /// Makes the next [`AgentSession::set_permission_mode`] call fail with a provider error.
@@ -150,15 +168,18 @@ impl AgentSession for FakeSession {
     }
 
     async fn prompt(&self, input: crate::ports::PromptInput) -> AppResult<()> {
-        let mut fail = lock(&self.fail_next_prompt);
-        if *fail {
-            *fail = false;
+        if std::mem::take(&mut *lock(&self.fail_next_prompt)) {
             return Err(AppError::Busy("a prompt is already in flight".to_owned()));
         }
-        drop(fail);
-        let mut record = lock(&self.record);
-        record.prompts.push(input.text.clone());
-        record.prompt_inputs.push(input);
+        {
+            let mut record = lock(&self.record);
+            record.prompts.push(input.text.clone());
+            record.prompt_inputs.push(input);
+        }
+        let held = lock(&self.held_prompt).take();
+        if let Some(release) = held {
+            release.notified().await;
+        }
         Ok(())
     }
 
@@ -188,6 +209,12 @@ impl AgentSession for FakeSession {
         request: kas_domain::PermissionRequestId,
         option_id: &str,
     ) -> AppResult<()> {
+        if std::mem::take(&mut *lock(&self.fail_next_answer)) {
+            return Err(AppError::NotFound {
+                entity: "permission_request",
+                id: request.to_string(),
+            });
+        }
         lock(&self.record)
             .answers
             .push((request, option_id.to_owned()));

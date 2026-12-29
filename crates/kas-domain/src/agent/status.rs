@@ -114,7 +114,8 @@ impl AgentStatus {
             ) => Ok(Self::Asleep),
             // A resumed agent has no turn yet: the prompt that follows starts one.
             (Self::Starting, AgentCommand::SessionReady)
-            | (Self::Running, AgentCommand::TurnFinished)
+            // A turn that ends takes its unanswered permission request with it.
+            | (Self::Running | Self::WaitingPermission, AgentCommand::TurnFinished)
             | (Self::Paused, AgentCommand::Resume) => Ok(Self::Idle),
             (Self::Starting | Self::Idle, AgentCommand::TurnStarted)
             | (Self::WaitingPermission, AgentCommand::PermissionResolved)
@@ -226,6 +227,7 @@ mod tests {
             (AgentStatus::Starting, AgentCommand::TurnStarted, AgentStatus::Running),
             (AgentStatus::Idle, AgentCommand::TurnStarted, AgentStatus::Running),
             (AgentStatus::Running, AgentCommand::TurnFinished, AgentStatus::Idle),
+            (AgentStatus::WaitingPermission, AgentCommand::TurnFinished, AgentStatus::Idle),
             (AgentStatus::Running, AgentCommand::PermissionRequested, AgentStatus::WaitingPermission),
             (AgentStatus::WaitingPermission, AgentCommand::PermissionResolved, AgentStatus::Running),
             (AgentStatus::Running, AgentCommand::LimitHit { provider: provider(), resets_at: resets }, limit(resets)),
@@ -263,7 +265,6 @@ mod tests {
             (AgentStatus::Running, AgentCommand::Start),
             (AgentStatus::Paused, AgentCommand::Pause),
             (AgentStatus::Starting, AgentCommand::PauseCompleted),
-            (AgentStatus::WaitingPermission, AgentCommand::TurnFinished),
             (failed, AgentCommand::Stop),
             (AgentStatus::Asleep, AgentCommand::TurnStarted),
             (AgentStatus::Asleep, AgentCommand::Pause),

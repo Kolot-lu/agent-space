@@ -164,7 +164,7 @@ impl AgentService {
         let previous = agent.session_id().cloned().filter(|_| woke);
         agent.apply(AgentCommand::Start)?;
         let fresh = self.attach_resuming(&mut agent, cwd, previous).await? && woke;
-        let agent = self.save_agent(agent).await?;
+        let agent = self.save_started(&agent).await?;
         Ok(Started { agent, fresh })
     }
 
@@ -213,12 +213,10 @@ impl AgentService {
             if let Err(revoke) = self.deps.mcp.revoke(id) {
                 tracing::warn!(agent_id = %id, %revoke, "revoke after a failed start failed");
             }
-            let stopped = match self.load_agent(id).await {
-                Ok(mut agent) => {
-                    agent.apply(AgentCommand::Stop).is_ok() && self.save_agent(agent).await.is_ok()
-                }
-                Err(_) => false,
-            };
+            let stopped = self
+                .update_agent(id, |agent| agent.apply(AgentCommand::Stop))
+                .await
+                .is_ok();
             if stopped
                 && let Some(reports) = self.reports()
                 && let Err(report_err) = reports.agent_failed(id, reason, false).await

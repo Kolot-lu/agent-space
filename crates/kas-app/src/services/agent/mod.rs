@@ -28,6 +28,7 @@ mod steer;
 mod storage;
 mod tooling_launch;
 mod turn_time;
+mod update;
 mod user_message;
 mod wake;
 mod working_copy;
@@ -307,6 +308,8 @@ fn present(agent: Agent) -> AppResult<Agent> {
     Ok(agent)
 }
 
+/// Stores a whole agent: for a new one. Changes of a stored agent go through
+/// [`update::update_agent`].
 async fn save_agent(deps: &Deps, agent: Agent) -> AppResult<Agent> {
     deps.agents.save(&agent).await?;
     deps.bus.publish(AppEvent::AgentSaved {

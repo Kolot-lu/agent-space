@@ -65,7 +65,7 @@ impl AgentService {
         super::lock(&self.slots).release(id);
         self.publish_slots();
         attached?;
-        let saved = self.save_agent(agent).await?;
+        let saved = self.save_started(&agent).await?;
         self.post_resume_state(id).await;
         Ok(saved)
     }
@@ -142,8 +142,14 @@ impl AgentService {
         }
         let session = self.require_session(id)?;
         if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Starting) {
-            agent.apply(AgentCommand::TurnStarted)?;
-            agent = self.save_agent(agent).await?;
+            agent = self
+                .update_agent(id, |agent| {
+                    if matches!(agent.status(), AgentStatus::Idle | AgentStatus::Starting) {
+                        agent.apply(AgentCommand::TurnStarted)?;
+                    }
+                    Ok(())
+                })
+                .await?;
         }
         drop(held);
         let mut input = self.with_first_repos_line(&agent, input).await?;
@@ -189,7 +195,7 @@ impl AgentService {
     /// # Errors
     /// Returns [`AppError::NotFound`], [`AppError::Domain`], or provider/runtime failures.
     pub async fn stop(&self, scope: ProjectScope, id: AgentId) -> AppResult<Agent> {
-        let mut agent = self.load_scoped_agent(scope, id).await?;
+        self.load_scoped_agent(scope, id).await?;
         self.dequeue(id);
         let had_session = match self.take_session(id) {
             Some(session) => {
@@ -200,9 +206,10 @@ impl AgentService {
         };
         self.deps.mcp.revoke(id)?;
         super::permissions::close_pending(&self.deps, &[id]).await?;
-        agent.apply(AgentCommand::Stop)?;
+        let saved = self
+            .update_agent(id, |agent| agent.apply(AgentCommand::Stop))
+            .await?;
         self.clear_spawn_warning(id);
-        let saved = self.save_agent(agent).await?;
         if let Some(folder) = saved.workspace().and_then(AgentWorkspace::idle_folder) {
             // Only an empty folder goes; a restart makes it again.
             let _kept = tokio::fs::remove_dir(folder).await;
