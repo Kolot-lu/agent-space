@@ -36,12 +36,8 @@ import {
 } from "../../changesets";
 import { agentActionFlags } from "../agent-actions";
 import type { PickChatFilesFn } from "../pick-chat-files";
-import { bindProjectAutonomy } from "../../autonomy";
-import {
-  AutonomyHeader,
-  AutonomyStoppedBanner,
-  FeedLoadError,
-} from "./autonomy-header";
+import { AutonomyStoppedBanner, bindProjectAutonomy } from "../../autonomy";
+import { FeedLoadError } from "./feed-load-error";
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
 import { ComposerToolbar } from "../composer-toolbar";
@@ -83,7 +79,7 @@ export type FeedScreenProps = {
 };
 
 /**
- * Project Feed: reports, status lines, coordinator activity, autonomy, composer.
+ * Project Feed: reports, status lines, coordinator activity, composer.
  */
 export function FeedScreen(props: FeedScreenProps) {
   const localError = signal<string | null>(null);
@@ -219,12 +215,6 @@ export function FeedScreen(props: FeedScreenProps) {
             <Text class="text-[12px] leading-[16px] text-muted-foreground">
               Coordinator
             </Text>
-            <AutonomyHeader
-              policy={autonomyOf()?.snapshot()?.policy ?? null}
-              state={autonomyOf()?.snapshot()?.state ?? null}
-              acting={autonomyOf()?.acting() === true}
-              onPause={() => void autonomyOf()?.pause(props.client)}
-            />
           </View>
         </View>
 

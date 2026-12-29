@@ -7,12 +7,6 @@ const MODE_LABEL: Record<AutonomyMode, string> = {
   auto: "Auto",
 };
 
-const MODE_HINT: Record<AutonomyMode, string> = {
-  manual: "approves every task start",
-  semi: "asks before merges",
-  auto: "runs until a stop condition",
-};
-
 const MODE_DESCRIPTION: Record<AutonomyMode, string> = {
   manual: "Proposes the next task; you approve each start.",
   semi: "Continues within the current phase; asks at phase end.",
@@ -23,10 +17,6 @@ export const AUTONOMY_MODES: readonly AutonomyMode[] = ["manual", "semi", "auto"
 
 export function autonomyModeLabel(mode: AutonomyMode): string {
   return MODE_LABEL[mode];
-}
-
-export function autonomyModeHint(mode: AutonomyMode): string {
-  return MODE_HINT[mode];
 }
 
 export function autonomyModeDescription(mode: AutonomyMode): string {
@@ -64,3 +54,7 @@ export function stopReasonText(reason: AutonomyStopReason): string {
 export function runningStatusText(tokensUsed: number, minutesUsed: number): string {
   return `Running · ${formatTokenCount(tokensUsed)} tokens · ${minutesUsed} min used`;
 }
+
+/** What Pause does, next to its button: the coordinator stops, the other agents do not. */
+export const PAUSE_AUTONOMY_NOTE =
+  "Pause keeps the coordinator from starting new work or changing tasks until you press Resume. Agents already working carry on.";

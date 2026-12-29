@@ -29,7 +29,7 @@ test("initial load renders a report card and a status line in time order", async
   expect(joined.indexOf("Report · Catalog search")).toBeLessThan(
     joined.indexOf("Catalog search is done. Next is Cart page."),
   );
-  expect(joined.includes("asks before merges")).toBe(true);
+  expect(joined.includes("asks before merges")).toBe(false);
 });
 
 test("live report_created and feed_appended add entries once", async () => {
@@ -75,13 +75,6 @@ test("stopped banner Resume calls resumeAutonomy and hides after autonomy_change
   ).toBe(true);
   await app.press("id:feed-autonomy-resume");
   await app.waitFor("id:feed-autonomy-banner", { state: "gone" });
-});
-
-test("Pause calls pauseAutonomy", async () => {
-  const app = await openFeed();
-  await app.press("id:feed-autonomy-menu");
-  await app.press("text:Pause");
-  await app.waitFor("id:feed-autonomy-banner");
 });
 
 test("feed load error shows Retry", async () => {

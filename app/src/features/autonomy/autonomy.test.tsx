@@ -68,6 +68,16 @@ test("invalid token input blocks Save", async () => {
   expect(app.enabled("id:autonomy-save")).toBe(false);
 });
 
+test("Pause in settings calls pause_autonomy and offers Resume", async () => {
+  const app = await openAutonomy("./autonomy-harness-settings.tsx", 900);
+  await app.waitFor("id:autonomy-pause");
+  expect(joined(app)).toContain("Agents already working carry on.");
+  await app.press("id:autonomy-pause");
+  await app.waitFor("id:feed-autonomy-resume");
+  expect(joined(app)).toContain('"type":"pause_autonomy"');
+  expect(app.shows("id:autonomy-pause")).toBe(false);
+});
+
 test("stopped settings show Resume and call resume_autonomy", async () => {
   const app = await openAutonomy("./autonomy-harness-stopped.tsx", 900);
   await app.waitFor("id:autonomy-settings");

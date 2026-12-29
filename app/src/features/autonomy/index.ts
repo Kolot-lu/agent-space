@@ -17,7 +17,6 @@ export {
 } from "./autonomy-controller";
 export {
   autonomyModeDescription,
-  autonomyModeHint,
   autonomyModeLabel,
   runningStatusText,
   stopReasonText,

@@ -18,6 +18,7 @@ import {
   AUTONOMY_MODES,
   autonomyModeDescription,
   autonomyModeLabel,
+  PAUSE_AUTONOMY_NOTE,
   runningStatusText,
 } from "./autonomy-copy";
 import {
@@ -284,9 +285,23 @@ function AutonomyStatus(props: {
   return (
     <View testID="autonomy-status" class="gap-2">
       <If when={running() && snap() != null}>
-        <Text class="text-[13px] text-muted-foreground">
-          {runningStatusText(snap()!.tokensUsed, snap()!.minutesUsed)}
-        </Text>
+        <View class="gap-1">
+          <View class="flex-row items-center gap-3">
+            <Text class="text-[13px] text-muted-foreground">
+              {runningStatusText(snap()!.tokensUsed, snap()!.minutesUsed)}
+            </Text>
+            <Button
+              testID="autonomy-pause"
+              label="Pause"
+              size="sm"
+              disabled={props.store?.acting() === true}
+              onPress={() => {
+                void props.store?.pause(props.client);
+              }}
+            />
+          </View>
+          <Text class="text-[12px] text-fg-3">{PAUSE_AUTONOMY_NOTE}</Text>
+        </View>
       </If>
       <AutonomyStoppedBanner
         state={snap()?.state ?? null}

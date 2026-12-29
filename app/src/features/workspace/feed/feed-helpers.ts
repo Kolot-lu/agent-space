@@ -7,7 +7,6 @@ import type {
 } from "../../../generated";
 import type { StatusKind } from "../../../ui";
 export {
-  autonomyModeHint,
   autonomyModeLabel,
   stopReasonText,
 } from "../../autonomy/autonomy-copy";
