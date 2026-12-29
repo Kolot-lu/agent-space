@@ -9,8 +9,9 @@ import {
   DEVICES_FILE,
   defaultControlUrl,
 } from "./constants";
+import { daemonBinary, resolveDaemonBinary } from "./daemon-binary";
 import { probeWebSocket, sleep } from "./daemon-probe";
-import type { SpawnFn } from "./daemon-types";
+import type { RunFn, SpawnFn } from "./daemon-types";
 import { DaemonError } from "./errors";
 import { currentInstance } from "./instance";
 
@@ -23,6 +24,8 @@ export type EnsureSidecarOptions = {
   readonly cwd?: string;
   readonly readyTimeoutMs?: number;
   readonly spawn?: SpawnFn;
+  /** Injected `process.run` for finding the program (tests). */
+  readonly run?: RunFn;
   readonly isReachable?: (url: string) => Promise<boolean>;
   readonly createSocket?: (url: string) => WebSocket;
   /** Daemon `host:port` the sidecar follows: it exits once the daemon stops. */
@@ -36,6 +39,8 @@ export type EnsureSidecarResult =
 /**
  * Probes the sidecar control URL (port 7430 unless `KAS_PORT` is set); when unreachable spawns
  * `kas connect --listen <host:port> --data-dir <dir>` and waits until it answers.
+ * Without `binary` the program is found as the daemon's is: `KAS_BINARY`, PATH, the install
+ * folder, then the copy inside the app, so an app opened from Finder starts its bundled `kas`.
  * Failures are {@link DaemonError} values for Doctor.
  */
 export async function ensureSidecarRunning(
@@ -48,8 +53,9 @@ export async function ensureSidecarRunning(
   if (await probe(url)) {
     return { kind: "already_running" };
   }
-  const binary = options.binary ?? process.env.KAS_BINARY ?? "kas";
-  const spawnImpl = options.spawn ?? (process.spawn as SpawnFn);
+  const program = await sidecarProgram(options);
+  const binary = program.binary;
+  const spawnImpl = program.spawn;
   let child: ReturnType<SpawnFn>;
   try {
     child = spawnImpl(
@@ -84,6 +90,22 @@ export async function ensureSidecarRunning(
     `sidecar did not accept connections on ${url} within ${timeoutMs}ms`,
     { detail: url },
   );
+}
+
+async function sidecarProgram(
+  options: EnsureSidecarOptions,
+): Promise<{ binary: string; spawn: SpawnFn }> {
+  const spawn = options.spawn ?? (process.spawn as SpawnFn);
+  if (options.binary !== undefined) {
+    return { binary: options.binary, spawn };
+  }
+  const { options: found } = await resolveDaemonBinary({
+    dataDir: options.dataDir,
+    token: "",
+    spawn,
+    run: options.run,
+  });
+  return { binary: daemonBinary(found), spawn: found.spawn ?? spawn };
 }
 
 /** Reads `connect.token` written by the sidecar; never creates or logs it. */
