@@ -27,6 +27,11 @@ impl McpHandler {
         let permission_mode = parse_permission_mode(args.permissions.as_deref())?;
         let kind = parse_agent_kind(args.kind.as_deref())?;
         let model = resolve_spawn_model(&self.app, caller.project_id, &role, kind, &args)?;
+        // The CLI refuses a short id such as `composer-2.5`; start it as the catalogue id.
+        let model = match self.app.settings().canonical_model(&model).await {
+            Ok(model) => model,
+            Err(err) => return Ok(app_err(&err)),
+        };
         match self
             .app
             .agents()

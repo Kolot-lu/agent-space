@@ -241,12 +241,18 @@ impl SettingsService {
 
     /// Validates a live model switch and returns the choice with its catalog model id.
     ///
-    /// An empty catalog means the provider's models are not known, so `choice` is accepted as is.
+    /// An empty catalog, or a provider the connector does not list, means the provider's models
+    /// are not known, so `choice` is accepted as is.
     ///
     /// # Errors
     /// Returns [`AppError::Validation`] for an unknown model or unsupported effort, or catalog
     /// lookup failures.
     pub async fn canonical_model(&self, choice: &ModelChoice) -> AppResult<ModelChoice> {
+        // A provider this connector does not list has no catalog to check against; whoever
+        // starts the session reports it.
+        if find_provider(&self.connector.providers(), &choice.provider).is_none() {
+            return Ok(choice.clone());
+        }
         let catalog = current_catalog(
             self.catalogs.as_deref(),
             self.connector.as_ref(),

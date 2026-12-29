@@ -64,6 +64,11 @@ impl Handler {
             Ok(fields) => fields,
             Err(error) => return Outcome::Failure { error },
         };
+        // The CLI refuses a short id such as `composer-2.5`; start it as the catalogue id.
+        let model = match self.settings.canonical_model(&fields.model).await {
+            Ok(model) => model,
+            Err(err) => return failure(err),
+        };
         match self
             .agents
             .spawn(
@@ -71,7 +76,7 @@ impl Handler {
                 fields.name,
                 fields.role,
                 fields.kind,
-                fields.model,
+                model,
                 fields.permission_mode,
             )
             .await

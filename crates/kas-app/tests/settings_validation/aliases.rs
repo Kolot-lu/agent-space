@@ -250,3 +250,45 @@ async fn live_model_switch_is_checked_against_the_catalog() {
         .expect_err("unsupported effort");
     assert!(matches!(effort, AppError::Validation(_)), "{effort:?}");
 }
+
+#[tokio::test]
+async fn a_short_cursor_id_resolves_and_other_ids_stay() {
+    let service = service(true).await;
+    // One catalogue variant: the short id is started as the full id.
+    let sol = service
+        .canonical_model(&requested("cursor", "grok-4.7", None))
+        .await
+        .expect("short id");
+    assert_eq!(sol.model.as_str(), GROK);
+    // The full id and a Claude id come back unchanged.
+    let full = service
+        .canonical_model(&requested("cursor", GROK, None))
+        .await
+        .expect("full id");
+    assert_eq!(full.model.as_str(), GROK);
+    let claude = service
+        .canonical_model(&requested("claude", "claude-opus-4-8", None))
+        .await
+        .expect("claude id");
+    assert_eq!(claude.model.as_str(), "claude-opus-4-8");
+    // Several variants: the message lists the ids it could be.
+    let ambiguous = service
+        .canonical_model(&requested("cursor", "gpt-6.2-sol", None))
+        .await
+        .expect_err("ambiguous");
+    let AppError::Validation(message) = ambiguous else {
+        panic!("validation expected");
+    };
+    assert!(
+        message.contains(SOL_HIGH) && message.contains(SOL_MEDIUM),
+        "{message}"
+    );
+}
+
+#[tokio::test]
+async fn a_provider_the_connector_does_not_list_is_left_to_the_spawn() {
+    let service = service(true).await;
+    let choice = requested("nowhere", "anything", None);
+    let kept = service.canonical_model(&choice).await.expect("kept");
+    assert_eq!(kept, choice);
+}

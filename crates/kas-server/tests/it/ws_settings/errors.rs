@@ -115,3 +115,68 @@ async fn spawn_agent_records_last_used() {
         ("claude", "haiku")
     );
 }
+
+#[tokio::test]
+async fn spawn_agent_starts_a_short_model_id_as_the_catalogue_id() {
+    let mut ws = open().await;
+    let project = create_project(&mut ws).await;
+    for (id, asked, expected) in [(60, "Composer", "composer"), (61, "composer", "composer")] {
+        let request = RequestId(id);
+        send_request(
+            &mut ws,
+            request,
+            Command::SpawnAgent {
+                project: project.clone(),
+                agent: NewAgent {
+                    name: format!("worker-{id}"),
+                    role: "core".into(),
+                    kind: AgentKind::Worker,
+                    model: choice("cursor", asked, None),
+                    permission_mode: PermissionMode::Manual,
+                    task: None,
+                },
+            },
+        )
+        .await;
+        let Outcome::Success {
+            output: CommandOutput::Agent { agent },
+        } = expect_success(&mut ws, request).await
+        else {
+            panic!("spawn {asked}");
+        };
+        assert_eq!(agent.model.model, expected);
+    }
+}
+
+#[tokio::test]
+async fn spawn_agent_refuses_an_unknown_model_with_a_clear_message() {
+    let mut ws = open().await;
+    let project = create_project(&mut ws).await;
+    send_request(
+        &mut ws,
+        RequestId(70),
+        Command::SpawnAgent {
+            project,
+            agent: NewAgent {
+                name: "worker".into(),
+                role: "core".into(),
+                kind: AgentKind::Worker,
+                model: choice("cursor", "no-such-model", None),
+                permission_mode: PermissionMode::Manual,
+                task: None,
+            },
+        },
+    )
+    .await;
+    match expect_success(&mut ws, RequestId(70)).await {
+        Outcome::Failure { error } => {
+            assert_eq!(error.code, ErrorCode::BadRequest);
+            assert!(
+                error.message.contains("unknown model `no-such-model`"),
+                "{}",
+                error.message
+            );
+        }
+        Outcome::Success { output } => panic!("expected failure, got {output:?}"),
+    }
+}
