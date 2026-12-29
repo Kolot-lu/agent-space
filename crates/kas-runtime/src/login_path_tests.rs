@@ -137,3 +137,26 @@ fn the_account_shell_is_read_from_either_lookup() {
     assert_eq!(getent.as_deref(), Some("/usr/bin/fish"));
     assert_eq!(account_shell_line(b"UserShell:\n"), None);
 }
+
+#[tokio::test]
+async fn the_account_name_comes_from_the_system() {
+    let name = account_name(Duration::from_secs(5)).await.expect("name");
+    assert!(
+        !name.is_empty() && !name.contains(char::is_whitespace),
+        "{name:?}"
+    );
+}
+
+#[test]
+fn only_a_finished_line_is_a_name() {
+    assert_eq!(first_line(b"me\n"), Some("me".to_owned()));
+    assert_eq!(first_line(b"me"), None);
+    assert_eq!(first_line(b"\n"), None);
+}
+
+#[tokio::test]
+async fn the_asked_shell_is_returned_for_the_child() {
+    let body = format!("PATH=/tools/bin\nexport PATH\n{RUN_THE_COMMAND}");
+    let (home, found) = ask_fake(&body, "/usr/bin", Duration::from_secs(20)).await;
+    assert_eq!(found.shell, Some(home.path().join("shell")));
+}

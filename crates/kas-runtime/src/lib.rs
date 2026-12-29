@@ -47,7 +47,7 @@ pub use error::RuntimeError;
 pub use fetch::HttpArtifactFetcher;
 pub use git::{GitFolderScanner, GitRepoCloner, GitRepoFiles, GitWorkspace, SystemGitSetup};
 #[cfg(unix)]
-pub use login_path::{LOGIN_PATH_TIMEOUT, LoginPath, login_path};
+pub use login_path::{LOGIN_PATH_TIMEOUT, LoginPath, account_name, login_path};
 pub use net::{OsListeningPorts, SysinfoProcessInfo};
 pub use process::{
     ChildHandle, DetachedSpec, KILL_TREE_GRACE, ProcessLine, ProcessRunner, ProcessTreeSpawner,

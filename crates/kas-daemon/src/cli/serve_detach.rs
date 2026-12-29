@@ -38,11 +38,14 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
     let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
     args.push(DETACHED_FLAG.into());
     #[cfg(unix)]
-    let path = tool_path(&mut args).await;
+    let env = tool_env(&mut args).await;
     // Windows apps get the user's PATH from the system.
     #[cfg(not(unix))]
-    let path: Option<String> = None;
-    let envs: Vec<(&str, &str)> = path.iter().map(|path| ("PATH", path.as_str())).collect();
+    let env: Vec<(&'static str, String)> = Vec::new();
+    let envs: Vec<(&str, &str)> = env
+        .iter()
+        .map(|(key, value)| (*key, value.as_str()))
+        .collect();
     let log = background_log(data_dir);
     let spec = DetachedSpec {
         args: &args,
@@ -61,15 +64,27 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The PATH for the background daemon: an app opened from Finder, the Dock or a desktop launcher
-/// has only the system's short one. A failure is passed on so that it lands in the daemon's log.
+/// The environment the background daemon adds: an app opened from Finder, the Dock or a desktop
+/// launcher has only the system's short PATH, and may start programs without `USER`, `LOGNAME`
+/// or `SHELL`. A PATH failure is passed on so that it lands in the daemon's log.
 ///
-/// `None` keeps the PATH as it is: one started from a terminal is the user's own, and an
-/// interactive shell in the background of that terminal would only be stopped by it.
+/// Empty when started from a terminal: its environment is the user's own, and an interactive
+/// shell in the background of that terminal would only be stopped by it.
 #[cfg(unix)]
-async fn tool_path(args: &mut Vec<OsString>) -> Option<String> {
+async fn tool_env(args: &mut Vec<OsString>) -> Vec<(&'static str, String)> {
     if std::fs::File::open("/dev/tty").is_ok() {
-        return None;
+        return Vec::new();
+    }
+    let missing = |key: &str| std::env::var_os(key).is_none_or(|value| value.is_empty());
+    let mut env = Vec::new();
+    if (missing("USER") || missing("LOGNAME"))
+        && let Some(name) = kas_runtime::account_name(kas_runtime::LOGIN_PATH_TIMEOUT).await
+    {
+        for key in ["USER", "LOGNAME"] {
+            if missing(key) {
+                env.push((key, name.clone()));
+            }
+        }
     }
     let current = std::env::var_os("PATH");
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -83,7 +98,17 @@ async fn tool_path(args: &mut Vec<OsString>) -> Option<String> {
     if let Some(warning) = found.warning {
         args.extend(["--path-note".into(), warning.into()]);
     }
-    found.path.into_string().ok()
+    if missing("SHELL")
+        && let Some(shell) = found
+            .shell
+            .and_then(|shell| shell.into_os_string().into_string().ok())
+    {
+        env.push(("SHELL", shell));
+    }
+    if let Ok(path) = found.path.into_string() {
+        env.push(("PATH", path));
+    }
+    env
 }
 
 async fn wait_until_listening(

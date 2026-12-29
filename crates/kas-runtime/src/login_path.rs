@@ -31,6 +31,8 @@ pub struct LoginPath {
     /// Why the login shell's PATH could not be read; `path` is then the current one plus the
     /// usual tool folders that exist. Never holds a variable's value.
     pub warning: Option<String>,
+    /// The login shell that was asked (`$SHELL`, else the account's), for a child's `SHELL`.
+    pub shell: Option<PathBuf>,
 }
 
 /// Asks the login shell for its PATH and merges it with `current`.
@@ -49,18 +51,20 @@ pub async fn login_path(
         Some(shell) => Some(shell),
         None => account_shell(timeout).await,
     };
-    let asked = match shell {
-        Some(shell) => ask(&shell, home, timeout).await,
+    let asked = match &shell {
+        Some(shell) => ask(shell, home, timeout).await,
         None => Err("the account's login shell is not known".to_owned()),
     };
     match asked {
         Ok(found) => LoginPath {
             path: merge(OsStr::new(&found), std::env::split_paths(current)),
             warning: None,
+            shell,
         },
         Err(reason) => LoginPath {
             path: merge(current, usual_folders(home)),
             warning: Some(reason),
+            shell,
         },
     }
 }
@@ -133,11 +137,30 @@ fn between_markers(output: &[u8]) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
+/// The name of the account this process runs as, asked of the system without FFI: an app opened
+/// from Finder may start programs with neither `USER` nor `LOGNAME` set.
+pub async fn account_name(timeout: Duration) -> Option<String> {
+    let mut command = Command::new("/usr/bin/id");
+    command.arg("-un");
+    match read_until(command, timeout, first_line).await {
+        Ok(name) => Some(name),
+        Err(_) => std::env::var("USER")
+            .or_else(|_| std::env::var("LOGNAME"))
+            .ok()
+            .filter(|name| !name.is_empty()),
+    }
+}
+
+/// The first complete, non-empty line.
+fn first_line(output: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(output);
+    let line = text.split_once('\n')?.0.trim();
+    (!line.is_empty()).then(|| line.to_owned())
+}
+
 /// The shell of the user's account, asked of the system without FFI.
 async fn account_shell(timeout: Duration) -> Option<PathBuf> {
-    let user = std::env::var("USER")
-        .or_else(|_| std::env::var("LOGNAME"))
-        .ok()?;
+    let user = account_name(timeout).await?;
     let mut command;
     if cfg!(target_os = "macos") {
         command = Command::new("/usr/bin/dscl");
