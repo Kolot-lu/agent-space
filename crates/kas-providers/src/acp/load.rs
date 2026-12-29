@@ -81,7 +81,11 @@ pub(super) async fn open_session(
     if let Some(meta) = target.meta {
         request = request.meta(meta);
     }
-    let created = cx.send_request(request).block_task().await?;
+    let created = cx
+        .send_request(request)
+        .block_task()
+        .await
+        .map_err(|err| ProviderError::provider(format!("session/new failed: {err}")))?;
     let id = SessionId::new(created.session_id.0.to_string())
         .map_err(|err| ProviderError::provider(format!("invalid ACP session id: {err}")))?;
     Ok((id, created.session_id))

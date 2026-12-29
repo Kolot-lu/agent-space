@@ -22,6 +22,7 @@
 //!
 //! Optional `session_new` adds `configOptions` / `models` to the `session/new` response
 //! (for model-discovery tests). `hang_on_session_new: true` never answers `session/new`.
+//! `refuse_session_new` / `refuse_initialize` (a message) answer that request with an error.
 //!
 //! Optional `prompt_capabilities: { "image": bool, "embedded_context": bool }` is returned on
 //! `initialize`. Optional turn field `echo_blocks: true` answers with one assistant text
@@ -61,6 +62,12 @@ pub(crate) struct Script {
     /// When true, `session/new` never responds (discovery timeout tests).
     #[serde(default)]
     pub(crate) hang_on_session_new: bool,
+    /// When set, `session/new` is refused with this message (a CLI that will not open a folder).
+    #[serde(default)]
+    pub(crate) refuse_session_new: Option<String>,
+    /// When set, `initialize` is refused with this message.
+    #[serde(default)]
+    pub(crate) refuse_initialize: Option<String>,
     /// When true, `session/set_config_option` never responds (mode-switch hang tests).
     #[serde(default)]
     pub(crate) hang_on_set_config_option: bool,

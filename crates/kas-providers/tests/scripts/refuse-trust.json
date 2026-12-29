@@ -1,0 +1,5 @@
+{
+  "session_id": "refuse-trust",
+  "turns": [],
+  "refuse_session_new": "Invalid request: Workspace Trust Required: /work/tree is not trusted. Run 'agent' in this folder interactively to decide, or start the ACP server with --trust, --yolo, or -f if you trust it."
+}

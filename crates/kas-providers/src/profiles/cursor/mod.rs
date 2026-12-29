@@ -67,7 +67,10 @@ impl ProviderProfile {
                 .with_load(true)
                 .with_limit_dialect(LimitDialect::Cursor)
                 .with_env_deny(Some(EnvDenyStyle::CursorCliConfig))
-                .with_announced_mcp_calls(true),
+                .with_announced_mcp_calls(true)
+                // `cursor-agent acp` refuses `session/new` in a folder it does not trust, and
+                // `acp` takes no options of its own.
+                .with_trusts_workspace(true),
             modes: CURSOR_MODE_CONFIG,
             models: CURSOR_MODEL_CONFIG,
             setup: CURSOR_SETUP,
@@ -134,6 +137,8 @@ mod tests {
         let profile = ProviderProfile::cursor().expect("cursor");
         assert_eq!(profile.provider().as_str(), "cursor");
         assert_eq!(profile.args(), &["acp".to_owned()]);
+        assert!(profile.capabilities().trusts_workspace());
+        assert!(!profile.capabilities().extra_dirs());
         assert!(profile.acp_available());
         assert!(!profile.uses_headless());
         assert_eq!(profile.headless_args(), cursor_headless_args().as_slice());

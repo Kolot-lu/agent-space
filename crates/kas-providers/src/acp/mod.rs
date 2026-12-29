@@ -12,6 +12,7 @@ mod mcp;
 mod mcp_calls;
 mod permission;
 mod quota;
+mod ready;
 #[cfg(test)]
 mod replay;
 mod session;

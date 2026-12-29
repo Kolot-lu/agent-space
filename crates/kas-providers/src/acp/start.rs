@@ -7,6 +7,7 @@ use super::map;
 use super::mcp_calls::McpCalls;
 use super::permission::handle_permission_request;
 use super::quota;
+use super::ready::{Ready, ReadySlot};
 use super::session::{
     AcpSession, LimitContext, SessionCommand, SessionLoopCtx, SteeringFlag, session_command_loop,
     stop_process,
@@ -54,8 +55,8 @@ pub(super) async fn start_session(
     )
     .await?;
     let transport = stdio::process_lines(&process);
-    let (ready_tx, ready_rx) =
-        oneshot::channel::<ProviderResult<(SessionId, PromptCapabilities)>>();
+    let (ready_tx, ready_rx) = oneshot::channel::<Ready>();
+    let ready_slot = ReadySlot::new(ready_tx);
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(32);
     let pending = Arc::new(Mutex::new(HashMap::<
         PermissionRequestId,
@@ -79,6 +80,7 @@ pub(super) async fn start_session(
     let provider_for_task = provider_name.clone();
     let steering = SteeringFlag::new(profile.supports_steering());
     let steering_for_task = steering.clone();
+    let ready_for_task = ready_slot.clone();
     tokio::spawn(async move {
         let run = run_connection(
             transport,
@@ -97,13 +99,15 @@ pub(super) async fn start_session(
             sink_for_handlers,
             pending_for_handlers,
             cmd_rx,
-            ready_tx,
+            ready_slot,
             quota_refresh,
             steering_for_task,
             mcp_calls,
         )
         .await;
-        if let Err(_err) = run {
+        if let Err(err) = run {
+            // Before ready, the caller learns why; after, nobody waits and this does nothing.
+            ready_for_task.send(Err(err));
             stop_process(process_for_task.as_ref()).await;
         }
     });
@@ -149,7 +153,7 @@ async fn run_connection(
     sink: Arc<dyn EventSink>,
     pending: Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     mut cmd_rx: mpsc::Receiver<SessionCommand>,
-    ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
+    ready_tx: ReadySlot,
     quota_refresh: Duration,
     steering: SteeringFlag,
     mcp_calls: McpCalls,
@@ -266,14 +270,14 @@ fn internal_error(message: String) -> agent_client_protocol::Error {
 }
 
 async fn start_ready_loop(
-    ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
+    ready_tx: ReadySlot,
     session_id: SessionId,
     prompt_caps: PromptCapabilities,
     ctx: SessionLoopCtx,
     cmd_rx: &mut mpsc::Receiver<SessionCommand>,
     quota_supported: bool,
 ) -> Result<(), agent_client_protocol::Error> {
-    if ready_tx.send(Ok((session_id, prompt_caps))).is_err() {
+    if !ready_tx.send(Ok((session_id, prompt_caps))) {
         return Ok(());
     }
     quota::request_if_supported(

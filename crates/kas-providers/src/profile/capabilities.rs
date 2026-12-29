@@ -40,6 +40,8 @@ pub struct ProviderCapabilities {
     env_deny: Option<EnvDenyStyle>,
     /// Whether the CLI accepts extra working directories besides cwd.
     extra_dirs: bool,
+    /// Whether the launch must tell the CLI to trust the session folder.
+    trusts_workspace: bool,
     /// Whether the CLI announces each MCP call with its server in the raw input, and names no
     /// server in the permission request itself.
     announces_mcp_calls: bool,
@@ -61,6 +63,7 @@ impl ProviderCapabilities {
             skills_dir: None,
             env_deny: None,
             extra_dirs: false,
+            trusts_workspace: false,
             announces_mcp_calls: false,
             permission_modes: None,
         }
@@ -140,6 +143,21 @@ impl ProviderCapabilities {
     pub const fn with_extra_dirs(mut self, extra_dirs: bool) -> Self {
         self.extra_dirs = extra_dirs;
         self
+    }
+
+    /// Sets whether the CLI refuses a session in a folder it does not trust until it is told to
+    /// trust the workspace on launch (see [`Self::trusts_workspace`]).
+    #[must_use]
+    pub const fn with_trusts_workspace(mut self, trusts_workspace: bool) -> Self {
+        self.trusts_workspace = trusts_workspace;
+        self
+    }
+
+    /// Whether the launch passes `--trust --workspace <cwd>` before the subcommand, so a session
+    /// in the process folder, and no wider folder, is trusted.
+    #[must_use]
+    pub const fn trusts_workspace(&self) -> bool {
+        self.trusts_workspace
     }
 
     /// Restricts which KAS [`PermissionMode`] values may be used at spawn.

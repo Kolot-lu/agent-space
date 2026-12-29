@@ -80,9 +80,16 @@ impl SpawnPlan {
         cwd: PathBuf,
     ) -> Self {
         let binary = binary_override.unwrap_or_else(|| profile.binary().clone());
+        let mut args = Vec::new();
+        if profile.capabilities().trusts_workspace() {
+            // Global options come before the subcommand; only the session folder is trusted.
+            args.extend(["--trust".to_owned(), "--workspace".to_owned()]);
+            args.push(cwd.to_string_lossy().into_owned());
+        }
+        args.extend(profile.args().iter().cloned());
         Self {
             binary,
-            args: profile.args().to_vec(),
+            args,
             env: profile
                 .env()
                 .iter()
@@ -144,6 +151,43 @@ mod tests {
             message.contains("does not support permission mode") && message.contains("Manual"),
             "{message}"
         );
+    }
+
+    fn launch_in(registry: &ProviderRegistry, provider: &str, cwd: &str) -> SpawnPlan {
+        let mut spec = test_launch_spec(provider, PermissionMode::Manual);
+        spec.cwd = PathBuf::from(cwd);
+        SpawnPlan::from_launch(registry, &spec).expect("plan").0
+    }
+
+    #[test]
+    fn cursor_trusts_the_session_folder_before_the_subcommand() {
+        let registry = ProviderRegistry::with_cursor().expect("cursor");
+        for cwd in ["/work/tree-a", "/work/tree b/with space"] {
+            let plan = launch_in(&registry, "cursor", cwd);
+            assert_eq!(plan.args, ["--trust", "--workspace", cwd, "acp"]);
+            assert_eq!(plan.cwd, PathBuf::from(cwd));
+        }
+    }
+
+    #[test]
+    fn extra_and_read_folders_are_never_trusted() {
+        let registry = ProviderRegistry::with_cursor().expect("cursor");
+        let mut spec = test_launch_spec("cursor", PermissionMode::Manual);
+        spec.cwd = PathBuf::from("/work/tree");
+        spec.extra_dirs = vec![PathBuf::from("/work/other")];
+        spec.read_dirs = vec![PathBuf::from("/work/read")];
+        let (plan, _, _) = SpawnPlan::from_launch(&registry, &spec).expect("plan");
+        assert_eq!(plan.args, ["--trust", "--workspace", "/work/tree", "acp"]);
+    }
+
+    #[test]
+    fn other_providers_keep_their_plain_arguments() {
+        let registry = ProviderRegistry::with_builtins().expect("builtins");
+        for provider in ["claude", "opencode"] {
+            let plan = launch_in(&registry, provider, "/work/tree");
+            assert!(!plan.args.iter().any(|arg| arg.starts_with("--trust")));
+            assert!(!plan.args.contains(&"/work/tree".to_owned()));
+        }
     }
 
     #[test]

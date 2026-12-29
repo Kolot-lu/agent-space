@@ -61,11 +61,7 @@ async fn main() -> Result<()> {
         .name("fake-acp-agent")
         .on_receive_request(
             async move |initialize: InitializeRequest, responder, _cx| {
-                responder.respond(
-                    InitializeResponse::new(initialize.protocol_version)
-                        .agent_capabilities(agent_capabilities(&state_init.script))
-                        .meta(steer::initialize_meta(&state_init.script)),
-                )
+                handle_initialize(&state_init, &initialize, responder)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -134,6 +130,22 @@ async fn main() -> Result<()> {
         .await
 }
 
+fn handle_initialize(
+    state: &AgentState,
+    initialize: &InitializeRequest,
+    responder: agent_client_protocol::v1::Responder<InitializeResponse>,
+) -> Result<()> {
+    if let Some(message) = &state.script.refuse_initialize {
+        return responder
+            .respond_with_error(agent_client_protocol::Error::new(-32600, message.clone()));
+    }
+    responder.respond(
+        InitializeResponse::new(initialize.protocol_version)
+            .agent_capabilities(agent_capabilities(&state.script))
+            .meta(steer::initialize_meta(&state.script)),
+    )
+}
+
 async fn handle_new_session(
     state: &AgentState,
     request: NewSessionRequest,
@@ -143,6 +155,10 @@ async fn handle_new_session(
     *state.mcp_bearer_token.lock().await = extract_bearer_token(&request);
     record_session_mcp(&request.mcp_servers);
     record_session_dirs("new", &request.additional_directories);
+    if let Some(message) = &state.script.refuse_session_new {
+        return responder
+            .respond_with_error(agent_client_protocol::Error::new(-32600, message.clone()));
+    }
     if state.script.hang_on_session_new {
         std::future::pending::<()>().await;
     }

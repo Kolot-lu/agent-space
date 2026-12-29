@@ -308,6 +308,8 @@ mod mode_hang;
 mod own_tools;
 #[path = "fake_session/quota.rs"]
 mod quota;
+#[path = "fake_session/refused.rs"]
+mod refused;
 #[path = "fake_session/steer.rs"]
 mod steer;
 #[path = "fake_session/turns.rs"]
