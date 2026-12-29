@@ -36,16 +36,16 @@ async function setup(
   const shown: Array<{ id: string; title: string; body: string }> = [];
   const calls = { permission: 0, request: 0 };
   let press: ((press: { id: string }) => void) | null = null;
-  let permission: NotificationPermission = options.permission ?? "granted";
+  const system = { permission: options.permission ?? ("granted" as NotificationPermission) };
   const notifications: NotificationsPort = {
     permission: async () => {
       calls.permission += 1;
-      return permission;
+      return system.permission;
     },
     requestPermission: async () => {
       calls.request += 1;
-      permission = "granted";
-      return permission;
+      system.permission = "granted";
+      return system.permission;
     },
     show: async (shownOptions) => {
       shown.push(shownOptions);
@@ -96,7 +96,7 @@ async function setup(
     now: () => state.now,
   });
   await host.start();
-  return { host, shown, calls, state, opened, local, remote: remotes.get(VPS.id)!, sidecar, press: () => press! };
+  return { host, shown, calls, system, state, opened, local, remote: remotes.get(VPS.id)!, sidecar, press: () => press! };
 }
 
 test("a notice from a remote device shows with the device name", async () => {
@@ -244,4 +244,18 @@ test("either answer is remembered, and only Turn on asks the system", async () =
     expect(again.host.offersToTurnOn()).toBe(false);
     again.host.dispose();
   }
+});
+
+test("the permission is read again, without asking, and the gate follows", async () => {
+  const fx = await setup({ permission: "denied" });
+  fx.remote.push({ type: "notice_raised", ...NOTICE });
+  await wait(0);
+  expect(fx.shown.length).toBe(0);
+  fx.system.permission = "granted";
+  await fx.host.refreshPermission();
+  expect(fx.host.permission()).toBe("granted");
+  expect(fx.calls.request).toBe(0);
+  fx.remote.push({ type: "notice_raised", ...NOTICE, id: "n9" });
+  await wait(0);
+  expect(fx.shown.length).toBe(1);
 });

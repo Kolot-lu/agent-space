@@ -12,6 +12,8 @@ export type NotifySettingsHost = {
   readonly clientOf: (device: string) => import("../../../api").DaemonClient | null;
   readonly permission: () => OsPermission;
   readonly requestPermission: () => Promise<unknown>;
+  /** Reads the system's answer again, without asking. */
+  readonly refreshPermission: () => Promise<unknown>;
   readonly osOn: (device: string) => boolean;
   readonly setOsOn: (device: string, on: boolean) => void;
   readonly offlineOn: () => boolean;

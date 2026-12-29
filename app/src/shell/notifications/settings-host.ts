@@ -16,6 +16,7 @@ export function createNotifySettingsHost(host: NotifyHost, devices: DeviceSessio
     clientOf: (id) => registry.client(id),
     permission: () => host.permission(),
     requestPermission: () => host.requestPermission(),
+    refreshPermission: () => host.refreshPermission(),
     osOn: (id) => host.prefs.isOn(id),
     setOsOn: (id, on) => host.prefs.setOn(id, on),
     offlineOn: () => host.prefs.offlineOn(),

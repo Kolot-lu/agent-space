@@ -46,6 +46,7 @@ export function mountNotificationsHarness(mode: NotificationsHarnessMode): void 
         requests.update((n) => n + 1);
         permission.set("granted");
       },
+      refreshPermission: async () => undefined,
       osOn: (id) => !off().includes(id),
       setOsOn: (id, on) => off.set(on ? off().filter((x) => x !== id) : [...off(), id]),
       offlineOn: () => offline(),

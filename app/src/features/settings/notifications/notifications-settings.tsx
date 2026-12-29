@@ -18,6 +18,12 @@ export function NotificationsSettings(props: NotificationsSettingsProps) {
     () => controller.reload(),
   );
 
+  // The system may have been changed since the app last looked.
+  loadWhen(
+    () => true,
+    () => host.refreshPermission(),
+  );
+
   const denied = () => host.permission() === "denied";
   const note = () => permissionNote(host.permission());
 
