@@ -59,8 +59,14 @@ pub async fn launch(data_dir: &Path, bind: SocketAddr) -> anyhow::Result<()> {
 
 /// The PATH for the background daemon: an app opened from Finder, the Dock or a desktop launcher
 /// has only the system's short one. A failure is passed on so that it lands in the daemon's log.
+///
+/// `None` keeps the PATH as it is: one started from a terminal is the user's own, and an
+/// interactive shell in the background of that terminal would only be stopped by it.
 #[cfg(unix)]
 async fn tool_path(args: &mut Vec<OsString>) -> Option<String> {
+    if std::fs::File::open("/dev/tty").is_ok() {
+        return None;
+    }
     let current = std::env::var_os("PATH");
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let found = kas_runtime::login_path(
