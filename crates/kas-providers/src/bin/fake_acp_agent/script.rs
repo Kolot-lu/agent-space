@@ -127,6 +127,10 @@ pub(crate) struct PermissionScript {
     /// File the tool call touches, sent as its one location; optional.
     #[serde(default)]
     pub(crate) path: Option<String>,
+    /// MCP server announced for this call in a `session/update` before the request, the way
+    /// Cursor does it; optional.
+    #[serde(default)]
+    pub(crate) announced_mcp: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

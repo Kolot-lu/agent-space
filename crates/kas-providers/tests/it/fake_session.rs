@@ -221,9 +221,13 @@ pub(crate) fn logged_fake_connector(
         env,
     )
     .with_supports_load(true);
-    profile = profile
-        .clone()
-        .with_capabilities((*profile.capabilities()).with_extra_dirs(true));
+    let announces = builtin_session_config(provider)
+        .is_some_and(|template| template.capabilities().announces_mcp_calls());
+    profile = profile.clone().with_capabilities(
+        (*profile.capabilities())
+            .with_extra_dirs(true)
+            .with_announced_mcp_calls(announces),
+    );
     // Carry ACP mode/model mapping data from the real provider profile (not a name match in acp/).
     if let Some(template) = builtin_session_config(provider) {
         if let Some(mode) = template.mode_config() {
@@ -300,6 +304,8 @@ mod mcp;
 mod mode;
 #[path = "fake_session/mode_hang.rs"]
 mod mode_hang;
+#[path = "fake_session/own_tools.rs"]
+mod own_tools;
 #[path = "fake_session/quota.rs"]
 mod quota;
 #[path = "fake_session/steer.rs"]

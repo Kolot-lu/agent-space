@@ -48,6 +48,9 @@ pub(crate) async fn run_prompt_turn(
         if state.cancelled.load(Ordering::SeqCst) {
             return Ok((StopReason::Cancelled, None));
         }
+        if let Some(server) = &permission.announced_mcp {
+            announce_mcp_call(&cx, &session_id, server)?;
+        }
         let outcome = cx
             .send_request(build_permission_request(session_id.clone(), permission))
             .block_task()
@@ -120,6 +123,23 @@ pub(crate) fn prompt_blocks_text(blocks: &[ContentBlock]) -> String {
         }
     }
     out
+}
+
+fn announce_mcp_call(
+    cx: &agent_client_protocol::v1::ConnectionTo<Client>,
+    session_id: &SessionId,
+    server: &str,
+) -> Result<()> {
+    let fields = ToolCallUpdateFields::new().raw_input(Some(serde_json::json!({
+        "providerIdentifier": server,
+        "toolName": "send_message",
+        "args": {},
+    })));
+    cx.send_notification(SessionNotification::new(
+        session_id.clone(),
+        SessionUpdate::ToolCallUpdate(ToolCallUpdate::new("fake-tool-1", fields)),
+    ))?;
+    Ok(())
 }
 
 fn build_permission_request(

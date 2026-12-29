@@ -66,7 +66,8 @@ impl ProviderProfile {
                 .with_mcp(true)
                 .with_load(true)
                 .with_limit_dialect(LimitDialect::Cursor)
-                .with_env_deny(Some(EnvDenyStyle::CursorCliConfig)),
+                .with_env_deny(Some(EnvDenyStyle::CursorCliConfig))
+                .with_announced_mcp_calls(true),
             modes: CURSOR_MODE_CONFIG,
             models: CURSOR_MODEL_CONFIG,
             setup: CURSOR_SETUP,

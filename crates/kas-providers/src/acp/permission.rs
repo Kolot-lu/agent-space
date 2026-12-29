@@ -3,6 +3,7 @@
 
 use super::env_guard;
 use super::map;
+use super::mcp_calls::McpCalls;
 use agent_client_protocol::v1::schema::{
     PermissionOptionId, PermissionOptionKind as AcpOptionKind, RequestPermissionOutcome,
     RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
@@ -20,6 +21,7 @@ pub(super) async fn handle_permission_request(
     sink: &Arc<dyn EventSink>,
     pending: &Arc<Mutex<HashMap<PermissionRequestId, oneshot::Sender<String>>>>,
     env_policy: &EnvReadPolicy,
+    mcp_calls: &McpCalls,
 ) -> Result<(), agent_client_protocol::Error> {
     if env_guard::touches_protected(&request, env_policy) {
         tracing::warn!("refused a tool call on a protected .env file");
@@ -33,7 +35,10 @@ pub(super) async fn handle_permission_request(
         );
         return responder.respond(RequestPermissionResponse::new(outcome));
     }
-    let prompt = map::map_permission_prompt(&request);
+    let mut prompt = map::map_permission_prompt(&request);
+    if prompt.mcp_server.is_none() {
+        prompt.mcp_server = mcp_calls.server_of(&request.tool_call.tool_call_id.0);
+    }
     // Own MCP tools must never wait on the user, nor show up in Needs you: answer at the wire.
     if prompt.is_own_mcp_tool()
         && let Some(option_id) = first_allow_option_id(&request)

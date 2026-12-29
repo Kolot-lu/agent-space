@@ -4,6 +4,7 @@ use super::config::{SessionConfig, apply_provider_session_config};
 use super::env_guard::{SessionEnvGuard, refuse_read};
 use super::load::{self, OpenTarget, ReplayGate};
 use super::map;
+use super::mcp_calls::McpCalls;
 use super::permission::handle_permission_request;
 use super::quota;
 use super::session::{
@@ -19,7 +20,7 @@ use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities, InitializeRequest,
     PromptCapabilities, QuotaStatusUpdateNotification, ReadTextFileRequest,
-    RequestPermissionRequest, SessionNotification,
+    RequestPermissionRequest, SessionNotification, SessionUpdate,
 };
 use agent_client_protocol::{Agent, Client};
 use kas_app::{AgentSession, EventSink, LaunchSpec};
@@ -44,6 +45,7 @@ pub(super) async fn start_session(
     );
     let env_guard = SessionEnvGuard::new(profile.capabilities().env_deny(), &spec);
     let local_offset = registry.local_offset();
+    let mcp_calls = McpCalls::new(profile.capabilities().announces_mcp_calls());
     let process = spawn_provider(
         registry.spawner().as_ref(),
         &plan,
@@ -98,6 +100,7 @@ pub(super) async fn start_session(
             ready_tx,
             quota_refresh,
             steering_for_task,
+            mcp_calls,
         )
         .await;
         if let Err(_err) = run {
@@ -149,6 +152,7 @@ async fn run_connection(
     ready_tx: oneshot::Sender<ProviderResult<(SessionId, PromptCapabilities)>>,
     quota_refresh: Duration,
     steering: SteeringFlag,
+    mcp_calls: McpCalls,
 ) -> ProviderResult<()> {
     let resuming = resume.is_some();
     let sink_n = Arc::clone(&sink);
@@ -158,16 +162,14 @@ async fn run_connection(
     let pending_p = Arc::clone(&pending);
     let policy_p = Arc::clone(&policy);
     let provider_quota = provider_name.clone();
+    let calls_n = mcp_calls.clone();
     let outcome = Client
         .v1()
         .name("kas")
         .on_receive_notification(
             async move |notification: SessionNotification, _cx| {
-                if gate_n.is_replaying() {
-                    return Ok(());
-                }
-                for kind in map::map_session_update(notification.update) {
-                    sink_n.emit(kind).await;
+                if !gate_n.is_replaying() {
+                    forward_update(&sink_n, &calls_n, notification.update).await;
                 }
                 Ok(())
             },
@@ -182,7 +184,10 @@ async fn run_connection(
         )
         .on_receive_request(
             async move |request: RequestPermissionRequest, responder, _cx| {
-                handle_permission_request(request, responder, &sink_p, &pending_p, &policy_p).await
+                handle_permission_request(
+                    request, responder, &sink_p, &pending_p, &policy_p, &mcp_calls,
+                )
+                .await
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -247,6 +252,13 @@ async fn run_connection(
         )
         .await;
     outcome.map_err(ProviderError::from)
+}
+
+async fn forward_update(sink: &Arc<dyn EventSink>, calls: &McpCalls, update: SessionUpdate) {
+    calls.note(&update);
+    for kind in map::map_session_update(update) {
+        sink.emit(kind).await;
+    }
 }
 
 fn internal_error(message: String) -> agent_client_protocol::Error {

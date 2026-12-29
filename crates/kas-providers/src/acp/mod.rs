@@ -9,6 +9,7 @@ mod map;
 mod map_permission;
 mod map_tool;
 mod mcp;
+mod mcp_calls;
 mod permission;
 mod quota;
 #[cfg(test)]

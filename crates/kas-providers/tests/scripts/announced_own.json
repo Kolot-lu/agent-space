@@ -1,0 +1,21 @@
+{
+  "session_id": "sess-announced",
+  "turns": [
+    {
+      "on_prompt_contains": "send",
+      "permission": {
+        "tool_title": "kas-send_message: send_message",
+        "description": "send_message",
+        "announced_mcp": "kas",
+        "options": [
+          { "id": "allow-once", "label": "Allow once", "kind": "allow_once" },
+          { "id": "reject-once", "label": "Reject", "kind": "reject_once" }
+        ]
+      },
+      "after_permission": [
+        { "type": "assistant_text", "text": "done" },
+        { "type": "turn_finished", "stop_reason": "end_turn" }
+      ]
+    }
+  ]
+}

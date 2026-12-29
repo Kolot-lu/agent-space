@@ -40,6 +40,9 @@ pub struct ProviderCapabilities {
     env_deny: Option<EnvDenyStyle>,
     /// Whether the CLI accepts extra working directories besides cwd.
     extra_dirs: bool,
+    /// Whether the CLI announces each MCP call with its server in the raw input, and names no
+    /// server in the permission request itself.
+    announces_mcp_calls: bool,
     /// KAS permission modes this provider can honour. `None` means all three.
     permission_modes: Option<&'static [PermissionMode]>,
 }
@@ -58,6 +61,7 @@ impl ProviderCapabilities {
             skills_dir: None,
             env_deny: None,
             extra_dirs: false,
+            announces_mcp_calls: false,
             permission_modes: None,
         }
     }
@@ -116,6 +120,19 @@ impl ProviderCapabilities {
     pub const fn with_env_deny(mut self, style: Option<EnvDenyStyle>) -> Self {
         self.env_deny = style;
         self
+    }
+
+    /// Sets whether the CLI announces MCP calls (see [`Self::announces_mcp_calls`]).
+    #[must_use]
+    pub const fn with_announced_mcp_calls(mut self, announces: bool) -> Self {
+        self.announces_mcp_calls = announces;
+        self
+    }
+
+    /// Whether the server of an MCP call is read from its announcement.
+    #[must_use]
+    pub const fn announces_mcp_calls(&self) -> bool {
+        self.announces_mcp_calls
     }
 
     /// Sets whether this provider's CLI accepts extra directories besides cwd.
