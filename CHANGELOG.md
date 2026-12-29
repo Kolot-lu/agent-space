@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 ### Added
 
 #### Agents and providers
@@ -69,3 +71,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications come from the running app: none after it is closed, and on macOS only from a packaged app.
 - Peer to peer access is off until the daemon is started with `kas serve --iroh`
   (or `kas service install --iroh`); the daemon the app starts does not have it on.
+
+[Unreleased]: https://github.com/Kolot-lu/agent-space/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Kolot-lu/agent-space/releases/tag/v0.1.0
