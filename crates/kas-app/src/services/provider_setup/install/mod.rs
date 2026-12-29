@@ -2,6 +2,7 @@
 
 mod adapter;
 mod job;
+mod latest;
 mod paths;
 mod reservation;
 
@@ -26,7 +27,7 @@ impl ProviderSetupService {
     /// # Errors
     /// Returns validation when an install is already running, or planner failures before start.
     pub async fn install(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
-        self.start_install(provider).await
+        self.start_install(provider, false).await
     }
 
     /// Cancels an in-flight install. The background task restores the previous snapshot.
@@ -40,12 +41,14 @@ impl ProviderSetupService {
         cancel_busy(self.installs.as_ref(), provider, BusyKind::Install)
     }
 
-    /// Installs the latest version, replacing any previous app-managed copy.
+    /// Installs the latest version, replacing any previous app-managed copy. When that copy
+    /// already is the latest release nothing is downloaded and the current snapshot comes
+    /// back instead of [`crate::ports::ProviderSetupState::Installing`].
     ///
     /// # Errors
     /// Same as [`Self::install`].
     pub async fn update(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
-        self.start_install(provider).await
+        self.start_install(provider, true).await
     }
 
     /// Deletes app-managed version directories for `provider` and clears the stored choice when it
@@ -84,7 +87,11 @@ impl ProviderSetupService {
         Ok(status)
     }
 
-    async fn start_install(&self, provider: &ProviderId) -> AppResult<ProviderSetupStatus> {
+    async fn start_install(
+        &self,
+        provider: &ProviderId,
+        only_if_newer: bool,
+    ) -> AppResult<ProviderSetupStatus> {
         self.ensure_available(provider)?;
         let placeholder = placeholder_status(provider);
         let (reservation, cancel) =
@@ -106,6 +113,11 @@ impl ProviderSetupService {
             return Err(AppError::Validation("install cancelled".into()));
         }
         plan.validate()?;
+        if only_if_newer && !adapter_only && self.has_latest(provider, &plan).await {
+            tracing::info!(%provider, version = %plan.version, "already the latest version");
+            // The slot is released as the reservation goes out of scope.
+            return Ok(previous);
+        }
         let version_dir = self.provider_dir(provider).join(&plan.version);
         let staging_dir = self
             .provider_dir(provider)

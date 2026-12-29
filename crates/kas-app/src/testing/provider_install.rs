@@ -90,6 +90,7 @@ pub struct FakeFetchScript {
 pub struct FakeArtifactFetcher {
     script: Mutex<FakeFetchScript>,
     texts: Mutex<std::collections::HashMap<String, String>>,
+    fetched: Mutex<Vec<String>>,
 }
 
 impl FakeArtifactFetcher {
@@ -102,6 +103,12 @@ impl FakeArtifactFetcher {
     /// Replaces fetch behaviour.
     pub fn set_script(&self, script: FakeFetchScript) {
         *lock(&self.script) = script;
+    }
+
+    /// URLs of the artifacts [`ArtifactFetcher::fetch`] was asked for, oldest first.
+    #[must_use]
+    pub fn fetched(&self) -> Vec<String> {
+        lock(&self.fetched).clone()
     }
 
     /// Registers a small document returned by [`ArtifactFetcher::get_text`].
@@ -127,6 +134,7 @@ impl ArtifactFetcher for FakeArtifactFetcher {
         cancel: &CancelFlag,
     ) -> AppResult<()> {
         let script = lock(&self.script).clone();
+        lock(&self.fetched).push(artifact.url.clone());
         progress(InstallProgress {
             step: InstallStep::Download,
             done_bytes: 0,

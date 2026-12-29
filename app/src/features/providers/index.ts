@@ -32,6 +32,7 @@ export {
   createProviderSetupStore,
   type ProviderAction,
   type ProviderSetupStore,
+  type UpdateNotice,
 } from "./store";
 export type { ProviderSettingsActions } from "./card-body-settings";
 export {

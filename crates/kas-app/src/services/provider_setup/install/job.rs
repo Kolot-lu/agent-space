@@ -1,5 +1,6 @@
 //! Background install job: fetch into staging, promote, clean up.
 
+use super::latest::{DOWNLOADS_NOTE, downloads_note};
 use super::{ADAPTER_ONLY_DIR, ActiveInstall, download_adapter};
 use crate::events::AppEvent;
 use crate::ports::{
@@ -55,6 +56,12 @@ impl InstallTask {
         if self.ports.cancel.is_cancelled() {
             return Err(InstallFailure::Cancelled);
         }
+        tokio::fs::write(
+            self.staging_dir.join(DOWNLOADS_NOTE),
+            downloads_note(&self.plan),
+        )
+        .await
+        .map_err(|source| InstallFailure::Failed(format!("note the downloads: {source}")))?;
         self.promote_staging().await?;
         let entry = self.version_dir.join(&self.plan.entry);
         self.ports

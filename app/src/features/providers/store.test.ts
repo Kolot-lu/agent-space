@@ -159,3 +159,68 @@ test("a ready provider lists its models, a provider that is not ready does not a
   expect(store.modelsOf(SAMPLE_SETUP_STATUSES.not_installed!.provider)).toEqual([]);
   expect(sent.filter((command) => command.type === "list_models").length).toBe(1);
 });
+
+/** Like [`recordingClient`], but `update` is answered with `reply` and events can be pushed. */
+function updatingClient(reply: ProviderSetupStatus, listed: ProviderSetupStatus) {
+  const listeners: Array<(event: Event) => void> = [];
+  const client = {
+    subscribe: (listener: (event: Event) => void) => {
+      listeners.push(listener);
+      return () => undefined;
+    },
+    request: async (command: Sent) => {
+      if (command.type === "provider_statuses") {
+        return { status: "success", output: { type: "provider_statuses", statuses: [listed] } };
+      }
+      if (command.type === "list_models") {
+        return { status: "success", output: { type: "models", models: [] } };
+      }
+      return { status: "success", output: { type: "provider_status", status: reply } };
+    },
+  } as unknown as Parameters<ReturnType<typeof createProviderSetupStore>["load"]>[0];
+  const push = (status: ProviderSetupStatus): void =>
+    listeners.forEach((listener) =>
+      listener({ type: "provider_state_changed", status } as Event),
+    );
+  return { client, push };
+}
+
+const READY = SAMPLE_SETUP_STATUSES.ready!;
+
+test("an update that finds nothing newer says the current version is the latest", async () => {
+  const { client } = updatingClient(READY, READY);
+  const store = createProviderSetupStore();
+  await store.load(client);
+  await store.update("claude");
+  expect(store.updateNotice()["claude"]).toEqual({ kind: "latest", version: "2.1.4" });
+});
+
+test("an update that downloads says the new version once it is in", async () => {
+  const installing: ProviderSetupStatus = { ...READY, state: "installing" };
+  const { client, push } = updatingClient(installing, READY);
+  const store = createProviderSetupStore();
+  await store.load(client);
+  await store.update("claude");
+  expect(store.updateNotice()["claude"]).toBeUndefined();
+  push({ ...READY, version: "2.2.0" });
+  expect(store.updateNotice()["claude"]).toEqual({ kind: "updated", version: "2.2.0" });
+});
+
+test("an update that fails leaves the problem to speak and no note", async () => {
+  const installing: ProviderSetupStatus = { ...READY, state: "installing" };
+  const { client, push } = updatingClient(installing, READY);
+  const store = createProviderSetupStore();
+  await store.load(client);
+  await store.update("claude");
+  push({ ...READY, state: "problem" });
+  expect(store.updateNotice()["claude"]).toBeUndefined();
+});
+
+test("the next action clears the note", async () => {
+  const { client } = updatingClient(READY, READY);
+  const store = createProviderSetupStore();
+  await store.load(client);
+  await store.update("claude");
+  await store.remove("claude");
+  expect(store.updateNotice()["claude"]).toBeUndefined();
+});

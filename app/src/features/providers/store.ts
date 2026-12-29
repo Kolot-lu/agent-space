@@ -35,6 +35,13 @@ export type ProviderAction =
   | "sign_out"
   | "switch_account";
 
+/** What an Update came to, for a plain note under the card. */
+export type UpdateNotice = {
+  /** `latest`: nothing newer exists. `updated`: a newer version was installed. */
+  readonly kind: "latest" | "updated";
+  readonly version: string | undefined;
+};
+
 type Sig<T> = {
   (): T;
   set: (value: T) => void;
@@ -49,6 +56,9 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
   const error = signal<string | null>(null);
   const busy = signal<Record<string, ProviderAction | undefined>>({});
   const actionError = signal<Record<string, string | undefined>>({});
+  const updateNotice = signal<Record<string, UpdateNotice | undefined>>({});
+  /** Providers whose update is downloading, with the version they had when it started. */
+  const updating = new Map<string, string | undefined>();
   let unsubState: (() => void) | null = null;
   let unsubProgress: (() => void) | null = null;
   const models = signal<Record<string, readonly string[]>>({});
@@ -61,6 +71,24 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
 
   function setActionError(provider: string, message: string | undefined): void {
     actionError.set({ ...actionError(), [provider]: message });
+  }
+
+  function setUpdateNotice(provider: string, notice: UpdateNotice | undefined): void {
+    updateNotice.set({ ...updateNotice(), [provider]: notice });
+  }
+
+  /** An update that was downloading has ended: say what it came to (a problem speaks for itself). */
+  function finishUpdate(status: ProviderSetupStatus): void {
+    if (!updating.has(status.provider) || status.state === "installing") {
+      return;
+    }
+    const before = updating.get(status.provider);
+    updating.delete(status.provider);
+    if (status.state === "problem") {
+      return;
+    }
+    const kind = status.version != null && status.version !== before ? "updated" : "latest";
+    setUpdateNotice(status.provider, { kind, version: status.version });
   }
 
   /** Ready providers list their models; fetched once per provider, never for other states. */
@@ -120,6 +148,8 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     error.set(null);
     busy.set({});
     actionError.set({});
+    updateNotice.set({});
+    updating.clear();
     models.set({});
     modelsRequested.clear();
   }
@@ -129,6 +159,7 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     clientRef = client;
     unsubState = onProviderStateChanged(client, (status) => {
       upsertStatus(status);
+      finishUpdate(status);
       setBusy(status.provider, undefined);
     });
     unsubProgress = onProviderInstallProgress(client, (provider, progress) => {
@@ -169,6 +200,8 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     }
     setBusy(provider, action);
     setActionError(provider, undefined);
+    setUpdateNotice(provider, undefined);
+    updating.delete(provider);
     try {
       const status = await work(client);
       upsertStatus(status);
@@ -222,8 +255,24 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     );
   }
 
-  function update(provider: string): Promise<ProviderSetupStatus | null> {
-    return runAction(provider, "update", (client) => providerUpdate(client, provider));
+  /**
+   * Updates to the latest version. The daemon downloads nothing when the copy is current and
+   * then answers with a status that is not `installing`; the result shows as a note.
+   */
+  async function update(provider: string): Promise<ProviderSetupStatus | null> {
+    const before = statusOf(provider)?.version;
+    const status = await runAction(provider, "update", (client) =>
+      providerUpdate(client, provider),
+    );
+    if (status == null) {
+      return null;
+    }
+    if (status.state === "installing") {
+      updating.set(provider, before);
+    } else {
+      setUpdateNotice(provider, { kind: "latest", version: status.version ?? before });
+    }
+    return status;
   }
 
   function remove(provider: string): Promise<ProviderSetupStatus | null> {
@@ -277,6 +326,7 @@ export function createProviderSetupStore(options: { readonly onLoaded?: () => vo
     error: error as Sig<string | null>,
     busy: busy as Sig<Record<string, ProviderAction | undefined>>,
     actionError: actionError as Sig<Record<string, string | undefined>>,
+    updateNotice: updateNotice as Sig<Record<string, UpdateNotice | undefined>>,
     load,
     clear,
     detach,

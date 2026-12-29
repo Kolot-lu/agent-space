@@ -9,7 +9,19 @@ import {
   setupCardStatuses,
   storeCardActions,
   type ProviderSetupStore,
+  type UpdateNotice,
 } from "../providers";
+
+/** The line under a card after Update. */
+export function updateNoticeText(name: string, notice: UpdateNotice | undefined): string {
+  if (notice == null) {
+    return "";
+  }
+  const version = notice.version == null ? "" : ` ${notice.version}`;
+  return notice.kind === "latest"
+    ? `${name}${version} is the latest version`
+    : `${name} updated to${version}`;
+}
 
 export type ProvidersSettingsProps = {
   readonly store: ProviderSetupStore;
@@ -64,6 +76,14 @@ export function ProvidersSettings(props: ProvidersSettingsProps) {
                         onRemove: () => void store.remove(id()),
                       }}
                     />
+                    <If when={store.updateNotice()[id()] != null}>
+                      <Text
+                        testID={`settings-provider-${id()}-notice`}
+                        class="pt-1.5 text-[13px] text-muted-foreground"
+                      >
+                        {updateNoticeText(nameOf(id()), store.updateNotice()[id()])}
+                      </Text>
+                    </If>
                     <If when={store.actionError()[id()] != null}>
                       <Text
                         testID={`settings-provider-${id()}-error`}

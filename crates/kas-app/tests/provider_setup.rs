@@ -155,5 +155,7 @@ mod install;
 mod sign_in;
 #[path = "provider_setup/state.rs"]
 mod state;
+#[path = "provider_setup/update.rs"]
+mod update;
 #[path = "provider_setup/vault_locked.rs"]
 mod vault_locked;
