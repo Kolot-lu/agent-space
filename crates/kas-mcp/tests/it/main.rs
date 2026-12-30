@@ -1,6 +1,7 @@
 //! Integration tests for the MCP tool surface.
 
 mod activity;
+mod agent_output;
 mod autonomy;
 mod commands;
 mod commands_output;

@@ -83,7 +83,7 @@ fn format_agent_at(
         noted_status(agent.status(), status, session),
         agent.role(),
         format_agent_kind(agent.kind()),
-        format_tokens(agent.token_usage())
+        format_agent_tokens(agent.token_usage())
     )
 }
 
@@ -143,6 +143,16 @@ fn format_agent_kind(kind: AgentKind) -> &'static str {
     match kind {
         AgentKind::Coordinator => "coordinator",
         AgentKind::Worker => "worker",
+    }
+}
+
+/// Tokens an agent has reported. A provider that never reports usage leaves the
+/// total at zero, and `unknown` tells that apart from a real count.
+fn format_agent_tokens(usage: TokenUsage) -> String {
+    if usage.total() == 0 {
+        "unknown".to_owned()
+    } else {
+        format_tokens(usage)
     }
 }
 

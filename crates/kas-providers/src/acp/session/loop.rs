@@ -230,6 +230,8 @@ async fn start_prompt(
                 usage: map::map_prompt_usage(usage),
             })
             .await;
+        } else {
+            log_missing_usage(&response);
         }
         sink.emit(kas_domain::AgentEventKind::TurnFinished {
             stop_reason: map::map_stop_reason(response.stop_reason),
@@ -239,6 +241,20 @@ async fn start_prompt(
     });
     *prompt_task = Some(handle);
     let _ = reply.send(Ok(()));
+}
+
+/// Notes, at debug level, which fields a prompt response carried when it had no `usage`.
+/// Only the names are logged, never the values, so a live run shows where a provider
+/// that does not use the standard field reports its token counts.
+fn log_missing_usage(response: &agent_client_protocol::v1::schema::PromptResponse) {
+    let fields = serde_json::to_value(response)
+        .ok()
+        .and_then(|value| match value {
+            serde_json::Value::Object(map) => Some(map.keys().cloned().collect::<Vec<_>>()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    tracing::debug!(?fields, "ACP session/prompt response carried no usage");
 }
 
 async fn deliver_permission_answer(

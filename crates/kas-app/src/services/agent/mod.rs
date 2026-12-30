@@ -15,6 +15,7 @@ mod permissions;
 mod prompt_queue;
 mod queue;
 mod read_guard;
+mod recent_events;
 mod recover;
 mod remove;
 mod repos_line;

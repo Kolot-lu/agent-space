@@ -38,13 +38,8 @@ impl McpHandler {
             return Ok(app_err(&err));
         }
         let limit = capped_limit(args.last_n, DEFAULT_LIST_LIMIT);
-        let after_seq = match self.app.deps().event_log.last_seq(id).await {
-            Ok(Some(last)) => last.saturating_sub(limit as u64),
-            Ok(None) => 0,
-            Err(err) => return Ok(app_err(&err)),
-        };
         Ok(map_app_list(
-            self.app.agents().tail_events(id, after_seq, limit).await,
+            self.app.agents().recent_events(id, limit).await,
             "(no events)",
             format_agent_event,
         ))

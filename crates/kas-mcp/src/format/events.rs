@@ -4,6 +4,10 @@ use crate::format::agent::format_tokens;
 use crate::format::summary::truncate;
 use kas_domain::{AgentEvent, AgentEventKind, SleepReason, StopReason, ToolCallStatus, ToolKind};
 
+/// Characters of a reply or thought one line carries. Streamed chunks are folded into one event
+/// first, so this is a whole answer, not a word.
+const REPLY_CHARS: usize = 2000;
+
 /// One-line agent timeline event.
 #[must_use]
 pub(crate) fn format_agent_event(event: &AgentEvent) -> String {
@@ -21,8 +25,10 @@ pub(crate) fn format_agent_event_kind(kind: &AgentEventKind) -> String {
                 format!("{line} (+{} attachments)", attachments.len())
             }
         }
-        AgentEventKind::AssistantText { text } => format!("assistant {}", truncate(text, 80)),
-        AgentEventKind::Thought { text } => format!("thought {}", truncate(text, 80)),
+        AgentEventKind::AssistantText { text } => {
+            format!("assistant {}", truncate(text, REPLY_CHARS))
+        }
+        AgentEventKind::Thought { text } => format!("thought {}", truncate(text, REPLY_CHARS)),
         AgentEventKind::ToolCall {
             call_id,
             title,

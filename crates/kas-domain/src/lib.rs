@@ -15,6 +15,7 @@ pub mod command;
 mod error;
 mod event;
 mod event_map;
+mod event_merge;
 mod forge;
 mod ids;
 mod memory;
@@ -80,6 +81,7 @@ pub use event::{
     AgentEvent, AgentEventKind, LimitKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus,
     ToolKind,
 };
+pub use event_merge::merge_text_chunks;
 pub use forge::{
     CiState, FORGE_POLL_MAX_SECS, FORGE_POLL_SECS, ForgeConnection, ForgeKind, ForgeLink,
     ForgeLinkKind, ForgeOption, ForgeOptions, ForgeRepoMap, ForgeSettings, ForgeSlug,
