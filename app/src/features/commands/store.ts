@@ -209,6 +209,7 @@ export function createCommandsStore() {
       const commands = await listCommands(client, { includeFinished: true });
       if (clientRef === client) {
         runs.set(commands);
+        void loadContext(client, [...new Set(commands.map((run) => run.project))]);
       }
     } catch {
       // The next event, open or focus tries again.
