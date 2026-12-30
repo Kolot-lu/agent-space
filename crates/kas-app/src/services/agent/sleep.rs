@@ -78,13 +78,8 @@ impl AgentService {
 
     /// Appends a timeline event and publishes it; failures are logged.
     pub(super) async fn append_event(&self, agent: AgentId, kind: AgentEventKind) {
-        let at = self.deps.clock.now();
-        match self.deps.event_log.append(agent, at, kind).await {
-            Ok(event) => self
-                .deps
-                .bus
-                .publish(AppEvent::AgentEventAppended { event }),
-            Err(err) => tracing::warn!(agent_id = %agent, %err, "could not record session event"),
+        if let Err(err) = self.record_event(agent, kind).await {
+            tracing::warn!(agent_id = %agent, %err, "could not record session event");
         }
     }
 

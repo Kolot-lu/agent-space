@@ -45,7 +45,7 @@ pub use workspace_ops::{ReleasedCheckout, RepoSyncOutcome};
 
 use crate::ports::{AgentSession, EventSink, MessageDeliverer};
 use crate::{AppError, AppEvent, AppResult, Deps, MailboxService, ProjectScope};
-use kas_domain::{Agent, AgentId, ProjectId};
+use kas_domain::{Agent, AgentEvent, AgentEventKind, AgentId, ProjectId};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -77,6 +77,7 @@ pub struct AgentService {
     first_prompts: Mutex<HashSet<AgentId>>,
     drain: Mutex<Option<Vec<AgentId>>>,
     liveness: Arc<liveness::Liveness>,
+    bursts: Mutex<HashMap<AgentId, Arc<chunk_burst::ChunkBurst>>>,
     slots: Mutex<slots::Slots>,
     preview: Mutex<Option<Weak<crate::services::PreviewService>>>,
     commands: Mutex<Option<Weak<crate::services::CommandService>>>,
@@ -104,6 +105,7 @@ impl AgentService {
             first_prompts: Mutex::new(HashSet::new()),
             drain: Mutex::new(None),
             liveness: Arc::new(liveness::Liveness::default()),
+            bursts: Mutex::new(HashMap::new()),
             slots: Mutex::new(slots::Slots::default()),
             preview: Mutex::new(None),
             commands: Mutex::new(None),
@@ -159,6 +161,36 @@ impl AgentService {
         lock(&self.reports).clone()
     }
 
+    /// The streamed text of `agent` that may still wait to be sent. One per agent, shared by
+    /// every session it has, so any append to its timeline can send that text first.
+    fn burst(&self, agent: AgentId) -> Arc<chunk_burst::ChunkBurst> {
+        Arc::clone(
+            lock(&self.bursts)
+                .entry(agent)
+                .or_insert_with(|| chunk_burst::ChunkBurst::new(agent, self.deps.clone())),
+        )
+    }
+
+    /// Appends one event to the timeline of `agent` and publishes it: streamed text that waits
+    /// is sent first, so a chunk can never land after an event that came later. Every append
+    /// to an agent's timeline outside the event sink goes through here.
+    pub(super) async fn record_event(
+        &self,
+        agent: AgentId,
+        kind: AgentEventKind,
+    ) -> AppResult<AgentEvent> {
+        let waiting = lock(&self.bursts).get(&agent).cloned();
+        if let Some(burst) = waiting {
+            burst.flush().await;
+        }
+        let at = self.deps.clock.now();
+        let event = self.deps.event_log.append(agent, at, kind).await?;
+        self.deps.bus.publish(AppEvent::AgentEventAppended {
+            event: event.clone(),
+        });
+        Ok(event)
+    }
+
     fn make_sink(&self, agent_id: AgentId) -> Arc<dyn EventSink> {
         Arc::new(delivery::AgentEventSink {
             agent_id,
@@ -171,7 +203,7 @@ impl AgentService {
             questions: Arc::clone(&self.questions),
             liveness: Arc::clone(&self.liveness),
             turn: turn_time::TurnClock::new(),
-            chunks: chunk_burst::ChunkBurst::new(agent_id, self.deps.clone()),
+            chunks: self.burst(agent_id),
         })
     }
 
