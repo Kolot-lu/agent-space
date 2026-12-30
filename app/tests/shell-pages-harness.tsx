@@ -2,6 +2,7 @@ import { View, mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
 import { SAMPLE_COMMANDS_NORMAL, sampleSnapshot } from "../src/features/commands";
 import { SAMPLE_DOCTOR_REPORT } from "../src/features/doctor";
+import type { AppSettingsSection } from "../src/features/settings";
 import { SAMPLE_SETUP_STATUSES } from "../src/features/providers";
 import { SAMPLE_PROVIDERS } from "../src/features/settings/sample-models";
 import { SAMPLE_AGENTS, SAMPLE_WORKSPACE_PROJECT } from "../src/features/workspace";
@@ -104,6 +105,8 @@ export type ShellPagesOptions = {
   readonly screen: AppScreen;
   /** Open the sample project (its sidebar section shows). */
   readonly openProject?: boolean;
+  /** Settings section to open when `screen` is "settings" (default Resources). */
+  readonly section?: AppSettingsSection;
 };
 
 /**
@@ -132,7 +135,7 @@ export function mountShellPages(options: ShellPagesOptions): void {
           session.openProject(SAMPLE_WORKSPACE_PROJECT);
         }
         if (options.screen === "settings") {
-          session.openSettings("resources");
+          session.openSettings(options.section ?? "resources");
         } else if (options.screen !== "workspace") {
           session.screen.set(options.screen);
         }

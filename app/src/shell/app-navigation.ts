@@ -7,7 +7,6 @@ import type { RecentProjects } from "./sidebar/recent-projects";
 export type AppScreen =
   | "starting"
   | "welcome"
-  | "doctor"
   | "projects"
   | "workspace"
   | "gallery"
@@ -66,7 +65,7 @@ export function createAppNavigation(deps: AppNavigationDeps) {
     leavePage("settings");
   }
 
-  const openProviders = (): void => leavePage("doctor");
+  const openProviders = (): void => openSettings("providers");
   const openCommands = (): void => leavePage("commands");
   const openGallery = (): void => leavePage("gallery");
 

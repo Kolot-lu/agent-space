@@ -31,6 +31,7 @@ export function AppSettingsPage(props: { readonly session: AppSession }) {
           isReady={(provider) => setupProviderIsReady(session.providerSetup.statusOf(provider))}
           onSetupProvider={session.nav.openProviders}
           providerSetup={session.providerSetup}
+          gitSetup={session.gitSetup}
           catalog={session.providers() ?? undefined}
           diagnostics={{
             report: session.report(),
