@@ -45,3 +45,19 @@ test("an offline device card shows the reason alone, without an update line", as
   expect(app.shows("id:device-update-row-dev-home")).toBe(false);
   expect(app.shows("id:device-error-dev-home")).toBe(false);
 });
+
+test("the banner for a device that can update has an Update button that applies it", async () => {
+  const app = await openShot("note-ready", "id:device-update-banner-apply-dev-build");
+  expect(texts(app)).toContain("Update available on");
+  expect(texts(app)).toContain("0.8.0");
+  await app.press("id:device-update-banner-apply-dev-build");
+  await app.waitUntil(() => texts(app).includes('"apply_update","version":"0.8.0","force":false'));
+});
+
+test("the banner for a development build says it cannot update itself and shows the install command", async () => {
+  const app = await openShot("note-dev-build", "id:device-update-banner-dev-build");
+  expect(texts(app)).toContain("runs 0.0.0, a development build. It cannot update itself.");
+  expect(texts(app)).toContain("curl -fsSL");
+  expect(texts(app)).toContain("install.sh | sh");
+  expect(app.shows("id:device-update-banner-apply-dev-build")).toBe(false);
+});

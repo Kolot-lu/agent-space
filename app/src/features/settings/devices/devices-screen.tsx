@@ -9,7 +9,7 @@ import {
 } from "../../../api";
 import type { DaemonClient } from "../../../api";
 import type { DeviceRecord } from "../../../generated";
-import { Banner, Button, EmptyState, LoadingIndicator } from "../../../ui";
+import { Banner, Button, EmptyState, LoadingIndicator, loadWhen } from "../../../ui";
 import { createAccessController } from "./access-controller";
 import { createAddDeviceController } from "./add-device-controller";
 import { AddDeviceSheet } from "./add-device-sheet";
@@ -115,6 +115,7 @@ function DevicesBody(props: {
           <Each of={devices.devices()} key={(d) => d.id}>
             {(device) => {
               const updateStore = props.updateHub?.of(device().id, props.clientOfDevice?.(device().id) ?? null) ?? null;
+              loadWhen(() => updateStore, (store) => store.refreshIfStale());
               return (
                 <DeviceCard
                   device={device()}

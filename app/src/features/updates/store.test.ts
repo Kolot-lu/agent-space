@@ -110,3 +110,17 @@ test("a dismissed result stays dismissed after a reload; a newer one shows again
   await wait(10);
   expect(reloaded.visibleResult()?.outcome.type).toBe("applied");
 });
+
+test("refreshIfStale asks for a new check only when the last one is old and the daemon can install", async () => {
+  const stale = await boundStore(sampleStatus({ last_check_at: 1_000 }));
+  await stale.store.refreshIfStale(3600, 100_000);
+  expect(stale.fake.commandLog()).toContain("check_for_update");
+
+  const fresh = await boundStore(sampleStatus({ last_check_at: 99_000 }));
+  await fresh.store.refreshIfStale(3600, 100_000);
+  expect(fresh.fake.commandLog()).not.toContain("check_for_update");
+
+  const dev = await boundStore(sampleStatus({ last_check_at: 1_000, can_install: false, cannot_install_reason: "dev" }));
+  await dev.store.refreshIfStale(3600, 100_000);
+  expect(dev.fake.commandLog()).not.toContain("check_for_update");
+});

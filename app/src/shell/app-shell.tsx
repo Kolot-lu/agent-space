@@ -30,12 +30,12 @@ import { openNeedsYouItem } from "./devices/open-item";
 import {
   LinkBanners,
   SyncedNotes,
-  UpdateAvailableNotes,
 } from "./devices/device-banners";
 import { TopBar } from "./top-bar";
 import { BackgroundStatus, QuitDialog } from "./background";
 import {
   ForceUpdateSheet,
+  DeviceUpdateNote,
   MismatchBanner,
   RemoteMismatchNote,
   UpdateBanner,
@@ -171,9 +171,16 @@ export function AppShell(props: { readonly session: AppSession }) {
       />
       <SyncedNotes notes={session.devices.notes()} onDismiss={session.devices.dismissNote} />
       <If when={session.updates.offered}>
-        <UpdateAvailableNotes
-          devices={session.devices.registry.entries().filter((e) => e.updateAvailable)}
-        />
+        <Each of={session.devices.registry.entries().filter((e) => e.updateAvailable)} key={(e) => e.id}>
+          {(device) => (
+            <DeviceUpdateNote
+              deviceId={device().id}
+              name={device().name}
+              store={session.updates.hub.of(device().id, session.devices.registry.client(device().id))}
+              permission={session.devices.registry.permissionOf(device().id)}
+            />
+          )}
+        </Each>
         <MismatchBanner controller={session.updates.mismatch} />
         <Each
           of={session.devices.registry.entries().filter((e) => e.state === "incompatible")}

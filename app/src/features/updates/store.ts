@@ -100,9 +100,26 @@ export function createUpdateStore(options: UpdateStoreOptions = {}) {
     }
   }
 
+  /**
+   * Re-reads the daemon's status and, when its last check is older than `maxAgeSec`
+   * (or never happened), asks it to check again. A daemon that is busy updating or
+   * cannot install is only re-read.
+   */
+  async function refreshIfStale(maxAgeSec = 6 * 60 * 60, nowSec = Date.now() / 1000): Promise<void> {
+    await refresh();
+    const current = status();
+    if (current == null || current.phase !== "idle" || !current.can_install || busy() != null) {
+      return;
+    }
+    if (current.last_check_at == null || nowSec - current.last_check_at > maxAgeSec) {
+      await run("check", async (c) => put(await checkForUpdate(c)));
+    }
+  }
+
   return {
     status,
     error,
+    refreshIfStale,
     busy,
     bind,
     refresh,

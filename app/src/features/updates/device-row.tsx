@@ -33,6 +33,9 @@ export function DeviceUpdateRow(props: DeviceUpdateRowProps) {
       case "ready":
         return `Daemon ${current.current} · ${current.available ?? ""} ready`;
       default:
+        if (!current.can_install) {
+          return `Daemon ${current.current} · cannot update itself: ${current.cannot_install_reason ?? "updates are off"}`;
+        }
         return `Daemon ${current.current} · up to date`;
     }
   };

@@ -6,7 +6,8 @@ import type { DeviceRecord, DeviceStatus } from "../../generated";
 import { DEVICE_HOME, DEVICE_OLD, DEVICE_VPS, NOW, STATUSES } from "../settings/devices/devices-fixtures";
 import { DeviceCard } from "../settings/devices/device-card";
 import { createUpdateFake } from "./fake-daemon";
-import { READY } from "./fixtures";
+import { READY, sampleStatus } from "./fixtures";
+import { DeviceUpdateNote } from "./device-note";
 import { createMismatchController } from "./mismatch";
 import { MismatchBanner } from "./mismatch-banner";
 import { createUpdateStore } from "./store";
@@ -17,6 +18,8 @@ export type PartsView =
   | "device-full"
   | "device-view-only"
   | "device-offline"
+  | "note-ready"
+  | "note-dev-build"
   | "device-incompatible"
   | "device-incompatible-relayed";
 
@@ -66,6 +69,8 @@ function mismatchedClient(serverProtocol: number) {
 const DEVICE: Record<string, { record: DeviceRecord; status: DeviceStatus }> = {
   "device-full": { record: DEVICE_VPS, status: STATUSES["dev-build"]! },
   "device-view-only": { record: { ...DEVICE_HOME, last_seen: NOW - 60_000 }, status: STATUSES["dev-build"]! },
+  "note-ready": { record: DEVICE_VPS, status: STATUSES["dev-build"]! },
+  "note-dev-build": { record: DEVICE_VPS, status: STATUSES["dev-build"]! },
   "device-offline": {
     record: DEVICE_HOME,
     status: { state: "offline", since: NOW - 60_000, error: "ssh: connect to host home: Connection refused" },
@@ -79,7 +84,15 @@ export function mountPartsHarness(view: PartsView): void {
   function Harness() {
     const ready = signal(false);
     const mismatch = createMismatchController({ appProtocol: 5, updateApp: async () => undefined });
-    const fake = createUpdateFake(READY);
+    const fake = createUpdateFake(
+      view === "note-dev-build"
+        ? sampleStatus({
+            current: "0.0.0",
+            can_install: false,
+            cannot_install_reason: "this is a development build from source; it does not update itself",
+          })
+        : READY,
+    );
     const store = createUpdateStore();
     effect(() => {
       if (!fake.ready() || ready()) {
@@ -102,6 +115,15 @@ export function mountPartsHarness(view: PartsView): void {
           {fake.commandLog() === "" ? "no-command" : fake.commandLog()}
         </Text>
         <MismatchBanner controller={mismatch} />
+        <If when={view.startsWith("note-") && ready()}>
+          <DeviceUpdateNote
+            deviceId={DEVICE_VPS.id}
+            name={DEVICE_VPS.name}
+            store={store}
+            permission="full"
+            platform="darwin"
+          />
+        </If>
         <If when={device != null && ready()}>
           <View class="p-6 flex-row">
             <DeviceCard

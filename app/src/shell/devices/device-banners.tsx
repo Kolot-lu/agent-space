@@ -2,7 +2,6 @@ import { Text } from "nsh";
 import { Banner, Button } from "../../ui";
 import type { SyncNote } from "./device-session";
 import type { LinkNotice } from "./link-notices";
-import type { DeviceEntry } from "./model";
 
 /** One strip per device that cannot be asked right now, with a way to try at once. */
 export function LinkBanners(props: {
@@ -67,19 +66,6 @@ export function SyncedNotes(props: {
           <Text class="text-[13px] text-foreground">
             {syncedText(note())}
           </Text>
-        </Banner>
-      )}
-    </Each>
-  );
-}
-
-/** "Update available on <device>" for remote daemons that run another version. */
-export function UpdateAvailableNotes(props: { readonly devices: readonly DeviceEntry[] }) {
-  return (
-    <Each of={props.devices} key={(d: DeviceEntry) => d.id}>
-      {(device) => (
-        <Banner tone="info" testID={`device-update-${device().id}`}>
-          <Text class="text-[13px] text-foreground">{`Update available on ${device().name}`}</Text>
         </Banner>
       )}
     </Each>

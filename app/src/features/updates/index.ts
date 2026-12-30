@@ -2,6 +2,7 @@ export { createAppUpdater, nshUpdaterApi, type AppUpdater, type UpdaterApi } fro
 export { UpdateBanner, type UpdateBannerProps } from "./banner";
 export { bannerView, type BannerView } from "./banner-model";
 export { createUpdatesController, type UpdatesController } from "./controller";
+export { DeviceUpdateNote, deviceNoteView, type DeviceNoteView, type DeviceUpdateNoteProps } from "./device-note";
 export { DeviceUpdateRow, type DeviceUpdateRowProps } from "./device-row";
 export { ForceUpdateSheet } from "./force-sheet";
 export {
