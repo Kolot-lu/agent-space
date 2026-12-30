@@ -7,6 +7,8 @@ export type SegmentedOption<T extends string> = {
   readonly label: string;
   readonly hint?: string;
   readonly icon?: IconName;
+  /** Small count pill after the label; hidden when 0 or absent. */
+  readonly badge?: number;
 };
 
 export type SegmentedControlProps<T extends string> = {
@@ -98,6 +100,16 @@ export function SegmentedControl<T extends string>(
               >
                 {option().label}
               </Text>
+              <If when={(option().badge ?? 0) > 0}>
+                <View
+                  testID={props.testID != null ? `${props.testID}-${option().value}-badge` : undefined}
+                  class="min-w-[14px] h-[14px] px-1 rounded-full bg-primary items-center justify-center"
+                >
+                  <Text class="text-[10px] leading-[12px] font-semibold text-primary-foreground">
+                    {String(option().badge)}
+                  </Text>
+                </View>
+              </If>
             </View>
           </Toggle>
         )}

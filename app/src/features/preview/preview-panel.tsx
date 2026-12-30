@@ -12,7 +12,7 @@ import { copyableAddress, sortServers } from "./format";
 import { createForwardsStore } from "./forwards-store";
 import { Gallery } from "./gallery";
 import { ServerRow } from "./server-row";
-import { createPreviewStore } from "./store";
+import { createPreviewStore, type PreviewStore } from "./store";
 
 export type PreviewPanelProps = {
   readonly client: DaemonClient;
@@ -29,6 +29,11 @@ export type PreviewPanelProps = {
   readonly onOpenUrl?: (url: string) => void;
   /** Puts text on the clipboard; tests inject a recorder. */
   readonly onCopyText?: (text: string) => void;
+  /**
+   * A store the host keeps (and shows, watches and hides itself): the panel then only
+   * renders it. Without one the panel makes its own and watches while `active`.
+   */
+  readonly store?: PreviewStore;
   /** Shared thumbnail cache; one is made when omitted. */
   readonly cache?: AttachmentCache;
 };
@@ -45,7 +50,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
   const session = computed(() => {
     const client = shownClient();
     return untracked(() => ({
-      store: createPreviewStore(client),
+      store: props.store ?? createPreviewStore(client),
       cache: props.cache ?? createAttachmentCache(client),
       forwards:
         props.forwards != null && client.device != null
@@ -68,17 +73,25 @@ export function PreviewPanel(props: PreviewPanelProps) {
   effect(() => {
     const { store, forwards } = session();
     const agent = shownAgent();
+    // A store the host passed is shown and hidden by the host.
+    const ownStore = untracked(() => props.store == null);
     if (!active()) {
-      store.hide();
+      if (ownStore) {
+        store.hide();
+      }
       forwards?.hide();
       return;
     }
     untracked(() => {
-      void store.show(agent);
+      if (ownStore) {
+        void store.show(agent);
+      }
       forwards?.show();
     });
     return () => {
-      store.hide();
+      if (ownStore) {
+        store.hide();
+      }
       forwards?.hide();
     };
   });

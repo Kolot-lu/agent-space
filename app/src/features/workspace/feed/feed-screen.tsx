@@ -37,6 +37,7 @@ import {
 import { agentActionFlags } from "../agent-actions";
 import type { PickChatFilesFn } from "../pick-chat-files";
 import { AutonomyStoppedBanner, bindProjectAutonomy } from "../../autonomy";
+import { PreviewPanel, createPreviewStore, type PreviewPanelProps } from "../../preview";
 import { FeedLoadError } from "./feed-load-error";
 import { createFeedController } from "./feed-controller";
 import { FeedProjectTokens } from "./feed-project-tokens";
@@ -76,6 +77,11 @@ export type FeedScreenProps = {
   readonly onAnswer?: AnswerPermissionFn;
   readonly onSelectAgent?: (agentId: string) => void;
   readonly onOpenTask?: (taskId: TaskId) => void;
+  /** Device facts and hooks for the coordinator's Preview block. */
+  readonly preview?: Pick<
+    PreviewPanelProps,
+    "deviceName" | "viewOnly" | "forwards" | "onOpenUrl" | "onCopyText"
+  >;
 };
 
 /**
@@ -113,6 +119,20 @@ export function FeedScreen(props: FeedScreenProps) {
       .filter((entry) => entry.kind.kind !== "question" || !open.has(entry.kind.question));
   });
   const coordinatorId = computed(() => props.coordinator?.id ?? null);
+  // Servers the coordinator started and its screenshots: watched while it exists, shown when any.
+  const previewStore = computed(() => {
+    const client = props.client;
+    return untracked(() => createPreviewStore(client));
+  });
+  effect(() => {
+    const store = previewStore();
+    const agent = coordinatorId();
+    if (agent == null) {
+      return;
+    }
+    untracked(() => void store.show(agent));
+    return () => store.hide();
+  });
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
   const autonomyOf = bindProjectAutonomy({
     client: () => props.client,
@@ -310,6 +330,18 @@ export function FeedScreen(props: FeedScreenProps) {
           onAnswer={props.onAnswer}
           onSelectAgent={props.onSelectAgent}
         />
+        <If when={coordinatorId() != null && (previewStore().servers().some((server) => server.state === "up") || previewStore().shots().length > 0)}>
+          <View testID="feed-preview" class="pt-4 gap-2">
+            <Text class="text-[11px] font-semibold uppercase tracking-wider text-fg-3">Preview</Text>
+            <PreviewPanel
+              client={props.client}
+              agent={coordinatorId()!}
+              store={previewStore()}
+              active
+              {...props.preview}
+            />
+          </View>
+        </If>
         <FeedProjectTokens agents={props.agents} />
       </View>
       <If when={ownDialog != null}>

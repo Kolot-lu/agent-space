@@ -93,3 +93,17 @@ test("feed load error shows Retry", async () => {
     texts(app).some((text) => text.includes("Catalog search")),
   );
 });
+
+test("the coordinator's servers and screenshots show as a Preview block", async () => {
+  const app = await open("./feed-preview-harness.tsx", { platform: "macos", width: 1300, height: 1000 });
+  await app.waitFor("id:feed-preview");
+  await app.waitFor("id:preview-server-5173");
+  await app.waitFor("id:preview-shot-s1");
+  expect(app.shows("id:feed-needs-you")).toBe(true);
+});
+
+test("without servers or screenshots the Feed has no Preview block", async () => {
+  const app = await openFeed();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(app.shows("id:feed-preview")).toBe(false);
+});
