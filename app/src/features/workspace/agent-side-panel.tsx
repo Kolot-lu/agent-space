@@ -1,8 +1,8 @@
-import { Scroll, View, signal, windowSize } from "nsh";
+import { Scroll, View, computed, effect, signal, untracked, windowSize } from "nsh";
 import type { DaemonClient, ForwardOps } from "../../api";
 import type { Agent } from "../../generated";
 import { SegmentedControl } from "../../ui";
-import { PreviewPanel, type PreviewPanelProps } from "../preview";
+import { PreviewPanel, createPreviewStore, type PreviewPanelProps } from "../preview";
 import { AgentDetailsCard } from "./agent-details-card";
 
 /** Window width from which the column is shown; below it the activity stream keeps the room. */
@@ -45,6 +45,21 @@ export type AgentSidePanelProps = {
  */
 export function AgentSidePanel(props: AgentSidePanelProps) {
   const tab = signal<SideTab>(props.initialTab ?? "details");
+  // The servers are watched while the column is open, so the Preview switch can show a count.
+  const preview = computed(() => {
+    const client = props.client;
+    return client == null ? null : untracked(() => createPreviewStore(client));
+  });
+  const watchedAgent = computed(() => props.agent.id);
+  effect(() => {
+    const store = preview();
+    const agent = watchedAgent();
+    if (store == null) {
+      return;
+    }
+    untracked(() => void store.show(agent));
+    return () => store.hide();
+  });
   return (
     <If when={windowSize().width >= SIDE_PANEL_MIN_WINDOW}>
     <View
@@ -58,7 +73,7 @@ export function AgentSidePanel(props: AgentSidePanelProps) {
           accessibilityLabel="Inspector"
           options={[
             { value: "details", label: "Details" },
-            { value: "preview", label: "Preview", icon: "eye" },
+            { value: "preview", label: "Preview", icon: "eye", badge: preview()?.servers().filter((server) => server.state === "up").length ?? 0 },
           ]}
           value={tab()}
           onChange={(value) => tab.set(value)}
@@ -71,9 +86,10 @@ export function AgentSidePanel(props: AgentSidePanelProps) {
             remoteDevice={props.deviceName}
           />
         </If>
-        <If when={props.client != null && tab() === "preview"}>
+        <If when={props.client != null && preview() != null && tab() === "preview"}>
           <PreviewPanel
             client={props.client!}
+            store={preview()!}
             agent={props.agent.id}
             active
             deviceName={props.deviceName}

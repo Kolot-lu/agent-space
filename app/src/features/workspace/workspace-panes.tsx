@@ -155,6 +155,11 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           }
           onSelectAgent={props.onSelectAgentById}
           onOpenTask={() => props.store.selection.set({ type: "tasks" })}
+          preview={{
+            deviceName: props.device?.name,
+            viewOnly: props.device?.viewOnly,
+            forwards: props.device?.forwards,
+          }}
         />
       </If>
       <If when={props.selection.type === "agents"}>

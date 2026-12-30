@@ -7,6 +7,8 @@ import type {
   AutonomyState, ClientMessage, CommandOutput, Event, FeedEntryDto,
   QuestionDto, ReportDto, RequestId, ServerMessage,
 } from "../../../generated";
+import { THREE_SERVERS, THREE_SHOTS } from "../../preview/fixtures";
+import { MOCK_PAGE_PNG } from "../../preview/shot-images";
 import { SAMPLE_AGENTS } from "../sample-agents";
 import { FeedHarnessTools } from "./feed-harness-tools";
 import { FeedScreen } from "./feed-screen";
@@ -24,6 +26,8 @@ export type FeedHarnessOptions = {
   readonly stopped?: boolean;
   readonly tools?: boolean;
   readonly questions?: boolean;
+  /** The coordinator has servers up and screenshots. */
+  readonly preview?: boolean;
 };
 
 /**
@@ -146,6 +150,20 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
         )
       ) {
         return;
+      }
+      if (options.preview === true) {
+        if (command.type === "list_preview_servers") {
+          replyOk(id, { type: "preview_servers", servers: THREE_SERVERS.map((s) => ({ ...s })) });
+          return;
+        }
+        if (command.type === "list_preview_screenshots") {
+          replyOk(id, { type: "attachments", attachments: THREE_SHOTS.map((s) => ({ ...s })) });
+          return;
+        }
+        if (command.type === "get_attachment_content") {
+          replyOk(id, { type: "attachment_content", mime: "image/png", data_base64: MOCK_PAGE_PNG });
+          return;
+        }
       }
       if (command.type === "tail_events") {
         const chat = untracked(() => empty()) ? [] : FEED_CHAT;

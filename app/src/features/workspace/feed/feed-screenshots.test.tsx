@@ -68,4 +68,13 @@ test("screenshots of the project feed", async () => {
   });
   await empty.waitFor("id:feed-empty");
   await empty.screenshot(`${SCREENSHOT_DIR}/feed-empty.png`);
+
+  const preview = await open("./feed-preview-harness.tsx", {
+    platform: "macos",
+    width: 1300,
+    height: 1000,
+    colorScheme: "light",
+  });
+  await preview.waitFor("id:preview-shot-s1");
+  await preview.screenshot(`${SCREENSHOT_DIR}/feed-preview.png`);
 });

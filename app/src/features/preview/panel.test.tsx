@@ -103,13 +103,15 @@ test("a view-only device cannot take screenshots", async () => {
   expect(logOf(app)).not.toContain("capture_preview_screenshot");
 });
 
-test("the tab opening watches, closing it stops the watch", async () => {
+test("the column watches the daemon while it is open, so the Preview count stays current", async () => {
   const app = await openPanel("./harness-three.tsx");
   await app.waitFor("id:preview-server-5173");
   expect(logOf(app)).toContain('"type":"watch_preview"');
   expect(logOf(app)).toContain('"on":true');
   await app.press("id:agent-side-tabs-details");
-  await app.waitUntil(() => logOf(app).includes('"on":false'));
+  await app.waitFor("id:agent-details");
+  expect(logOf(app)).not.toContain('"on":false');
+  expect(app.shows("id:agent-side-tabs-preview-badge")).toBe(true);
   expect(app.shows("id:preview-panel")).toBe(false);
   expect(app.shows("id:agent-details")).toBe(true);
 });
@@ -185,4 +187,17 @@ test("a stopped server names the host it ran on", async () => {
   const local = await openPanel("./harness-three.tsx");
   await local.waitFor("id:preview-server-6006");
   expect(has(local, "localhost:6006 · last run 11:20")).toBe(true);
+});
+
+test("the Preview switch shows how many servers are up while Details is open", async () => {
+  const app = await openPanel("./harness-details.tsx");
+  await app.waitFor("id:agent-side-tabs-preview-badge");
+  expect(app.texts().map(String)).toContain("2");
+  expect(app.shows("id:agent-details")).toBe(true);
+});
+
+test("no badge when no server is up", async () => {
+  const app = await openPanel("./harness-empty.tsx");
+  await app.waitFor("id:preview-empty");
+  expect(app.shows("id:agent-side-tabs-preview-badge")).toBe(false);
 });
