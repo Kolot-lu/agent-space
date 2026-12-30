@@ -25,6 +25,8 @@ export type TasksScreenProps = {
   readonly client: DaemonClient;
   readonly loading?: boolean;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
+  /** A task to open on mount, from the Commands page. */
+  readonly openTaskId?: TaskId | null;
   readonly onOpenRules?: () => void;
   readonly onOpenRepositories?: () => void;
 };
@@ -50,6 +52,12 @@ export function TasksScreen(props: TasksScreenProps) {
     client: props.client,
     project: () => props.project,
     tasks: () => props.tasks,
+  });
+  effect(() => {
+    const id = props.openTaskId;
+    if (id != null) {
+      queueMicrotask(() => selectedId.set(id));
+    }
   });
   const selected = () =>
     props.tasks?.find((task) => task.id === selectedId()) ?? null;

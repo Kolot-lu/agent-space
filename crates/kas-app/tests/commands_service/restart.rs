@@ -67,6 +67,8 @@ async fn rotate_lists_running_commands_and_restart_reinjects() {
             wait: WaitMode::Detached,
             env: Vec::new(),
             secrets: ready,
+            task: None,
+            description: None,
         })
         .await
         .expect("run");

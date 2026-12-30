@@ -100,6 +100,8 @@ async fn run_heavy(
             wait,
             env: Vec::new(),
             secrets: kas_app::ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .unwrap()

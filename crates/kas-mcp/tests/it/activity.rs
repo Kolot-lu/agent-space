@@ -67,6 +67,8 @@ async fn start_hang(
             wait: WaitMode::Detached,
             env: Vec::new(),
             secrets: kas_app::ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .expect("hang run")

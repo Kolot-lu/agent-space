@@ -5,4 +5,4 @@ mod aggregate;
 #[cfg(test)]
 mod tests;
 
-pub use aggregate::CommandRun;
+pub use aggregate::{CommandRun, MAX_DESCRIPTION_CHARS};

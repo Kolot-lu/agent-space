@@ -81,6 +81,8 @@ function ProjectShell(props: { readonly session: AppSession }) {
       onOpenMemoryApplied={session.clearOpenMemory}
       openQuestionId={session.questionToOpen()}
       onOpenQuestionApplied={session.clearQuestionToOpen}
+      openTarget={session.targetToOpen()}
+      onOpenTargetApplied={session.clearTargetToOpen}
     >
       <AppPages session={session} />
     </WorkspaceScreen>

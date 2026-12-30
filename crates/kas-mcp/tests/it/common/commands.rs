@@ -44,6 +44,8 @@ pub(crate) async fn run_detached_as_coord(fx: &Fixture, line: &str) -> CommandRu
             wait: WaitMode::Detached,
             env: Vec::new(),
             secrets: ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .expect("coord run")

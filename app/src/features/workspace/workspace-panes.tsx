@@ -12,6 +12,7 @@ import type {
   Project,
   ProviderInfo,
   Task,
+  TaskId,
 } from "../../generated";
 import type { CommandsStore } from "../commands";
 import type { SessionsStore } from "../sessions";
@@ -78,6 +79,7 @@ export type WorkspacePanesProps = {
   readonly sessionsStore?: SessionsStore;
   readonly onSelectCommands?: () => void;
   readonly onSelectAgentById: (id: AgentId) => void;
+  readonly openTaskId?: TaskId | null;
   readonly onNewAgent?: () => void;
   readonly onSelectRules?: () => void;
   readonly onOpenRepositories?: () => void;
@@ -185,6 +187,7 @@ export function WorkspacePanes(props: WorkspacePanesProps) {
           agents={props.roster}
           client={props.client}
           loading={props.tasksLoading || props.loading}
+          openTaskId={props.openTaskId}
           onSelectAssignee={props.onSelectAgentById}
           onOpenRules={props.onSelectRules}
           onOpenRepositories={props.onOpenRepositories}

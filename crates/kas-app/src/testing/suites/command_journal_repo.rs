@@ -3,7 +3,8 @@
 use crate::ports::{CommandJournalRepo, ProjectRepo};
 use crate::testing::suites::helpers::{save_suite_project, unwrap_ok};
 use kas_domain::{
-    AgentId, CommandClass, CommandId, CommandOrigin, CommandRun, CommandStep, ProjectId, WaitMode,
+    AgentId, CommandClass, CommandId, CommandOrigin, CommandRun, CommandStep, ProjectId, TaskId,
+    WaitMode,
 };
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
@@ -39,7 +40,7 @@ pub async fn run(projects: &dyn ProjectRepo, repo: &dyn CommandJournalRepo) {
 }
 
 fn queued(project: ProjectId, id: u128, minute: i64) -> Option<CommandRun> {
-    CommandRun::new(
+    let mut run = CommandRun::new(
         CommandId::from_uuid(Uuid::from_u128(id)),
         project,
         Some(AgentId::from_uuid(Uuid::from_u128(5))),
@@ -50,5 +51,12 @@ fn queued(project: ProjectId, id: u128, minute: i64) -> Option<CommandRun> {
         WaitMode::Notify,
         OffsetDateTime::UNIX_EPOCH + Duration::minutes(minute),
     )
-    .ok()
+    .ok()?;
+    // Who started it and why must survive a restart with the rest of the run.
+    run.set_context(
+        Some(TaskId::from_uuid(Uuid::from_u128(7))),
+        Some("core-2".into()),
+        Some("Full check"),
+    );
+    Some(run)
 }

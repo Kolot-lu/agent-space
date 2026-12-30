@@ -221,6 +221,8 @@ pub(crate) fn heavy_req_for(
         wait,
         env: Vec::new(),
         secrets: kas_app::ResolvedSecrets::empty(),
+        task: None,
+        description: None,
     }
 }
 
@@ -250,6 +252,8 @@ pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
         wait: WaitMode::Detached,
         env: Vec::new(),
         secrets: kas_app::ResolvedSecrets::empty(),
+        task: None,
+        description: None,
     }
 }
 

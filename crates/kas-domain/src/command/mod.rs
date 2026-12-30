@@ -10,7 +10,7 @@ pub use digest::{
     CommandDigest, DIGEST_BUDGET, ERROR_PATTERNS, build_digest, line_matches_error, render_digest,
     truncate_bytes,
 };
-pub use run::CommandRun;
+pub use run::{CommandRun, MAX_DESCRIPTION_CHARS};
 pub use status::{
     CommandOrigin, CommandProgress, CommandStatus, CommandStep, Killer, QueueReason, WaitMode,
     killer_label,

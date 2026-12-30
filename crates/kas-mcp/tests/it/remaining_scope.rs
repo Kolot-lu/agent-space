@@ -240,6 +240,8 @@ async fn detached_run(
             project,
             env: Vec::new(),
             secrets: kas_app::ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .expect("run")

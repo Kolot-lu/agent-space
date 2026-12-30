@@ -192,7 +192,7 @@ impl CommandService {
         let class = req.class.unwrap_or_else(|| classify_command(&req.argv));
         let now = self.deps.clock.now();
         let id = CommandId::from_uuid(self.deps.ids.next_uuid());
-        let run = CommandRun::new(
+        let mut run = CommandRun::new(
             id,
             req.project,
             req.agent,
@@ -203,6 +203,11 @@ impl CommandService {
             req.wait,
             now,
         )?;
+        run.set_context(
+            req.task,
+            agent.as_ref().map(|agent| agent.name().as_str().to_owned()),
+            req.description.as_deref(),
+        );
         super::secrets::reject_name_clash(&req.env, &req.secrets)?;
         if class.is_heavy() {
             self.lane_prepare(&run, &req.env, &req.secrets.names())

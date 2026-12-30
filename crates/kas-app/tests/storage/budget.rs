@@ -96,6 +96,8 @@ async fn run_in(fx: &Fx, commands: &Arc<CommandService>, name: &str) {
             wait: WaitMode::Detached,
             secrets: kas_app::ResolvedSecrets::empty(),
             env: Vec::new(),
+            task: None,
+            description: None,
         })
         .await
         .unwrap();

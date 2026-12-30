@@ -45,6 +45,9 @@ export type WorkspaceScreenProps = {
   /** A question to show in "Needs you", from a pressed notification. */
   readonly openQuestionId?: string | null;
   readonly onOpenQuestionApplied?: () => void;
+  /** An agent or task of this project to show, from the Commands page. */
+  readonly openTarget?: { readonly kind: "agent" | "task"; readonly id: string } | null;
+  readonly onOpenTargetApplied?: () => void;
   /** Remote device of this session; omitted on this device. */
   readonly device?: WorkspaceDevice;
   /** Shell part of the sidebar above the project section (brand, devices, projects). */

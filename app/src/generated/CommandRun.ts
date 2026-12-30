@@ -6,6 +6,7 @@ import type { CommandOrigin } from "./CommandOrigin";
 import type { CommandProgress } from "./CommandProgress";
 import type { CommandStatus } from "./CommandStatus";
 import type { ProjectId } from "./ProjectId";
+import type { TaskId } from "./TaskId";
 import type { UnixMillis } from "./UnixMillis";
 import type { WaitMode } from "./WaitMode";
 
@@ -72,4 +73,16 @@ peak_rss_bytes?: number,
 /**
  * `true` when the run is, or ran, in the light lane beside a heavy command. Else absent.
  */
-light_lane?: boolean, };
+light_lane?: boolean, 
+/**
+ * The task its agent worked on when it started the command, if any.
+ */
+task?: TaskId, 
+/**
+ * The agent's name when the run started, so a removed agent still has one.
+ */
+agent_name?: string, 
+/**
+ * One line on what the command is for, as its caller wrote it.
+ */
+description?: string, };

@@ -1,5 +1,5 @@
 import { Text, View, cleanup, signal } from "nsh";
-import type { Agent, CommandRun, Project } from "../../generated";
+import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
 import { Button, Panel, ProgressBar } from "../../ui";
 import { ClassChip } from "./class-chip";
 import { CommandArgvMeta } from "./command-argv-meta";
@@ -16,6 +16,9 @@ export type RunningSectionProps = {
   readonly runs: readonly CommandRun[];
   readonly projects?: readonly Project[] | null;
   readonly agents?: readonly Agent[] | null;
+  readonly tasks?: readonly Task[] | null;
+  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
+  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly heavyCap?: number | null;
   /** Short commands running beside the heavy ones: they hold no heavy slot. */
   readonly runningLight?: number;
@@ -80,6 +83,9 @@ export function RunningSection(props: RunningSectionProps) {
                     run={run()}
                     projects={props.projects}
                     agents={props.agents}
+                    tasks={props.tasks}
+                    onOpenAgent={props.onOpenAgent}
+                    onOpenTask={props.onOpenTask}
                     maxLines={2}
                   />
                   <ClassChip cls={run().class} />

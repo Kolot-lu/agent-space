@@ -1126,13 +1126,14 @@ Read a page of numbered lines from a command run log (own runs for workers; max 
 
 Roles: coordinator, worker.
 
-Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.
+Run a command through the device queue (argv, description?, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Always give description: one plain line (up to 80 characters) saying what the command is for, such as 'Full check of the Providers page change'; the user reads it on the Commands page. Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `argv` | array of string | yes | Argument vector including the program. |
 | `class` | string | no | Optional class: test, e2e, build, server, other. |
 | `cwd` | string | no | Absolute cwd inside the project or agent workspace. |
+| `description` | string | no | One plain line (up to 80 characters) on what the command is for, shown to the user on the Commands page. Optional. |
 | `env` | array | no | Extra environment bindings. |
 | `secret_env` | string | no | Environment label for secret lookup. |
 | `secret_repo` | string | no | Repo id used to prefer a repo-scoped secret. |

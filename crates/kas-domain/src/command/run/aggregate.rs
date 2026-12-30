@@ -4,7 +4,7 @@ use super::super::{
     CommandClass, CommandId, CommandOrigin, CommandProgress, CommandStatus, CommandStep,
     QueueReason, WaitMode,
 };
-use crate::{AgentId, DomainError, ProjectId};
+use crate::{AgentId, DomainError, ProjectId, TaskId};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
@@ -28,7 +28,24 @@ pub struct CommandRun {
     peak_rss_bytes: Option<u64>,
     #[serde(default)]
     light_lane: bool,
+    /// Who started it and why; boxed so a run stays small where it travels in an enum.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<Box<RunContext>>,
 }
+
+/// What a run records about its start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct RunContext {
+    /// The task its agent worked on when it started the command.
+    task: Option<TaskId>,
+    /// The agent's name when the run started, kept for an agent that is removed later.
+    agent_name: Option<String>,
+    /// One line on what the command is for, as its caller wrote it.
+    description: Option<String>,
+}
+
+/// Longest description kept, in characters.
+pub const MAX_DESCRIPTION_CHARS: usize = 80;
 
 impl CommandRun {
     /// Creates a queued run. Starts as `Queued { position: 0, HeavyCap { 0, 0 } }`.
@@ -78,6 +95,7 @@ impl CommandRun {
             finished_at: None,
             peak_rss_bytes: None,
             light_lane: false,
+            context: None,
         })
     }
 
@@ -118,6 +136,43 @@ impl CommandRun {
     #[must_use]
     pub fn light_lane(&self) -> bool {
         self.light_lane
+    }
+
+    /// Records who started the run and why: the task its agent works on, the agent's name and
+    /// a one-line purpose. The description is cut to one line of [`MAX_DESCRIPTION_CHARS`]
+    /// characters; a blank one is dropped.
+    pub fn set_context(
+        &mut self,
+        task: Option<TaskId>,
+        agent_name: Option<String>,
+        description: Option<&str>,
+    ) {
+        let context = RunContext {
+            task,
+            agent_name,
+            description: description.and_then(one_line),
+        };
+        let empty =
+            context.task.is_none() && context.agent_name.is_none() && context.description.is_none();
+        self.context = (!empty).then(|| Box::new(context));
+    }
+
+    /// The task its agent worked on when it started the command.
+    #[must_use]
+    pub fn task(&self) -> Option<TaskId> {
+        self.context.as_ref().and_then(|context| context.task)
+    }
+
+    /// The agent's name when the run started.
+    #[must_use]
+    pub fn agent_name(&self) -> Option<&str> {
+        self.context.as_ref()?.agent_name.as_deref()
+    }
+
+    /// One line on what the command is for, if its caller gave one.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.context.as_ref()?.description.as_deref()
     }
 
     /// Records a resident-set sample, keeping the peak.
@@ -211,4 +266,18 @@ impl CommandRun {
     pub fn peak_rss_bytes(&self) -> Option<u64> {
         self.peak_rss_bytes
     }
+}
+
+/// `text` on one line, cut to [`MAX_DESCRIPTION_CHARS`] characters with an ellipsis; `None`
+/// when nothing is left.
+fn one_line(text: &str) -> Option<String> {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        return None;
+    }
+    if line.chars().count() <= MAX_DESCRIPTION_CHARS {
+        return Some(line);
+    }
+    let kept: String = line.chars().take(MAX_DESCRIPTION_CHARS - 1).collect();
+    Some(format!("{}…", kept.trim_end()))
 }

@@ -5,7 +5,9 @@ import {
   getCommandOutput,
   getSystemLoad,
   killCommand,
+  listAgents,
   listCommands,
+  listTasks,
   moveCommandToFront,
   onCommandSaved,
   onSystemLoad,
@@ -13,11 +15,14 @@ import {
   type DaemonClient,
 } from "../../api";
 import type {
+  Agent,
   CommandId,
   CommandLimits,
   CommandRun,
+  ProjectId,
   SystemLoad,
   SystemLoadSnapshot,
+  Task,
 } from "../../generated";
 import { groupCommands, upsertCommandRun } from "./group";
 
@@ -40,6 +45,10 @@ export function createCommandsStore() {
   let unsubSaved: (() => void) | null = null;
   let unsubLoad: (() => void) | null = null;
   let clientRef: DaemonClient | null = null;
+  /** Agents (removed ones too) and tasks of the projects the runs belong to, to name them. */
+  const agents = signal<Agent[]>([]);
+  const tasks = signal<Task[]>([]);
+  const contextBusy = new Set<ProjectId>();
 
   function applySnapshot(snapshot: SystemLoadSnapshot): void {
     load.set(snapshot.load);
@@ -49,8 +58,54 @@ export function createCommandsStore() {
     queuedCount.set(snapshot.queued);
   }
 
+  /**
+   * Reads the agents and tasks of `projects`, so a row can say who and for which task. A
+   * failure leaves the rows with the names stored on the runs.
+   */
+  async function loadContext(
+    client: DaemonClient,
+    projects: readonly ProjectId[],
+  ): Promise<void> {
+    await Promise.all(
+      projects
+        .filter((project) => !contextBusy.has(project))
+        .map(async (project) => {
+          contextBusy.add(project);
+          try {
+            const [projectAgents, projectTasks] = await Promise.all([
+              listAgents(client, project, true),
+              listTasks(client, project),
+            ]);
+            if (clientRef !== client) {
+              return;
+            }
+            agents.set([
+              ...agents().filter((agent) => agent.project_id !== project),
+              ...projectAgents,
+            ]);
+            tasks.set([
+              ...tasks().filter((task) => task.project_id !== project),
+              ...projectTasks,
+            ]);
+          } catch {
+            // Names stay as stored on the runs.
+          } finally {
+            contextBusy.delete(project);
+          }
+        }),
+    );
+  }
+
   function upsertRun(run: CommandRun): void {
     runs.set(upsertCommandRun(runs() ?? [], run));
+    // A run of an agent or task not read yet (started after the page opened).
+    const unknownAgent =
+      run.agent != null && !agents().some((agent) => agent.id === run.agent);
+    const unknownTask =
+      run.task != null && !tasks().some((task) => task.id === run.task);
+    if (clientRef != null && (unknownAgent || unknownTask)) {
+      void loadContext(clientRef, [run.project]);
+    }
   }
 
   function detach(): void {
@@ -77,6 +132,8 @@ export function createCommandsStore() {
   function clear(): void {
     detach();
     runs.set(null);
+    agents.set([]);
+    tasks.set([]);
     load.set(null);
     runningHeavy.set(0);
     runningLight.set(0);
@@ -126,6 +183,7 @@ export function createCommandsStore() {
       runs.set(commands);
       applySnapshot(snapshot);
       error.set(null);
+      void loadContext(client, [...new Set(commands.map((run) => run.project))]);
     } catch (err) {
       if (clientRef !== client) {
         return;
@@ -230,6 +288,8 @@ export function createCommandsStore() {
 
   return {
     runs,
+    agents,
+    tasks,
     load,
     runningHeavy,
     runningLight,

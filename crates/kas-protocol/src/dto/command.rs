@@ -1,6 +1,6 @@
 //! Command-run and system-load DTOs on the wire.
 
-use crate::ids::{AgentId, CommandId, ProjectId, UnixMillis};
+use crate::ids::{AgentId, CommandId, ProjectId, TaskId, UnixMillis};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -199,6 +199,18 @@ pub struct CommandRun {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub light_lane: Option<bool>,
+    /// The task its agent worked on when it started the command, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task: Option<TaskId>,
+    /// The agent's name when the run started, so a removed agent still has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub agent_name: Option<String>,
+    /// One line on what the command is for, as its caller wrote it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub description: Option<String>,
 }
 
 /// Machine load sample. Percentages are 0–100.

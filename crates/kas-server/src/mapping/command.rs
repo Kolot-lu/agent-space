@@ -28,6 +28,9 @@ pub(crate) fn command_run(run: &domain::CommandRun) -> CommandRun {
         finished_at: run.finished_at().map(unix_millis),
         peak_rss_bytes: run.peak_rss_bytes(),
         light_lane: run.light_lane().then_some(true),
+        task: run.task().map(|id| wire::TaskId::new(id.to_string())),
+        agent_name: run.agent_name().map(str::to_owned),
+        description: run.description().map(str::to_owned),
     }
 }
 

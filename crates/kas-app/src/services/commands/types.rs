@@ -7,7 +7,7 @@ use crate::ports::{
     SystemMonitor,
 };
 use crate::services::secrets::ResolvedSecrets;
-use kas_domain::{AgentId, CommandClass, ProjectId, WaitMode};
+use kas_domain::{AgentId, CommandClass, ProjectId, TaskId, WaitMode};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -30,6 +30,10 @@ pub struct RunCommandRequest {
     pub env: Vec<(String, String)>,
     /// Granted secret values injected after `env`. [`Debug`] prints names only.
     pub secrets: ResolvedSecrets,
+    /// The task the agent works on, recorded on the run (`None` for the UI or no task).
+    pub task: Option<TaskId>,
+    /// One line on what the command is for; cut to one short line when recorded.
+    pub description: Option<String>,
 }
 
 impl std::fmt::Debug for RunCommandRequest {
@@ -47,6 +51,8 @@ impl std::fmt::Debug for RunCommandRequest {
                 &self.env.iter().map(|(key, _)| key).collect::<Vec<_>>(),
             )
             .field("secrets", &self.secrets)
+            .field("task", &self.task)
+            .field("description", &self.description)
             .finish()
     }
 }

@@ -73,6 +73,8 @@ async fn run_one(
             wait: WaitMode::Detached,
             env: Vec::new(),
             secrets: crate::ResolvedSecrets::empty(),
+            task: Some(entry.task()),
+            description: Some(format!("Merge check for {}", entry.branch())),
         })
         .await?;
     let done = u32::try_from(index).unwrap_or(u32::MAX);

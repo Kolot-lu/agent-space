@@ -20,7 +20,7 @@ use crate::tools::args::{
 use kas_app::CommandFilter;
 use kas_domain::{CommandRun, CommandStatus, Killer};
 
-const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
+const RUN_COMMAND_DESC: &str = "Run a command through the device queue (argv, description?, cwd?, class?, wait?=notify, env?, secrets?, secret_env?, secret_repo?). Always give description: one plain line (up to 80 characters) saying what the command is for, such as 'Full check of the Providers page change'; the user reads it on the Commands page. Use wait=notify for tests/e2e/builds, then end the turn — the result arrives as a message. Check get_system_load before starting several.";
 const GET_LOAD_DESC: &str =
     "Sample RAM/CPU and the heavy-command queue. Check before starting several run_command calls.";
 const STATUS_DESC: &str =
@@ -63,11 +63,17 @@ impl McpHandler {
             }
             super::commands_secrets::RunSecrets::App(err) => return Ok(app_err(&err)),
         };
+        // A lookup that fails only leaves the run without a task.
+        let task =
+            super::memory_context::current_task_id(&self.app, caller.project_id, caller.agent_id)
+                .await
+                .ok()
+                .flatten();
         let result = self
             .app
             .commands()
             .run(super::commands_secrets::run_request(
-                &caller, args, class, wait, secrets,
+                &caller, args, class, wait, secrets, task,
             ))
             .await;
         Ok(map_app_result(result, |run| {
