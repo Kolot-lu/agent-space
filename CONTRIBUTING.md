@@ -32,6 +32,23 @@ cargo xtask ci
 - Include tests for behaviour you add or fix. **Do not call real LLMs in
   tests** — use the scripted fake agent and recorded fixtures.
 
+## Branches and releases
+
+- `main` is protected. Changes reach it only through a pull request, after CI
+  passes on Linux, macOS and Windows. Nobody pushes to `main` directly or
+  force-pushes, and the history stays linear.
+- Work happens on short-lived branches from `main`, such as `feat/…`, `fix/…`
+  or `docs/…`. A branch is deleted when its pull request is merged.
+- Maintainers may group several reviewed changes into one pull request, one
+  commit per change, merged with "Rebase and merge". A pull request with a
+  single change is merged with "Squash and merge".
+- A release is a `vX.Y.Z` tag on `main`, and each one needs its section in
+  [CHANGELOG.md](CHANGELOG.md). People install from
+  [GitHub Releases](https://github.com/Kolot-lu/agent-space/releases), so
+  `main` can be ahead of the latest release.
+- When an older release needs a fix and `main` already holds new features, the
+  fix goes to a `release/X.Y` branch made from that release's tag.
+
 ## Code style (short)
 
 - Library errors use `thiserror`; prefer `anyhow` only in the daemon
