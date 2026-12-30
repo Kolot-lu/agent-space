@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A stopped command no longer stays under "Running" on the Commands page and in the sidebar.
+  The app reads the command list again when the page opens, the window comes back or the
+  computer wakes.
 - The list of servers an agent started no longer fills up with the short-lived ports of test
   runs. Running servers come first, and only the last few stopped ones stay listed.
 - The "Update available on <device>" strip now agrees with the device card. It has an Update
