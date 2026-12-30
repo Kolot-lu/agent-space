@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Providers has one page, in Settings. Its cards show every action (Update, Switch account,
+  Sign out, Reinstall, Remove) directly, and the Providers item in the sidebar opens it. The
+  "Failover settings" button, which led nowhere, is gone.
+
 ### Fixed
 
+- The list of servers an agent started no longer fills up with the short-lived ports of test
+  runs. Running servers come first, and only the last few stopped ones stay listed.
 - The "Update available on <device>" strip now agrees with the device card. It has an Update
   button when the device can update, and says why when it cannot, with the command that
   installs a release. Opening Devices checks each device for updates again when the last
