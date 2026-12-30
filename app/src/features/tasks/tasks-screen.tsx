@@ -52,6 +52,7 @@ export function TasksScreen(props: TasksScreenProps) {
     client: props.client,
     project: () => props.project,
     tasks: () => props.tasks,
+    agents: () => props.agents,
   });
   effect(() => {
     const id = props.openTaskId;
@@ -104,7 +105,10 @@ export function TasksScreen(props: TasksScreenProps) {
           <TaskFiltersBar
             filters={taskFilters.filters()}
             options={taskFilters.options()}
+            chips={taskFilters.chips()}
             onChange={taskFilters.setFilter}
+            onRemove={(key) => taskFilters.setFilter(key, key === "query" ? "" : "all")}
+            onClear={taskFilters.clear}
           />
         </View>
 
@@ -117,6 +121,7 @@ export function TasksScreen(props: TasksScreenProps) {
             selectedId={selectedId}
             overlaps={boardOverlaps.overlaps()}
             visibleIds={taskFilters.visible()}
+            showCancelled={taskFilters.filters().query.trim() !== ""}
             onSelectAssignee={props.onSelectAssignee}
             forgeLinks={forgeLinks()}
           />

@@ -37,6 +37,20 @@ test("tasks board columns scroll and keep their headers", async () => {
   }
 });
 
+test("tasks board with long hand-in reports keeps short cards", async () => {
+  for (const scheme of SCHEMES) {
+    const app = await open("./tests/test-tasks-board-long.tsx", {
+      platform: "macos",
+      width: 1280,
+      height: 800,
+      colorScheme: scheme,
+    });
+    await app.waitFor("id:tasks-board");
+    await app.waitFor("id:tasks-done-toggle");
+    await shot(app, `tasks-board-long-${scheme}`);
+  }
+});
+
 test("repositories rows keep labels clear of buttons", async () => {
   for (const scheme of SCHEMES) {
     const app = await open("./src/features/repositories/shop-harness-repositories.tsx", {

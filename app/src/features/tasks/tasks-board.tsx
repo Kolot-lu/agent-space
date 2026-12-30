@@ -1,4 +1,4 @@
-import { Scroll, Text, View, type Signal } from "nsh";
+import { Scroll, Text, View, signal, type Signal } from "nsh";
 import type {
   Agent,
   AgentId,
@@ -7,7 +7,8 @@ import type {
   Task,
   TaskId,
 } from "../../generated";
-import { EmptyState, LoadingIndicator } from "../../ui";
+import { Button, EmptyState, LoadingIndicator } from "../../ui";
+import { DONE_LIMIT, newestFirst } from "./task-board-model";
 import { onlyVisible } from "./task-filters";
 import { groupTasksByStatus, type TaskColumn } from "./group-tasks";
 import { pullRequestsOf } from "./forge-links";
@@ -23,6 +24,8 @@ export type TasksBoardProps = {
   readonly overlaps: readonly Overlap[];
   /** Tasks that pass the header filters; null shows every task. */
   readonly visibleIds?: ReadonlySet<TaskId> | null;
+  /** Cancelled tasks show only when asked for (a search is active). */
+  readonly showCancelled?: boolean;
   readonly onSelectAssignee?: (agentId: AgentId) => void;
   /** Forge links of the project; cards show their task's pull request. */
   readonly forgeLinks?: readonly ForgeLinkDto[];
@@ -36,10 +39,22 @@ export function TasksBoard(props: TasksBoardProps) {
     props.tasks != null &&
     props.tasks.length === 0 &&
     props.loading !== true;
+  const showAllDone = signal(false);
   const columns = () => {
     const shown = onlyVisible(props.tasks, props.visibleIds ?? null);
-    return shown != null ? groupTasksByStatus(shown) : [];
+    return shown != null
+      ? groupTasksByStatus(shown).filter(
+          (column) => column.id !== "cancelled" || props.showCancelled === true,
+        )
+      : [];
   };
+  /** Cards of a column: Done is newest first and cut to the last few unless all are asked for. */
+  const cardsOf = (column: TaskColumn): readonly Task[] =>
+    column.id !== "done"
+      ? column.tasks
+      : showAllDone()
+        ? newestFirst(column.tasks)
+        : newestFirst(column.tasks).slice(0, DONE_LIMIT);
 
   return (
     <View class="flex-1 min-h-0 min-w-0 flex-col">
@@ -90,7 +105,7 @@ export function TasksBoard(props: TasksBoardProps) {
                     class="flex-1 min-h-0"
                     contentClass="gap-2"
                   >
-                  <Each of={column().tasks} key={(task: Task) => task.id}>
+                  <Each of={cardsOf(column())} key={(task: Task) => task.id}>
                     {(task) => (
                       <TaskCard
                         testID={`task-card-${task().id}`}
@@ -105,6 +120,19 @@ export function TasksBoard(props: TasksBoardProps) {
                       />
                     )}
                   </Each>
+                  <If when={column().id === "done" && column().tasks.length > DONE_LIMIT}>
+                    <Button
+                      testID="tasks-done-toggle"
+                      size="sm"
+                      variant="ghost"
+                      label={
+                        showAllDone()
+                          ? `Show last ${DONE_LIMIT}`
+                          : `Show all ${column().tasks.length}`
+                      }
+                      onPress={() => showAllDone.update((value) => !value)}
+                    />
+                  </If>
                   </Scroll>
                 </View>
               )}

@@ -129,3 +129,66 @@ test("filters reset to All when the project changes", async () => {
   await app.waitUntil(() => app.shows(CARD(REVIEW_TASK_CLEAN)));
   expect(app.texts()).toContain("All roles");
 });
+
+async function openLong() {
+  const app = await open("./tests/test-tasks-board-long.tsx", { platform: "macos", width: 1440, height: 900 });
+  await app.waitFor("id:tasks-board");
+  return app;
+}
+
+const LONG_CARD = (n: number) => `id:task-card-33333333-3333-4333-8333-${String(n).padStart(12, "0")}`;
+
+test("cards show one short line of the report, never the whole report", async () => {
+  const app = await openLong();
+  await app.waitFor(LONG_CARD(26));
+  const text = app.texts().map(String);
+  expect(text).toContain("Added the order export: CSV and JSON from the orders page.");
+  expect(text.some((t) => t.includes("How to check"))).toBe(false);
+  expect(text.some((t) => t.includes("streaming rows"))).toBe(false);
+});
+
+test("the assignee shows its name and a state, or Unassigned", async () => {
+  const app = await openLong();
+  await app.waitFor(LONG_CARD(26));
+  expect(app.shows(`${LONG_CARD(26)}-assignee-state`)).toBe(true);
+  expect(app.texts().map(String)).toContain("frontend");
+  expect(app.texts().map(String)).toContain("Unassigned");
+  expect(app.texts().map(String)).toContain("old-backend");
+});
+
+test("Done shows the last twenty, newest first, and Show all reveals the rest", async () => {
+  const app = await openLong();
+  await app.waitFor(LONG_CARD(25));
+  expect(app.shows(LONG_CARD(25))).toBe(true);
+  expect(app.shows(LONG_CARD(6))).toBe(true);
+  expect(app.shows(LONG_CARD(5))).toBe(false);
+  expect(app.texts().map(String)).toContain("25");
+  await app.press("id:tasks-done-toggle");
+  await app.waitFor(LONG_CARD(1));
+});
+
+test("cancelled tasks stay hidden until a search asks for them", async () => {
+  const app = await openLong();
+  await app.waitFor(LONG_CARD(26));
+  expect(app.shows("id:tasks-column-cancelled")).toBe(false);
+  await app.type("id:tasks-filter-query", "dropped");
+  await app.waitFor("id:tasks-column-cancelled");
+  expect(app.shows(LONG_CARD(28))).toBe(true);
+  expect(app.shows(LONG_CARD(26))).toBe(false);
+});
+
+test("search, assignee and the chips with Clear work together", async () => {
+  const app = await openLong();
+  await app.waitFor(LONG_CARD(26));
+  await app.type("id:tasks-filter-query", "Task 2");
+  await app.waitFor("id:tasks-filter-chip-query");
+  await choose(app, "assignee", "unassigned");
+  await app.waitFor("id:tasks-filter-chip-assignee");
+  expect(app.shows(LONG_CARD(27))).toBe(true);
+  expect(app.shows(LONG_CARD(26))).toBe(false);
+  await app.press("id:tasks-filter-chip-assignee");
+  await app.waitUntil(() => !app.shows("id:tasks-filter-chip-assignee"));
+  expect(app.shows(LONG_CARD(26))).toBe(true);
+  await app.press("id:tasks-filter-clear");
+  await app.waitUntil(() => !app.shows("id:tasks-filter-chips"));
+});

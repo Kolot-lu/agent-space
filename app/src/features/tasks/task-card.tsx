@@ -7,7 +7,8 @@ import type {
   Overlap,
   Task,
 } from "../../generated";
-import { Chip } from "../../ui";
+import { Chip, ProviderLogo, StatusDot } from "../../ui";
+import { ASSIGNEE_STATE_LABEL, assigneeView, summaryLine, type AssigneeView } from "./task-board-model";
 import { prChipOf } from "./forge-links";
 import {
   overlapChipCopy,
@@ -32,9 +33,9 @@ export type TaskCardProps = {
  * Board card: title, role, assignee, optional summary; press selects the task.
  */
 export function TaskCard(props: TaskCardProps) {
-  const assignee = () => resolveAssignee(props.task.assignee, props.agents);
+  const assignee = () => assigneeView(props.task, props.agents);
   const canSelectAssignee = () =>
-    props.task.assignee != null && props.onSelectAssignee != null;
+    assignee().kind !== "unassigned" && props.onSelectAssignee != null;
   const selected = () => props.selected === true;
   const chipClass = () =>
     selected()
@@ -79,7 +80,7 @@ export function TaskCard(props: TaskCardProps) {
             testID={
               props.testID != null ? `${props.testID}-assignee` : undefined
             }
-            accessibilityLabel={`Assignee ${assignee()}`}
+            accessibilityLabel={assigneeLabel(assignee())}
             onPress={() => {
               if (props.task.assignee != null) {
                 props.onSelectAssignee?.(props.task.assignee);
@@ -87,18 +88,21 @@ export function TaskCard(props: TaskCardProps) {
             }}
             class={`${chipClass()} hover:bg-surface-2`}
           >
-            <Text class="text-[11px] text-muted-foreground">{assignee()}</Text>
+            <AssigneeChip view={assignee()} testID={props.testID} />
           </NshButton>
         </If>
         <If when={!canSelectAssignee()}>
           <View class={chipClass()}>
-            <Text class="text-[11px] text-muted-foreground">{assignee()}</Text>
+            <AssigneeChip view={assignee()} testID={props.testID} />
           </View>
         </If>
       </View>
-      <If when={props.task.summary != null && props.task.summary !== ""}>
-        <Text class="text-[12px] leading-[16px] text-muted-foreground text-left">
-          {props.task.summary}
+      <If when={summaryLine(props.task.summary) !== ""}>
+        <Text
+          testID={props.testID != null ? `${props.testID}-summary` : undefined}
+          class="text-[12px] leading-[16px] text-muted-foreground text-left"
+        >
+          {summaryLine(props.task.summary)}
         </Text>
       </If>
       <If when={props.pr}>
@@ -156,12 +160,41 @@ export function taskRepoChips(files: readonly string[]): string[] {
   return names;
 }
 
-function resolveAssignee(
-  assignee: AgentId | undefined,
-  agents: readonly Agent[],
-): string {
-  if (assignee == null) {
-    return "Unassigned";
-  }
-  return agents.find((a) => a.id === assignee)?.name ?? "Unassigned";
+function assigneeLabel(view: AssigneeView): string {
+  return view.kind === "unassigned"
+    ? "Unassigned"
+    : `Assignee ${view.name}, ${ASSIGNEE_STATE_LABEL[view.kind]}`;
 }
+
+/** Provider logo, agent name and a state dot; "Unassigned" when nobody has the task. */
+function AssigneeChip(props: { readonly view: AssigneeView; readonly testID?: string }) {
+  const view = () => props.view;
+  return (
+    <View class="flex-row items-center gap-1">
+      <If when={view().kind !== "unassigned" && (view() as { provider: string }).provider !== ""}>
+        <ProviderLogo
+          provider={(view() as { provider: string }).provider}
+          size={16}
+          displayName={(view() as { name: string }).name}
+        />
+      </If>
+      <Text class="text-[11px] text-muted-foreground">
+        {view().kind === "unassigned" ? "Unassigned" : (view() as { name: string }).name}
+      </Text>
+      <If when={view().kind !== "unassigned"}>
+        <StatusDot
+          testID={props.testID != null ? `${props.testID}-assignee-state` : undefined}
+          toneClass={DOT_TONE[(view() as { kind: keyof typeof DOT_TONE }).kind]}
+          accessibilityLabel={ASSIGNEE_STATE_LABEL[(view() as { kind: "working" }).kind]}
+        />
+      </If>
+    </View>
+  );
+}
+
+const DOT_TONE = {
+  working: "bg-s-run",
+  idle: "bg-s-idle",
+  asleep: "bg-s-queue",
+  removed: "bg-s-fail",
+} as const;
