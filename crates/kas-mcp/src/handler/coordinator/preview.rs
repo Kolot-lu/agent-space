@@ -9,12 +9,14 @@ use kas_app::{PreviewServer, PreviewService, ProjectScope, ScreenshotRequest, Se
 use kas_domain::{AgentId, BindScope, ServerKind};
 
 const UNAVAILABLE: &str = "server detection is not available";
+/// Lines of `list_preview_servers` before the rest is only counted.
+const MAX_LINES: usize = 20;
 
 #[tool_router(router = coord_preview_router, vis = "pub(crate)")]
 impl McpHandler {
     /// Lists the servers an agent's processes are listening on.
     #[tool(
-        description = "List the TCP servers an agent's processes are listening on (port, label, state). Stopped servers stay listed for ten minutes"
+        description = "List the TCP servers an agent's processes are listening on (port, label, state), running ones first. Test runs are left out, and only the last few stopped servers stay listed for ten minutes"
     )]
     async fn list_preview_servers(
         &self,
@@ -78,11 +80,29 @@ fn format_servers(servers: &[PreviewServer]) -> String {
     if servers.is_empty() {
         return "no servers detected".into();
     }
-    servers
-        .iter()
-        .map(format_server)
+    let mut lines: Vec<String> = servers.iter().take(MAX_LINES).map(format_server).collect();
+    if servers.len() > MAX_LINES {
+        lines.push(format!("{} more", servers.len() - MAX_LINES));
+    }
+    lines.join("\n")
+}
+
+/// The command with each absolute path cut to its last part, so no home directory shows.
+fn short_command(command: &str) -> String {
+    command
+        .split(' ')
+        .map(|word| {
+            let absolute = word.starts_with('/') || word.as_bytes().get(1) == Some(&b':');
+            if absolute {
+                word.rsplit(['/', '\\'])
+                    .find(|part| !part.is_empty())
+                    .unwrap_or(word)
+            } else {
+                word
+            }
+        })
         .collect::<Vec<_>>()
-        .join("\n")
+        .join(" ")
 }
 
 fn format_server(server: &PreviewServer) -> String {
@@ -103,6 +123,9 @@ fn format_server(server: &PreviewServer) -> String {
     let shared = if server.shared { ", shared" } else { "" };
     format!(
         ":{} {} [{state}{exposed}{shared}] pid {} `{}`{link}",
-        server.port, server.label, server.pid, server.command
+        server.port,
+        server.label,
+        server.pid,
+        short_command(&server.command)
     )
 }

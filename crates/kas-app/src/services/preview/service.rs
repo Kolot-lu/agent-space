@@ -1,6 +1,6 @@
 //! [`PreviewService`]: scan cadence, watch set, running commands and change events.
 
-use super::scan::{Observed, observe, owners};
+use super::scan::{Observed, is_test_run, observe, owners};
 use super::screenshots::ScreenshotPorts;
 use super::table::{Seen, Table};
 use super::types::PreviewServer;
@@ -8,7 +8,7 @@ use crate::ports::{AgentRoot, AgentRoots, ListeningPorts, ProcessInfo};
 use crate::services::lock;
 use crate::services::lookup::not_found;
 use crate::{AppError, AppEvent, AppResult, Deps, ProjectScope};
-use kas_domain::{AgentId, CommandId, CommandStatus};
+use kas_domain::{AgentId, CommandClass, CommandId, CommandStatus};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -61,10 +61,17 @@ pub struct PreviewPorts {
     pub roots: Arc<dyn AgentRoots>,
 }
 
+/// A running command the scan knows about.
+struct RunningCommand {
+    /// Owner and pid, when known.
+    owner: Option<(AgentId, u32)>,
+    /// A test or e2e run: the sockets of its tree are test fixtures, not servers.
+    test_pid: Option<u32>,
+}
+
 #[derive(Default)]
 struct Running {
-    /// Running commands: owner and pid, when known.
-    commands: HashMap<CommandId, Option<(AgentId, u32)>>,
+    commands: HashMap<CommandId, RunningCommand>,
 }
 
 /// Detects the servers agents started and tells the UI when the set changes.
@@ -205,8 +212,12 @@ impl PreviewService {
         let mut running = lock(&self.running);
         match run.status() {
             CommandStatus::Running { pid } => {
-                let owner = run.agent().zip(*pid);
-                running.commands.insert(run.id(), owner).is_none()
+                let command = RunningCommand {
+                    owner: run.agent().zip(*pid),
+                    test_pid: pid
+                        .filter(|_| matches!(run.class(), CommandClass::Test | CommandClass::E2e)),
+                };
+                running.commands.insert(run.id(), command).is_none()
             }
             CommandStatus::Queued { .. } => false,
             _ => {
@@ -219,9 +230,11 @@ impl PreviewService {
     async fn scan_once(&self) -> AppResult<()> {
         let mut roots = self.ports.roots.roots().await?;
         self.add_command_pids(&mut roots);
+        let test_pids = self.test_pids();
         let observed = self.observe().await?;
         let seen: Vec<Seen> = observed
             .into_iter()
+            .filter(|item| !is_test_run(item, &test_pids))
             .map(|item| Seen {
                 owners: owners(&item, &roots),
                 item,
@@ -247,11 +260,24 @@ impl PreviewService {
 
     fn add_command_pids(&self, roots: &mut [AgentRoot]) {
         let running = lock(&self.running);
-        for (agent, pid) in running.commands.values().flatten() {
-            if let Some(root) = roots.iter_mut().find(|root| root.agent == *agent) {
-                root.pids.push(*pid);
+        for (agent, pid) in running
+            .commands
+            .values()
+            .filter_map(|command| command.owner)
+        {
+            if let Some(root) = roots.iter_mut().find(|root| root.agent == agent) {
+                root.pids.push(pid);
             }
         }
+    }
+
+    fn test_pids(&self) -> Vec<u32> {
+        let running = lock(&self.running);
+        running
+            .commands
+            .values()
+            .filter_map(|command| command.test_pid)
+            .collect()
     }
 
     async fn observe(&self) -> AppResult<Vec<Observed>> {
