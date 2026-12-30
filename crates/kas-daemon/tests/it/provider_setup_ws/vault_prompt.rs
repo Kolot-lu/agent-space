@@ -10,6 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// How long a start may take on a busy machine; a start that waits for the prompt never ends.
+const START_LIMIT: Duration = Duration::from_secs(180);
+/// How long the daemon may take to answer while the prompt is open.
+const ANSWER_LIMIT: Duration = Duration::from_secs(90);
+
 /// Waits for responses to every id in `ids`, or panics after `limit`.
 async fn responses(
     ws: &mut WsStream,
@@ -79,7 +84,9 @@ async fn providers_answer_while_the_keychain_prompt_is_open() {
     let chain = SecretStoreChain::lazy(bundle, move || FileVaultSecretStore::open(&dir));
     let mut options = compose_options(&data, "token");
     options.secrets = Some(Arc::new(chain));
-    let composed = tokio::time::timeout(Duration::from_secs(30), compose(options))
+    // The prompt stays open until the test answers it, so a start that waited for it would never
+    // end; the generous limit only covers a slow, busy machine.
+    let composed = tokio::time::timeout(START_LIMIT, compose(options))
         .await
         .expect("start does not wait for the prompt")
         .expect("compose");
@@ -95,7 +102,7 @@ async fn providers_answer_while_the_keychain_prompt_is_open() {
     send_request(&mut ws, RequestId(20), Command::Doctor).await;
     send_request(&mut ws, RequestId(21), Command::ListProviders).await;
     let ids: BTreeSet<u32> = (1..=8).chain([20, 21]).collect();
-    let answered = responses(&mut ws, &ids, Duration::from_secs(30)).await;
+    let answered = responses(&mut ws, &ids, ANSWER_LIMIT).await;
     for id in 1..=8 {
         assert!(
             !statuses_of(&answered[&id]).is_empty(),
@@ -111,9 +118,9 @@ async fn providers_answer_while_the_keychain_prompt_is_open() {
     assert_eq!(keychain.0.prompts(), ["vault"], "prompt still open");
 
     keychain.0.answer();
-    provider_push(&mut ws, Duration::from_secs(15)).await;
+    provider_push(&mut ws, ANSWER_LIMIT).await;
     send_request(&mut ws, RequestId(30), Command::ProviderStatuses).await;
-    let retry = responses(&mut ws, &BTreeSet::from([30]), Duration::from_secs(15)).await;
+    let retry = responses(&mut ws, &BTreeSet::from([30]), ANSWER_LIMIT).await;
     let settled = statuses_of(&retry[&30]);
     assert!(
         settled.iter().all(|status| !status.checking),

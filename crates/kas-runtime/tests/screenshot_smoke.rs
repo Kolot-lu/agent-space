@@ -7,6 +7,7 @@ use kas_app::ScreenshotTaker;
 use kas_app::testing::InMemoryPreviewRepo;
 use kas_runtime::ChromeScreenshotTaker;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -31,7 +32,10 @@ async fn serve(listener: TcpListener) {
 
 #[tokio::test]
 async fn captures_a_loopback_page() {
-    let taker = ChromeScreenshotTaker::new(Arc::new(InMemoryPreviewRepo::new()));
+    // A cold browser profile on a busy CI machine takes far longer than the 20 s a user waits;
+    // the shot ends when the browser exits, so a generous budget only matters when it hangs.
+    let taker = ChromeScreenshotTaker::new(Arc::new(InMemoryPreviewRepo::new()))
+        .with_timeout(Duration::from_secs(120));
     let Some(browser) = taker.browser(None) else {
         println!("skipped: no browser");
         return;
