@@ -341,11 +341,19 @@ impl Workspace for FakeWorkspace {
         Ok(0)
     }
 
-    async fn changed_paths(&self, worktree: &Path, _base: &str) -> AppResult<Vec<String>> {
+    async fn head_commit(&self, worktree: &Path) -> AppResult<Option<String>> {
+        Ok(lock(&self.heads).get(worktree).cloned())
+    }
+
+    async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>> {
         self.changed_calls
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if lock(&self.fail_changed).remove(worktree) {
             return Err(AppError::Runtime("fake changed_paths failed".into()));
+        }
+        let key = (worktree.to_path_buf(), base.to_owned());
+        if let Some(paths) = lock(&self.changed_against).get(&key) {
+            return Ok(paths.clone());
         }
         Ok(lock(&self.changed)
             .get(worktree)

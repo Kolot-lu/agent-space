@@ -395,6 +395,14 @@ pub trait Workspace: Send + Sync {
     /// Returns [`crate::AppError::Runtime`] when git operations fail.
     async fn changed_paths(&self, worktree: &Path, base: &str) -> AppResult<Vec<String>>;
 
+    /// The commit `worktree` is on; `None` when the adapter cannot tell.
+    ///
+    /// # Errors
+    /// Returns [`crate::AppError::Runtime`] when git operations fail.
+    async fn head_commit(&self, _worktree: &Path) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
     /// Commits a dirty agent worktree (`merge_branch` step 1), then builds a merge commit of `branch`
     /// into the current `target` head with `git merge-tree --write-tree` + `git commit-tree -p
     /// <target> -p <branch>`.

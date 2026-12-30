@@ -296,6 +296,13 @@ impl Workspace for GitWorkspace {
         super::changed::changed_paths(worktree, base).await
     }
 
+    async fn head_commit(&self, worktree: &Path) -> AppResult<Option<String>> {
+        let out = super::cmd::git(worktree, &["rev-parse", "HEAD"])
+            .await
+            .map_err(kas_app::AppError::from)?;
+        Ok(Some(out.trim().to_owned()).filter(|commit| !commit.is_empty()))
+    }
+
     async fn merge_candidate(
         &self,
         repo: &Path,

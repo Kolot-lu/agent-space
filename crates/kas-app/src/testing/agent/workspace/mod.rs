@@ -42,6 +42,8 @@ pub struct FakeWorkspace {
     pub(super) create_calls: Mutex<Vec<(PathBuf, String, String, Option<u32>)>>,
     pub(super) restore_calls: Mutex<Vec<(PathBuf, String, u32)>>,
     pub(super) changed: Mutex<HashMap<PathBuf, Vec<String>>>,
+    pub(super) changed_against: Mutex<HashMap<(PathBuf, String), Vec<String>>>,
+    pub(super) heads: Mutex<HashMap<PathBuf, String>>,
     pub(super) fail_changed: Mutex<HashSet<PathBuf>>,
     pub(super) changed_calls: AtomicUsize,
     pub(super) synced: Mutex<Vec<(PathBuf, String)>>,
@@ -86,6 +88,8 @@ impl FakeWorkspace {
             create_calls: Mutex::new(Vec::new()),
             restore_calls: Mutex::new(Vec::new()),
             changed: Mutex::new(HashMap::new()),
+            changed_against: Mutex::new(HashMap::new()),
+            heads: Mutex::new(HashMap::new()),
             fail_changed: Mutex::new(HashSet::new()),
             changed_calls: AtomicUsize::new(0),
             synced: Mutex::new(Vec::new()),
@@ -194,6 +198,17 @@ impl FakeWorkspace {
     /// Sets the live changed paths returned for `worktree`.
     pub fn set_changed_paths(&self, worktree: PathBuf, paths: Vec<String>) {
         lock(&self.changed).insert(worktree, paths);
+    }
+
+    /// Sets the changed paths of `worktree` when asked against `base`, which wins over
+    /// [`Self::set_changed_paths`].
+    pub fn set_changed_paths_against(&self, worktree: PathBuf, base: &str, paths: Vec<String>) {
+        lock(&self.changed_against).insert((worktree, base.to_owned()), paths);
+    }
+
+    /// Sets the commit [`crate::ports::Workspace::head_commit`] reports for `worktree`.
+    pub fn set_head_commit(&self, worktree: PathBuf, commit: &str) {
+        lock(&self.heads).insert(worktree, commit.to_owned());
     }
 
     /// Next [`crate::ports::Workspace::changed_paths`] for `worktree` returns a runtime error.
