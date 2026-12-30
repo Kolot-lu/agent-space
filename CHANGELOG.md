@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Providers has one page, in Settings. Its cards show every action (Update, Switch account,
   Sign out, Reinstall, Remove) directly, and the Providers item in the sidebar opens it. The
   "Failover settings" button, which led nowhere, is gone.
+- The Commands page shows who started each command (the agent's name and provider), the task
+  it was working on, and one line on what the command is for. Clicking the agent or the task
+  opens it.
 - Feed shows the servers the coordinator started and its screenshots in a Preview block, and an
   agent's Preview switch shows how many of its servers are running.
 
