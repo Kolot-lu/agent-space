@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app no longer shows stale agents, tasks or commands after a burst of activity: when it
   falls behind the daemon's events, it reads its data again, and streamed agent text is sent
   in short bursts instead of one event per word.
+- Overlap warnings count only a task's own changes. A worker that starts from a branch with
+  other tasks' work no longer sets off a warning for every pair of tasks, and the coordinator
+  gets one message per check.
 - A stopped command no longer stays under "Running" on the Commands page and in the sidebar.
   The app reads the command list again when the page opens, the window comes back or the
   computer wakes.
