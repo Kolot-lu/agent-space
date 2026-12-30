@@ -3,19 +3,10 @@
 use super::CommandService;
 use super::cwd::load_agent_opt;
 use super::queue::requeue_waiting;
-use super::state::{LiveProcess, State};
+use super::state::LiveProcess;
 use super::types::RunCommandRequest;
 use crate::{AppResult, ProjectScope};
-use kas_domain::{CommandId, CommandRun, ProjectId};
-use std::collections::HashSet;
-
-pub(super) fn projects_with_running_heavy(state: &State) -> HashSet<ProjectId> {
-    state
-        .running_heavy_for_guard()
-        .into_iter()
-        .filter_map(|(id, _)| state.runs.get(&id).map(CommandRun::project))
-        .collect()
-}
+use kas_domain::CommandId;
 
 pub(super) async fn load_run_agent(
     service: &CommandService,

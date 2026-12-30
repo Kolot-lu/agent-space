@@ -5,11 +5,13 @@ use super::lane::Lane;
 use super::launch::LaunchKeep;
 use super::stop::is_stoppable_origin;
 use crate::ports::CommandLimits;
+use crate::services::notice_limit::NoticeLimit;
 use crate::services::secrets::ResolvedSecrets;
 use kas_domain::{
-    CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer, ProjectId, Redactor,
+    CommandId, CommandRun, CommandStatus, CommandStep, DomainError, Killer, ProjectId, QueueReason,
+    Redactor,
 };
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use time::OffsetDateTime;
 use tokio::sync::watch;
@@ -58,8 +60,10 @@ pub(super) struct State {
     pub(super) last_progress_at: HashMap<CommandId, Instant>,
     /// Light-lane bookkeeping.
     pub(super) lane: Lane,
-    /// Memory-guard warn arming and kill cool-down.
+    /// Memory-guard kill cool-down.
     pub(super) guard: GuardState,
+    /// When each project last heard that commands wait for memory.
+    pub(super) memory_notices: NoticeLimit,
     /// Finish waiters keyed by run id.
     pub(super) finish_tx: HashMap<CommandId, watch::Sender<bool>>,
     /// Keeps the watch channel open until the run is forgotten.
@@ -92,6 +96,7 @@ impl State {
             last_progress_at: HashMap::new(),
             lane: Lane::default(),
             guard: GuardState::default(),
+            memory_notices: NoticeLimit::default(),
             finish_tx: HashMap::new(),
             finish_rx: HashMap::new(),
             digests: HashMap::new(),
@@ -105,6 +110,29 @@ impl State {
             .values()
             .filter(|run| is_running_heavy(run) && is_stoppable_origin(run.origin()))
             .filter_map(|run| run.started_at().map(|started| (run.id(), started)))
+            .collect()
+    }
+
+    /// Projects with a heavy command that waits for memory and that may be told so now; each
+    /// is told at most once per quarter hour.
+    pub(super) fn memory_notice_projects(&mut self, now: OffsetDateTime) -> Vec<ProjectId> {
+        let waiting: BTreeSet<ProjectId> = self
+            .runs
+            .values()
+            .filter(|run| {
+                matches!(
+                    run.status(),
+                    CommandStatus::Queued {
+                        reason: QueueReason::Memory { .. },
+                        ..
+                    }
+                )
+            })
+            .map(CommandRun::project)
+            .collect();
+        waiting
+            .into_iter()
+            .filter(|project| self.memory_notices.allow_memory_notice(*project, now))
             .collect()
     }
 

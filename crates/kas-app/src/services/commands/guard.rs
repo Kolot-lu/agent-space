@@ -1,4 +1,4 @@
-//! Pure memory-guard decision (warn crossing + optional auto-kill).
+//! Pure memory-guard decision: when to stop a heavy command by itself.
 
 use crate::ports::{CommandLimits, MemoryPolicy, SystemLoad};
 use kas_domain::CommandId;
@@ -7,29 +7,16 @@ use time::{Duration, OffsetDateTime};
 /// Cool-down between automatic guard kills.
 pub(super) const KILL_COOLDOWN: Duration = Duration::seconds(15);
 
-/// Crossing / cool-down state kept on the command service.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Cool-down state kept on the command service.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GuardState {
-    /// When true, the next upward crossing of the warn threshold posts one note.
-    pub warn_armed: bool,
     /// Instant of the last auto-kill, if any.
     pub last_kill_at: Option<OffsetDateTime>,
-}
-
-impl Default for GuardState {
-    fn default() -> Self {
-        Self {
-            warn_armed: true,
-            last_kill_at: None,
-        }
-    }
 }
 
 /// Outcome of one [`guard_decision`] evaluation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardOutcome {
-    /// Post a warn note (once per upward crossing).
-    pub warn: bool,
     /// Kill this running heavy command when policy is Auto.
     pub kill: Option<CommandId>,
     /// State to store for the next tick.
@@ -39,7 +26,6 @@ pub struct GuardOutcome {
 /// Pure memory-guard rule evaluated on every load sample.
 ///
 /// `running_heavy` must already exclude [`kas_domain::CommandOrigin::Observed`] runs.
-/// A sharp jump past both thresholds can set `warn` and `kill` together.
 #[must_use]
 pub fn guard_decision(
     load: &SystemLoad,
@@ -48,20 +34,12 @@ pub fn guard_decision(
     state: &GuardState,
     now: OffsetDateTime,
 ) -> GuardOutcome {
-    let warn_threshold = limits.warn_ram_percent();
     let mut next = state.clone();
-    if load.ram_used_percent <= warn_threshold.saturating_sub(5) {
-        next.warn_armed = true;
-    }
-    let warn = state.warn_armed && load.ram_used_percent >= warn_threshold;
-    if warn {
-        next.warn_armed = false;
-    }
     let kill = pick_kill(load, limits, running_heavy, state, now);
     if kill.is_some() {
         next.last_kill_at = Some(now);
     }
-    GuardOutcome { warn, kill, next }
+    GuardOutcome { kill, next }
 }
 
 fn pick_kill(
@@ -147,40 +125,16 @@ mod tests {
     }
 
     #[test]
-    fn below_warn_keeps_armed() {
-        let out = decide(80, MemoryPolicy::Auto, &pair(), &GuardState::default(), 10);
-        assert!(!out.warn);
+    fn below_act_never_kills() {
+        let out = decide(90, MemoryPolicy::Auto, &pair(), &GuardState::default(), 10);
         assert_eq!(out.kill, None);
-        assert!(out.next.warn_armed);
-    }
-
-    #[test]
-    fn warn_crossing_disarms_once() {
-        let armed = GuardState::default();
-        let first = decide(85, MemoryPolicy::Ask, &pair(), &armed, 10);
-        assert!(first.warn);
-        assert!(!first.next.warn_armed);
-        let second = decide(88, MemoryPolicy::Ask, &pair(), &first.next, 11);
-        assert!(!second.warn);
-        assert!(!second.next.warn_armed);
-    }
-
-    #[test]
-    fn rearms_five_points_below_warn() {
-        let disarmed = GuardState {
-            warn_armed: false,
-            last_kill_at: None,
-        };
-        let out = decide(80, MemoryPolicy::Ask, &pair(), &disarmed, 10);
-        assert!(!out.warn);
-        assert!(out.next.warn_armed);
+        assert_eq!(out.next, GuardState::default());
     }
 
     #[test]
     fn act_warn_and_ask_never_kill() {
         for policy in [MemoryPolicy::Warn, MemoryPolicy::Ask] {
             let out = decide(96, policy, &pair(), &GuardState::default(), 10);
-            assert!(out.warn);
             assert_eq!(out.kill, None);
         }
     }
@@ -188,7 +142,6 @@ mod tests {
     #[test]
     fn act_auto_kills_newest() {
         let out = decide(96, MemoryPolicy::Auto, &pair(), &GuardState::default(), 10);
-        assert!(out.warn);
         assert_eq!(out.kill, Some(id(2)));
         assert_eq!(out.next.last_kill_at, Some(at(10)));
     }
@@ -196,7 +149,6 @@ mod tests {
     #[test]
     fn cooldown_blocks_then_allows_kill() {
         let state = GuardState {
-            warn_armed: false,
             last_kill_at: Some(at(10)),
         };
         let blocked = decide(96, MemoryPolicy::Auto, &pair(), &state, 20);
@@ -209,22 +161,6 @@ mod tests {
     #[test]
     fn nothing_running_skips_kill() {
         let out = decide(96, MemoryPolicy::Auto, &[], &GuardState::default(), 10);
-        assert!(out.warn);
         assert_eq!(out.kill, None);
-    }
-
-    #[test]
-    fn sharp_jump_warns_and_kills() {
-        let out = decide(
-            96,
-            MemoryPolicy::Auto,
-            &[(id(1), at(1))],
-            &GuardState::default(),
-            10,
-        );
-        assert!(out.warn);
-        assert_eq!(out.kill, Some(id(1)));
-        assert!(!out.next.warn_armed);
-        assert_eq!(out.next.last_kill_at, Some(at(10)));
     }
 }
