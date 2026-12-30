@@ -1,6 +1,7 @@
 //! Agent lifecycle, live sessions and permission policy.
 
 mod activity;
+mod chunk_burst;
 mod delivery;
 mod drain;
 mod env_guard;
@@ -170,6 +171,7 @@ impl AgentService {
             questions: Arc::clone(&self.questions),
             liveness: Arc::clone(&self.liveness),
             turn: turn_time::TurnClock::new(),
+            chunks: chunk_burst::ChunkBurst::new(agent_id, self.deps.clone()),
         })
     }
 

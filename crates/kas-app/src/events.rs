@@ -283,6 +283,13 @@ pub enum AppEvent {
     },
     /// A notice for the user was raised. Never carries prompts, code, paths or secrets.
     NoticeRaised(crate::Notice),
+    /// Made by an [`EventStream`], never published: the reader fell behind the bus and
+    /// `missed` events were dropped before it saw them. Whatever it keeps from events may be
+    /// stale, so it reads that data again.
+    EventsMissed {
+        /// How many events were dropped.
+        missed: u64,
+    },
 }
 
 /// Synchronous fan-out bus for [`AppEvent`]s; `publish` must never block.
@@ -346,14 +353,14 @@ struct BroadcastEventStream {
 #[async_trait::async_trait]
 impl EventStream for BroadcastEventStream {
     async fn next(&mut self) -> Option<AppEvent> {
-        loop {
-            match self.rx.recv().await {
-                Ok(event) => return Some(event),
-                Err(broadcast::error::RecvError::Closed) => return None,
-                Err(broadcast::error::RecvError::Lagged(missed)) => {
-                    // The reader fell behind a burst; those events are gone for good.
-                    tracing::warn!(missed, "event stream lagged and skipped events");
-                }
+        match self.rx.recv().await {
+            Ok(event) => Some(event),
+            Err(broadcast::error::RecvError::Closed) => None,
+            Err(broadcast::error::RecvError::Lagged(missed)) => {
+                // The reader fell behind a burst; those events are gone for good. Tell it, so
+                // what it keeps from events can be read again.
+                tracing::warn!(missed, "event stream lagged and skipped events");
+                Some(AppEvent::EventsMissed { missed })
             }
         }
     }
