@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The "Update available on <device>" strip now agrees with the device card. It has an Update
+  button when the device can update, and says why when it cannot, with the command that
+  installs a release. Opening Devices checks each device for updates again when the last
+  check is older than six hours.
+- Agents that read another agent's output see whole messages instead of one line per streamed
+  word, and a session without token counts shows "unknown" instead of 0.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
