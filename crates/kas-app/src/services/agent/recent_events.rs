@@ -12,7 +12,7 @@ impl AgentService {
     /// thoughts) folded into one event that keeps the first chunk's `seq`.
     ///
     /// Stored chunks can be one word each, so the read widens until it holds `count` whole
-    /// events, or the start of the timeline, or [`MAX_SCAN`] stored events.
+    /// events, or the start of the timeline, or a fixed cap of stored events (`MAX_SCAN`).
     ///
     /// # Errors
     /// Returns [`crate::AppError::NotFound`] for a missing agent, or storage failures.
