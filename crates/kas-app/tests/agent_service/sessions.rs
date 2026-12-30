@@ -173,6 +173,58 @@ async fn low_memory_sleeps_idle_workers_and_notes_the_coordinator_once() {
     );
 }
 
+#[tokio::test]
+async fn low_memory_notes_come_at_most_once_per_quarter_hour() {
+    let s = sessions().await;
+    s.service
+        .set_policy(SessionPolicy {
+            coordinator_idle_minutes: 0,
+            ..SessionPolicy::default()
+        })
+        .await
+        .unwrap();
+    let lead = spawn_named(&s, "lead", AgentKind::Coordinator).await;
+    // A coordinator that works stays awake however long memory is short.
+    s.agents
+        .send_input(kas_app::ProjectScope::Owner, lead.id(), "work".into())
+        .await
+        .unwrap();
+    spawn_named(&s, "one", AgentKind::Worker).await;
+    s.clock.advance(Duration::from_secs(90));
+    s.monitor.set_load(FakeSystemMonitor::load_with_ram(92));
+    s.service.tick().await;
+    assert_eq!(memory_notes(&s).await, 1);
+
+    // Memory recovers and runs short again: agents sleep again, the coordinator is not told.
+    s.monitor.set_load(FakeSystemMonitor::load_with_ram(40));
+    s.service.tick().await;
+    let two = spawn_named(&s, "two", AgentKind::Worker).await;
+    s.clock.advance(Duration::from_secs(90));
+    s.monitor.set_load(FakeSystemMonitor::load_with_ram(92));
+    s.service.tick().await;
+    assert_eq!(status(&s, two.id()).await, AgentStatus::Asleep);
+    assert_eq!(memory_notes(&s).await, 1);
+
+    s.clock.advance(Duration::from_mins(15));
+    let three = spawn_named(&s, "three", AgentKind::Worker).await;
+    s.clock.advance(Duration::from_secs(90));
+    s.service.tick().await;
+    assert_eq!(status(&s, three.id()).await, AgentStatus::Asleep);
+    assert_eq!(memory_notes(&s).await, 2);
+}
+
+/// Memory notes the coordinator was sent, delivered or waiting.
+async fn memory_notes(s: &Sessions) -> usize {
+    s.fx.deps
+        .messages
+        .list_by_project(s.project.id(), 100)
+        .await
+        .unwrap()
+        .iter()
+        .filter(|message| message.subject() == "Memory")
+        .count()
+}
+
 fn fx_notes(s: &Sessions, to: AgentId) -> Vec<String> {
     s.fx.deliverer
         .recorded()

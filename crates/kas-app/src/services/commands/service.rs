@@ -6,9 +6,7 @@ use super::lane::{close_overrun, next_light};
 use super::log_tap::DigestTap;
 use super::notify::{deliver_kill_notify, deliver_result_notify};
 use super::queue::{next_admitted, publish_load, requeue_waiting};
-use super::service_helpers::{
-    load_run_agent, projects_with_running_heavy, sample_rss_outside_lock,
-};
+use super::service_helpers::{load_run_agent, sample_rss_outside_lock};
 use super::start_process::start_process;
 use super::state::State;
 use super::types::{CommandDeps, RunCommandRequest};
@@ -18,7 +16,6 @@ use kas_domain::{
     AgentKind, CommandId, CommandOrigin, CommandRun, CommandStatus, Killer, ProjectId,
     classify_command,
 };
-use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
@@ -87,7 +84,7 @@ impl CommandService {
                 .collect::<Vec<_>>()
         };
         let rss_updates = sample_rss_outside_lock(&processes);
-        let (warn, kill_id, warn_projects, ram_used) = {
+        let (kill_id, notice_projects, ram_used) = {
             let mut state = self.lock_state();
             for (id, bytes) in rss_updates {
                 let Some(run) = state.runs.get_mut(&id) else {
@@ -121,21 +118,13 @@ impl CommandService {
             );
             let heavy = state.running_heavy_for_guard();
             let outcome = guard_decision(&load, &state.limits, &heavy, &state.guard, now);
-            let warn_projects = if outcome.warn {
-                projects_with_running_heavy(&state)
-            } else {
-                HashSet::new()
-            };
+            let notice_projects = state.memory_notice_projects(now);
             state.guard = outcome.next;
-            (
-                outcome.warn,
-                outcome.kill,
-                warn_projects,
-                load.ram_used_percent,
-            )
+            (outcome.kill, notice_projects, load.ram_used_percent)
         };
-        if warn {
-            self.post_memory_warn_notes(&warn_projects, ram_used).await;
+        if !notice_projects.is_empty() {
+            self.post_memory_warn_notes(&notice_projects, ram_used)
+                .await;
         }
         if let Some(id) = kill_id {
             let reason = format!("memory at {ram_used} %: newest heavy command stopped");
@@ -149,7 +138,7 @@ impl CommandService {
         self.drain_queue().await;
     }
 
-    async fn post_memory_warn_notes(&self, projects: &HashSet<ProjectId>, ram_used: u8) {
+    async fn post_memory_warn_notes(&self, projects: &[ProjectId], ram_used: u8) {
         let body = format!("Memory at {ram_used} %: new heavy commands wait; avoid starting more.");
         for project in projects {
             let Ok(agents) = self.deps.agents.list_by_project(*project).await else {

@@ -23,6 +23,7 @@ mod mailbox_notifier;
 mod memory;
 mod merge_queue;
 mod model_catalog;
+mod notice_limit;
 mod notify;
 mod onboarding;
 mod overlap;

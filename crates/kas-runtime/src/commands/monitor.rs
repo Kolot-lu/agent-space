@@ -61,7 +61,7 @@ impl SystemMonitor for SysinfoMonitor {
         system.refresh_cpu_usage();
         let ram_total_bytes = system.total_memory();
         let ram_available_bytes = system.available_memory();
-        let ram_used_percent = percent_of(system.used_memory(), ram_total_bytes);
+        let ram_used_percent = used_percent(ram_total_bytes, ram_available_bytes);
         let swap_used_percent = percent_of(system.used_swap(), system.total_swap());
         let cpu_percent = clamp_percent(system.global_cpu_usage());
         SystemLoad {
@@ -73,6 +73,16 @@ impl SystemMonitor for SysinfoMonitor {
             sampled_at: OffsetDateTime::now_utc(),
         }
     }
+}
+
+/// Memory in real use as a percent of the total: what is not available to a new program.
+///
+/// `sysinfo`'s own "used" figure counts cache and other memory the system hands back on
+/// demand as used on macOS, so a busy but healthy machine reads as nearly full. Taking the
+/// total minus the available memory gives what the system itself reports as free (the
+/// `memory_pressure` figure on macOS, `MemAvailable` on Linux).
+fn used_percent(total: u64, available: u64) -> u8 {
+    percent_of(total.saturating_sub(available), total)
 }
 
 fn percent_of(used: u64, total: u64) -> u8 {
@@ -98,5 +108,41 @@ fn clamp_percent(value: f32) -> u8 {
     )]
     {
         value as u8
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GIB: u64 = 1 << 30;
+
+    #[test]
+    fn memory_the_system_can_hand_back_is_not_counted_as_used() {
+        // 16 GiB machine with 9 GiB available (free, cache, inactive): 7 GiB, 43 %, in use,
+        // however much `used_memory` reports.
+        assert_eq!(used_percent(16 * GIB, 9 * GIB), 43);
+    }
+
+    #[test]
+    fn edges_of_the_formula() {
+        assert_eq!(used_percent(0, 0), 0);
+        assert_eq!(used_percent(16 * GIB, 16 * GIB), 0);
+        assert_eq!(used_percent(16 * GIB, 0), 100);
+        // A sample can report more available than total for a moment.
+        assert_eq!(used_percent(16 * GIB, 17 * GIB), 0);
+    }
+
+    #[test]
+    fn a_real_sample_agrees_with_its_own_available_memory() {
+        let load = SysinfoMonitor::new().expect("monitor").sample();
+        let available = load.available_ram_percent();
+        // Both are rounded down, so they add up to 99 or 100.
+        let sum = u16::from(load.ram_used_percent) + u16::from(available);
+        assert!(
+            (99..=100).contains(&sum),
+            "used {} available {available}",
+            load.ram_used_percent
+        );
     }
 }

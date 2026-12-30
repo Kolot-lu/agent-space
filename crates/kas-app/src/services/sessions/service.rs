@@ -5,6 +5,7 @@ use super::decision::{Candidate, sleep_decision};
 use crate::ports::{
     LiveCap, SessionPolicy, SessionSlotsView, SettingsRepo, SystemLoad, SystemMonitor,
 };
+use crate::services::notice_limit::NoticeLimit;
 use crate::services::resources::{ResourceGovernor, auto_live_cap};
 use crate::services::{AgentService, MailboxService, lock};
 use crate::{AppEvent, AppResult, Deps, ProjectScope};
@@ -41,8 +42,8 @@ struct State {
     policy: SessionPolicy,
     /// Workers whose task was approved: they sleep after the grace once idle.
     task_done: HashSet<AgentId>,
-    /// A low-memory note went out for the current crossing.
-    low_memory_noted: bool,
+    /// When each project last heard that agents were put to sleep for memory.
+    memory_notices: NoticeLimit,
 }
 
 impl SessionService {
@@ -197,9 +198,8 @@ impl SessionService {
                 Err(err) => tracing::warn!(agent_id = %id, %err, "could not put agent to sleep"),
             }
         }
-        match low {
-            Some(used) => self.note_low_memory(&slept, used).await,
-            None => lock(&self.state).low_memory_noted = false,
+        if let Some(used) = low {
+            self.note_low_memory(&slept, used).await;
         }
         self.ports.agents.pump_queue().await;
     }
@@ -238,20 +238,26 @@ impl SessionService {
         out
     }
 
-    /// One note per crossing to the awake coordinator of each project that lost agents.
+    /// A note to the awake coordinator of each project that lost agents, at most once per
+    /// quarter hour for a project.
     async fn note_low_memory(&self, slept: &[AgentId], used: u8) {
-        if slept.is_empty() || lock(&self.state).low_memory_noted {
+        if slept.is_empty() {
             return;
         }
-        lock(&self.state).low_memory_noted = true;
         let mut per_project: BTreeMap<ProjectId, usize> = BTreeMap::new();
         for id in slept {
             if let Ok(Some(agent)) = self.ports.deps.agents.get(*id).await {
                 *per_project.entry(agent.project_id()).or_default() += 1;
             }
         }
+        let now = self.ports.deps.clock.now();
         for (project, count) in per_project {
-            self.note_coordinator(project, count, used).await;
+            if lock(&self.state)
+                .memory_notices
+                .allow_memory_notice(project, now)
+            {
+                self.note_coordinator(project, count, used).await;
+            }
         }
     }
 

@@ -1,8 +1,8 @@
 //! Memory-guard tick behaviour: warn notes, Auto kill, cool-down, persistence.
 
 use super::support::{
-    await_deliveries, await_status, fixture, fixture_with_limits, long_script, run_heavy,
-    seed_coordinator, seed_idle_agent,
+    await_deliveries, await_status, fixture, fixture_with_limits, long_script, low_ram_load,
+    run_heavy, seed_coordinator, seed_idle_agent,
 };
 use kas_app::testing::FakeSystemMonitor;
 use kas_app::{AppError, CommandLimits, MemoryPolicy, ProjectScope, SettingsRepo};
@@ -30,24 +30,21 @@ async fn start_two_heavy(
 }
 
 #[tokio::test]
-async fn auto_warns_once_and_kills_newest_with_cooldown() {
+async fn auto_kills_newest_with_cooldown() {
     let fx = fixture_with_limits(CommandLimits {
         memory_policy: MemoryPolicy::Auto,
         ..CommandLimits::default()
     })
     .await;
-    let coord = seed_coordinator(&fx).await;
+    let _coord = seed_coordinator(&fx).await;
     let (older, newer) = start_two_heavy(&fx).await;
-    fx.monitor.set_load(FakeSystemMonitor::load_with_ram(80));
-    fx.service.tick().await;
-    assert_eq!(fx.deliverer.recorded().len(), 0);
     fx.monitor.set_load(FakeSystemMonitor::load_with_ram(88));
     fx.service.tick().await;
-    await_deliveries(&fx, 1).await;
-    let notes = fx.deliverer.recorded();
-    assert_eq!(notes.len(), 1);
-    assert_eq!(notes[0].0, coord.id());
-    assert!(notes[0].1.contains("Memory at 88 %"));
+    assert_eq!(fx.deliverer.recorded().len(), 0, "nothing waits: no note");
+    assert!(matches!(
+        fx.service.get(ProjectScope::Owner, newer).unwrap().status(),
+        CommandStatus::Running { .. }
+    ));
     fx.monitor.set_load(FakeSystemMonitor::load_with_ram(96));
     fx.service.tick().await;
     let killed = await_status(&fx.service, newer, |s| {
@@ -68,10 +65,8 @@ async fn auto_warns_once_and_kills_newest_with_cooldown() {
             ..
         } if reason.contains("memory at 96 %")
     ));
-    let after_first_kill = fx.deliverer.recorded().len();
     fx.monitor.set_load(FakeSystemMonitor::load_with_ram(96));
     fx.service.tick().await;
-    assert_eq!(fx.deliverer.recorded().len(), after_first_kill);
     assert!(matches!(
         fx.service.get(ProjectScope::Owner, older).unwrap().status(),
         CommandStatus::Running { .. }
@@ -155,4 +150,60 @@ async fn limits_persist_and_invalid_rejected() {
         .await
         .unwrap_err();
     assert!(matches!(err, AppError::Validation(_)));
+}
+
+/// A heavy command that waits for memory, with a coordinator to tell.
+async fn waiting_for_memory() -> (super::support::Fixture, kas_domain::AgentId) {
+    let fx = fixture().await;
+    let coord = seed_coordinator(&fx).await;
+    fx.monitor.set_load(low_ram_load());
+    fx.runner.push_script(long_script(21));
+    let run = run_heavy(&fx, None, WaitMode::Detached).await;
+    assert!(matches!(run.status(), CommandStatus::Queued { .. }));
+    (fx, coord.id())
+}
+
+#[tokio::test]
+async fn a_command_waiting_for_memory_is_told_once_per_quarter_hour() {
+    let (fx, coord) = waiting_for_memory().await;
+
+    fx.service.tick().await;
+    await_deliveries(&fx, 1).await;
+    let notes = fx.deliverer.recorded();
+    assert_eq!(notes[0].0, coord);
+    assert!(notes[0].1.contains("Memory at 90 %"), "{notes:?}");
+
+    for _ in 0..3 {
+        fx.clock.advance(Duration::from_mins(4));
+        fx.service.tick().await;
+    }
+    assert_eq!(
+        fx.deliverer.recorded().len(),
+        1,
+        "no repeat within 15 minutes"
+    );
+
+    // Memory moves around while the command still waits: still the same notice.
+    fx.monitor.set_load(FakeSystemMonitor::load_with_ram(86));
+    fx.service.tick().await;
+    fx.monitor.set_load(low_ram_load());
+    fx.service.tick().await;
+    assert_eq!(fx.deliverer.recorded().len(), 1);
+
+    fx.clock.advance(Duration::from_mins(4));
+    fx.service.tick().await;
+    await_deliveries(&fx, 2).await;
+}
+
+#[tokio::test]
+async fn high_memory_with_nothing_waiting_sends_no_note() {
+    let fx = fixture().await;
+    let _coord = seed_coordinator(&fx).await;
+    fx.monitor.set_load(low_ram_load());
+
+    fx.service.tick().await;
+    fx.clock.advance(Duration::from_mins(20));
+    fx.service.tick().await;
+
+    assert_eq!(fx.deliverer.recorded().len(), 0);
 }
