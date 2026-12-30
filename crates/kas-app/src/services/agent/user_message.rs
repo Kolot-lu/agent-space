@@ -1,7 +1,7 @@
 //! Records human user messages on an agent's timeline.
 
 use super::AgentService;
-use crate::{AppEvent, AppResult};
+use crate::AppResult;
 use kas_domain::{AgentEvent, AgentEventKind, AgentId, AttachmentId};
 
 impl AgentService {
@@ -17,22 +17,13 @@ impl AgentService {
         text: &str,
         attachments: Vec<AttachmentId>,
     ) -> AppResult<AgentEvent> {
-        let at = self.deps.clock.now();
-        let event = self
-            .deps
-            .event_log
-            .append(
-                agent,
-                at,
-                AgentEventKind::UserMessage {
-                    text: text.to_owned(),
-                    attachments,
-                },
-            )
-            .await?;
-        self.deps.bus.publish(AppEvent::AgentEventAppended {
-            event: event.clone(),
-        });
-        Ok(event)
+        self.record_event(
+            agent,
+            AgentEventKind::UserMessage {
+                text: text.to_owned(),
+                attachments,
+            },
+        )
+        .await
     }
 }

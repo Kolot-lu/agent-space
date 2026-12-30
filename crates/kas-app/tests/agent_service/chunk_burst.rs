@@ -118,3 +118,74 @@ async fn another_event_sends_the_waiting_text_first() {
         "{joined}"
     );
 }
+
+/// The timeline as short words, text and the event under test only.
+async fn order(fx: &Fixture, agent: AgentId) -> String {
+    timeline(fx, agent)
+        .await
+        .into_iter()
+        .filter_map(|kind| match kind {
+            AgentEventKind::AssistantText { text } => Some(format!("text:{text}")),
+            AgentEventKind::UserMessage { text, .. } => Some(format!("user:{text}")),
+            AgentEventKind::SessionClosed { .. } => Some("closed".into()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+#[tokio::test]
+async fn a_message_recorded_while_text_waits_comes_after_that_text() {
+    let fx = fixture();
+    let (_git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
+    let agent = agent.id();
+    let session = fx.connector.session(agent).unwrap();
+    for text in ["one ", "two"] {
+        session
+            .emit(AgentEventKind::AssistantText { text: text.into() })
+            .await;
+    }
+
+    service.record_user_message(agent, "later").await.unwrap();
+
+    let order = order(&fx, agent).await;
+    assert!(
+        order.ends_with("text:one |text:two|user:later")
+            || order.ends_with("text:one two|user:later"),
+        "{order}"
+    );
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert!(
+        order.ends_with("user:later") && self::order(&fx, agent).await == order,
+        "nothing lands after the message"
+    );
+}
+
+#[tokio::test]
+async fn a_session_closed_while_text_waits_comes_after_that_text() {
+    let fx = fixture();
+    let (_git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
+    let agent = agent.id();
+    let session = fx.connector.session(agent).unwrap();
+    // Only an idle agent can sleep: its turn ends, and a late chunk is still waiting.
+    session.emit_turn_finished().await;
+    for text in ["one ", "two"] {
+        session
+            .emit(AgentEventKind::AssistantText { text: text.into() })
+            .await;
+    }
+
+    service.sleep(ProjectScope::Owner, agent).await.unwrap();
+
+    let order = order(&fx, agent).await;
+    assert!(
+        order.ends_with("text:one |text:two|closed") || order.ends_with("text:one two|closed"),
+        "{order}"
+    );
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert_eq!(
+        self::order(&fx, agent).await,
+        order,
+        "nothing lands after the close"
+    );
+}
