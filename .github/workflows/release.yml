@@ -228,6 +228,12 @@ jobs:
             --out release
           ls -l release/latest.json release/latest.json.sig
 
+      # The installed app refuses a manifest its publicKey does not verify, so a wrong
+      # KAS_APP_UPDATE_KEY would only show at the first app update. Check it here, as the app does.
+      - name: Check the manifest signature against the app's public key
+        if: github.ref_type == 'tag'
+        run: scripts/verify-app-manifest.sh release/latest.json release/latest.json.sig app/nsh.json
+
       # Manual runs end here: this bundle is the result. A tag run hands it to the draft job.
       - name: Upload the merged files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
