@@ -117,11 +117,11 @@ pub use services::{
     StorageService, TaskBrief, TaskCheckpoints, TaskPlanInput, TaskReview, TaskService,
     TaskTimeline, TimelineEntry, TimelineLane, TimelineRef, TimelineService, TokioDelay,
     ToolingService, TransportView, UnpackedAttachment, UpgradeStep, UsageService, UsageSummary,
-    UserQuestion, admit, append_prompt_fallback, background_gate, build_agent_graph, derive_budget,
-    derived_limits, detect_profile, download_adapter, event_tokens, format_human_size,
-    guard_decision, list_catalog, next_wait, parse_mcp_json, project_skills_root, resolve_model,
-    resolve_zone, result_prompt, rule_issue_line, run_chain, steps_for, subject_repeats_body,
-    upgrade_row,
+    UserQuestion, WAITING_REPLY_CONTEXT, admit, append_prompt_fallback, background_gate,
+    build_agent_graph, derive_budget, derived_limits, detect_profile, download_adapter,
+    event_tokens, format_human_size, guard_decision, list_catalog, next_wait, parse_mcp_json,
+    project_skills_root, resolve_model, resolve_zone, result_prompt, rule_issue_line, run_chain,
+    steps_for, subject_repeats_body, upgrade_row,
 };
 pub use services::{
     AgentRootsFromAgents, CHUNK_BYTES, DEFAULT_SIZE, DEFAULT_WAIT_MS, DownloadChunk, DownloadInfo,

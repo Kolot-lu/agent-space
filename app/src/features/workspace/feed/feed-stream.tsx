@@ -19,6 +19,7 @@ import { createActivityLightbox } from "../activity-lightbox";
 import { ActivityRow } from "../activity-row";
 import { createAgentTranscript, toggleExpandedId } from "../agent-transcript";
 import { visibleTranscriptItems, type TranscriptItem } from "../transcript";
+import { replyIsWaiting } from "../waiting-reply";
 import { FeedEntryRow } from "./feed-entry-row";
 import { interleaveByTime, sortFeedByTime, type StreamRow } from "./feed-helpers";
 
@@ -44,6 +45,8 @@ export type FeedStreamProps = {
   readonly onLoadOlder: () => void;
   readonly onOpenTask?: (taskId: TaskId) => void;
   readonly onOpenQuestion?: (questionId: string) => void;
+  /** Texts of the open questions made from coordinator replies; their reply gets a mark. */
+  readonly waitingReplies?: readonly string[];
 };
 
 /**
@@ -144,6 +147,9 @@ export function FeedStream(props: FeedStreamProps) {
                       }
                       attachmentCache={attachmentCache}
                       onOpenImage={lightbox.open}
+                      isWaiting={(reply) =>
+                        replyIsWaiting(reply, props.waitingReplies ?? [])
+                      }
                     />
                   </If>
                   <If when={kind() === "feed"}>

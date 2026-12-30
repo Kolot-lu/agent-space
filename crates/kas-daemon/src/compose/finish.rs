@@ -216,6 +216,26 @@ pub(super) fn assemble_services(
     })
 }
 
+/// Builds [`kas_app::QuestionService`] and lets agents file a coordinator's closing question
+/// with it.
+pub(super) fn build_questions(
+    store: &Store,
+    host: &Host,
+    graph: &RuntimeGraph,
+    ready: &AfterRecovery,
+) -> Arc<kas_app::QuestionService> {
+    let questions = kas_app::QuestionService::new(
+        host.deps.clone(),
+        Arc::new(store.questions()),
+        super::redaction::feed(store, &host.deps),
+        Arc::clone(&graph.mailbox),
+        Arc::clone(&ready.memory_stack.memory),
+        Arc::clone(&ready.memory_stack.rules),
+    );
+    graph.agents.bind_questions(&questions);
+    questions
+}
+
 /// Builds [`SecretsService`] once for coordinator delete, `/ui` and `/mcp`.
 pub(super) fn build_secrets(
     store: &Store,

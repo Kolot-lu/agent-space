@@ -32,6 +32,7 @@ mod tooling_launch;
 mod turn_time;
 mod update;
 mod user_message;
+mod waiting_reply;
 mod wake;
 mod working_copy;
 mod workspace_ops;
@@ -78,6 +79,7 @@ pub struct AgentService {
     slots: Mutex<slots::Slots>,
     preview: Mutex<Option<Weak<crate::services::PreviewService>>>,
     commands: Mutex<Option<Weak<crate::services::CommandService>>>,
+    questions: Arc<Mutex<Option<Weak<crate::services::QuestionService>>>>,
 }
 
 impl AgentService {
@@ -104,6 +106,7 @@ impl AgentService {
             slots: Mutex::new(slots::Slots::default()),
             preview: Mutex::new(None),
             commands: Mutex::new(None),
+            questions: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -164,6 +167,7 @@ impl AgentService {
             reports: self.reports(),
             usage: self.usage(),
             context: Arc::clone(&self.context),
+            questions: Arc::clone(&self.questions),
             liveness: Arc::clone(&self.liveness),
             turn: turn_time::TurnClock::new(),
         })

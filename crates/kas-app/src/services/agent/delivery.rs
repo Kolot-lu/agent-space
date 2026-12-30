@@ -26,6 +26,7 @@ pub(super) struct AgentEventSink {
     pub(super) reports: Option<Arc<crate::ReportService>>,
     pub(super) usage: Option<Arc<crate::UsageService>>,
     pub(super) context: Arc<Mutex<Option<Arc<crate::ContextService>>>>,
+    pub(super) questions: Arc<Mutex<Option<Weak<crate::QuestionService>>>>,
     pub(super) liveness: Arc<super::liveness::Liveness>,
     pub(super) turn: TurnClock,
 }
@@ -61,6 +62,9 @@ impl EventSink for AgentEventSink {
                     add_assignee_active_time(&self.deps, self.agent_id, active).await;
                 }
                 self.end_turn(cancelled).await;
+                if !cancelled {
+                    self.after_coordinator_turn();
+                }
                 // Input that waits for the end of this turn goes on now.
                 self.liveness.turn_ended(self.agent_id);
             }

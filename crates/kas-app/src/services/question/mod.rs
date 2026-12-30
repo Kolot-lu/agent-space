@@ -12,12 +12,14 @@ mod related;
 mod save_as;
 mod types;
 mod wait;
+mod waiting_reply;
 mod withdraw;
 
 pub use policy::QuestionPolicy;
 pub use types::{
     AnswerOutcome, AskResult, AskUserOutcome, AskedUser, OpenQuestion, SaveAs, UserQuestion,
 };
+pub use waiting_reply::{WAITING_REPLY_CONTEXT, final_question};
 
 use crate::ports::{FeedRepo, QuestionRepo};
 use crate::services::{MailboxService, MemoryService, RulesService};

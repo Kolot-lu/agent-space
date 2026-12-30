@@ -1,4 +1,5 @@
 import { View } from "nsh";
+import { Badge } from "../../ui";
 import type { AttachmentCache } from "../../api";
 import type { AttachmentDto } from "../../generated";
 import {
@@ -25,6 +26,8 @@ export type ActivityRowProps = {
   readonly providerName?: string;
   readonly attachmentCache?: AttachmentCache;
   readonly onOpenImage?: (item: AttachmentDto, src: string, at: number) => void;
+  /** Whether a finished reply still waits for the user's answer (marked under the reply). */
+  readonly isWaiting?: (reply: string) => boolean;
 };
 
 /**
@@ -59,6 +62,22 @@ export function ActivityRow(props: ActivityRowProps) {
             return item.type === "message" ? item.streaming : false;
           }}
         />
+        <If
+          when={(() => {
+            const item = props.item();
+            return (
+              item.type === "message" &&
+              !item.streaming &&
+              props.isWaiting?.(item.text) === true
+            );
+          })()}
+        >
+          <Badge
+            testID={`activity-waiting-${props.item().id}`}
+            status="waiting"
+            label="Waiting for your answer"
+          />
+        </If>
       </If>
       <If when={props.item().type === "thought"}>
         <ActivityThoughtRow item={props.item} />

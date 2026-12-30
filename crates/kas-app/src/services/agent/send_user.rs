@@ -27,6 +27,9 @@ impl AgentService {
         attachments: Vec<AttachmentId>,
     ) -> AppResult<PromptDelivery> {
         let agent = self.load_scoped_agent(scope, id).await?;
+        if agent.kind() == kas_domain::AgentKind::Coordinator {
+            self.user_replied_to(id).await;
+        }
         self.load_prompt_attachments(agent.project_id(), &attachments)
             .await?;
         let incoming = Incoming {

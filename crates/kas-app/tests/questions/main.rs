@@ -6,6 +6,7 @@ mod restart;
 mod scope;
 mod support;
 mod user;
+mod waiting_reply;
 
 use kas_app::{AskResult, FeedRepo, ProjectScope, SaveAs};
 use kas_domain::{

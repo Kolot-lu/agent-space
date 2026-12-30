@@ -125,7 +125,7 @@ pub use provider_setup::{
 };
 pub use question::{
     AnswerOutcome, AskResult, AskUserOutcome, AskedUser, OpenQuestion, QuestionPolicy,
-    QuestionService, SaveAs, UserQuestion,
+    QuestionService, SaveAs, UserQuestion, WAITING_REPLY_CONTEXT, final_question,
 };
 pub use remote::{
     Challenge, CreatedCode, DeviceSession, PairAccepted, PairError, RemoteAccessService,
