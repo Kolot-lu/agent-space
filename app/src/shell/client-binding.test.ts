@@ -1,9 +1,14 @@
 import { expect, test } from "nsh/test";
 import { signal } from "nsh";
 import type { ProjectIconCache } from "../api";
-import { sampleRun, sampleSnapshot, createCommandsStore } from "../features/commands";
+import {
+  sampleRun,
+  sampleSnapshot,
+  createCommandsStore,
+  type CommandsStore,
+} from "../features/commands";
 import { createGitSetupStore, createProviderSetupStore } from "../features/providers";
-import { createSessionsStore } from "../features/sessions";
+import { createSessionsStore, type SessionsStore } from "../features/sessions";
 import type { CommandOutput, Command } from "../generated";
 import { createAccountUsageSession } from "./account-usage-session";
 import { createClientBinding } from "./client-binding";
@@ -11,6 +16,21 @@ import { createDeviceIconCaches } from "./device-icon-caches";
 import { createFakeDevice } from "./devices/fake-device";
 import { createLimitsSession } from "./limits-session";
 import { createUsageSession } from "./usage-session";
+
+function bindingFor(commands: CommandsStore, sessions: SessionsStore) {
+  return createClientBinding({
+    iconCache: signal<ProjectIconCache | null>(null),
+    icons: createDeviceIconCaches({ deviceOf: () => "vps", clientOf: () => null }),
+    providerSetup: createProviderSetupStore(),
+    gitSetup: createGitSetupStore(),
+    commands,
+    sessions,
+    limits: createLimitsSession(),
+    accountUsage: createAccountUsageSession(),
+    usage: createUsageSession(),
+    onEvent: () => undefined,
+  });
+}
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -38,18 +58,7 @@ test("another device shows none of the last one's figures until it answers", asy
 
   const commands = createCommandsStore();
   const sessions = createSessionsStore();
-  const binding = createClientBinding({
-    iconCache: signal<ProjectIconCache | null>(null),
-    icons: createDeviceIconCaches({ deviceOf: () => "vps", clientOf: () => null }),
-    providerSetup: createProviderSetupStore(),
-    gitSetup: createGitSetupStore(),
-    commands,
-    sessions,
-    limits: createLimitsSession(),
-    accountUsage: createAccountUsageSession(),
-    usage: createUsageSession(),
-    onEvent: () => undefined,
-  });
+  const binding = bindingFor(commands, sessions);
   binding.bind(local.client);
   await pause();
   expect(commands.load()?.ram_used_percent).toBe(62);
@@ -89,18 +98,7 @@ test("a resync event reads every figure kept from events again", async () => {
   device.welcome();
   await pause();
   const commands = createCommandsStore();
-  const binding = createClientBinding({
-    iconCache: signal<ProjectIconCache | null>(null),
-    icons: createDeviceIconCaches({ deviceOf: () => "vps", clientOf: () => null }),
-    providerSetup: createProviderSetupStore(),
-    gitSetup: createGitSetupStore(),
-    commands,
-    sessions: createSessionsStore(),
-    limits: createLimitsSession(),
-    accountUsage: createAccountUsageSession(),
-    usage: createUsageSession(),
-    onEvent: () => undefined,
-  });
+  const binding = bindingFor(commands, createSessionsStore());
   binding.bind(device.client);
   await pause();
   expect(commands.groups().running.map((run) => run.id)).toEqual(["r1"]);

@@ -1,7 +1,7 @@
 //! The coordinator asks the user: one call is one group, one notice and one mail.
 
-use crate::support::{Fx, filed_id, fx};
-use kas_app::{AppError, AppEvent, AskResult, AskedUser, EventStream, ProjectScope, UserQuestion};
+use crate::support::{Fx, filed_id, fx, notices, stop_agent};
+use kas_app::{AppError, AppEvent, AskResult, AskedUser, ProjectScope, UserQuestion};
 use kas_domain::{
     AgentCommand, AgentId, AnswerSource, Message, MessageKind, Question, QuestionId,
     QuestionOption, QuestionStatus, RoleName, Sender, Task, TaskCommand, TaskId, TaskSpec,
@@ -60,18 +60,6 @@ async fn answers(fx: &Fx, agent: AgentId) -> Vec<Message> {
 
 async fn get(fx: &Fx, id: QuestionId) -> Question {
     fx.service.get(ProjectScope::Owner, id).await.expect("get")
-}
-
-/// Counts of the notices published since the last call.
-async fn notices(events: &mut Box<dyn EventStream>) -> Vec<u32> {
-    let mut counts = Vec::new();
-    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(20), events.next()).await
-    {
-        if let AppEvent::QuestionsForUser { count, .. } = event {
-            counts.push(count);
-        }
-    }
-    counts
 }
 
 #[tokio::test]
@@ -319,16 +307,7 @@ async fn a_stopped_agent_leaves_what_waits_for_the_user() {
             .await
             .expect("ask"),
     );
-    let mut agent = fx
-        .deps
-        .agents
-        .get(fx.worker)
-        .await
-        .expect("get")
-        .expect("agent");
-    agent.apply(AgentCommand::Stop).expect("stop");
-    fx.deps.agents.save(&agent).await.expect("save");
-    fx.deps.bus.publish(AppEvent::AgentSaved { agent });
+    stop_agent(&fx, fx.worker).await;
     closed(&fx, open).await;
     assert_eq!(get(&fx, id).await.status(), QuestionStatus::Escalated);
 }
