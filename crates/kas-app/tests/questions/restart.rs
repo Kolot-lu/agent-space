@@ -1,29 +1,18 @@
 //! Answers that a restart left unsent are sent by the next daemon.
 
-use crate::support::fx;
-use kas_domain::{AnswerSource, MessageKind, NewQuestion, Question, QuestionAnswer, QuestionId};
+use crate::support::{fx, save_answered};
+use kas_domain::{MessageKind, QuestionId};
 use std::time::Duration;
 
 #[tokio::test]
 async fn an_answer_saved_but_not_mailed_is_mailed_on_start() {
     let fx = fx().await;
-    let at = fx.deps.clock.now();
-    let mut question = Question::new(
+    save_answered(
+        &fx,
         QuestionId::from_uuid(fx.deps.ids.next_uuid()),
-        NewQuestion {
-            project: fx.project,
-            task: None,
-            asker: fx.coordinator,
-            text: "Left over".into(),
-            context: None,
-            blocking: false,
-        },
-        at,
+        fx.coordinator,
     )
-    .expect("question");
-    let answer = QuestionAnswer::new("yes".into(), AnswerSource::User, at).expect("answer");
-    question.answer(answer, at).expect("answered");
-    fx.questions.save(&question).await.expect("save");
+    .await;
 
     let _restarted = fx.restart();
     for _ in 0..50 {
@@ -49,22 +38,7 @@ async fn an_answer_owed_to_a_removed_agent_counts_as_delivered() {
     let fx = fx().await;
     let at = fx.deps.clock.now();
     let id = QuestionId::from_uuid(fx.deps.ids.next_uuid());
-    let mut question = Question::new(
-        id,
-        NewQuestion {
-            project: fx.project,
-            task: None,
-            asker: fx.worker,
-            text: "Left over".into(),
-            context: None,
-            blocking: false,
-        },
-        at,
-    )
-    .expect("question");
-    let answer = QuestionAnswer::new("yes".into(), AnswerSource::User, at).expect("answer");
-    question.answer(answer, at).expect("answered");
-    fx.questions.save(&question).await.expect("save");
+    save_answered(&fx, id, fx.worker).await;
     let agents = &fx.deps.agents;
     let mut worker = agents.get(fx.worker).await.expect("get").expect("agent");
     worker.remove(at).expect("remove");

@@ -1,7 +1,7 @@
 //! A coordinator reply that ends with a question reaches "Needs you" without `ask_user`.
 
-use crate::support::{Fx, fx};
-use kas_app::{AppEvent, Clock, EventStream, ProjectScope, UserQuestion, WAITING_REPLY_CONTEXT};
+use crate::support::{Fx, fx, notices};
+use kas_app::{Clock, ProjectScope, UserQuestion, WAITING_REPLY_CONTEXT};
 use kas_domain::{MessageKind, Question, QuestionStatus};
 use std::time::Duration;
 
@@ -11,15 +11,17 @@ async fn open_items(fx: &Fx) -> Vec<Question> {
     fx.service.list(fx.project, true, 20).await.expect("list")
 }
 
-async fn notices(events: &mut Box<dyn EventStream>) -> Vec<u32> {
-    let mut counts = Vec::new();
-    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(20), events.next()).await
-    {
-        if let AppEvent::QuestionsForUser { count, .. } = event {
-            counts.push(count);
-        }
-    }
-    counts
+async fn ask_which_branch(fx: &Fx) {
+    fx.service
+        .ask_user(
+            fx.coordinator,
+            vec![UserQuestion {
+                text: "Which branch?".into(),
+                ..UserQuestion::default()
+            }],
+        )
+        .await
+        .expect("ask_user");
 }
 
 /// The turn ended; it began just now, so nothing asked before counts as asked in it.
@@ -53,16 +55,7 @@ async fn a_question_asked_in_the_turn_adds_no_second_item() {
     let fx = fx().await;
     let started = fx.clock.now();
     fx.clock.advance(Duration::from_secs(5));
-    fx.service
-        .ask_user(
-            fx.coordinator,
-            vec![UserQuestion {
-                text: "Which branch?".into(),
-                ..UserQuestion::default()
-            }],
-        )
-        .await
-        .expect("ask_user");
+    ask_which_branch(&fx).await;
     turn_ended_since(&fx, ENDS_WITH_QUESTION, started).await;
     let items = open_items(&fx).await;
     assert_eq!(items.len(), 1);
@@ -72,16 +65,7 @@ async fn a_question_asked_in_the_turn_adds_no_second_item() {
 #[tokio::test]
 async fn a_question_from_an_earlier_turn_does_not_hide_this_one() {
     let fx = fx().await;
-    fx.service
-        .ask_user(
-            fx.coordinator,
-            vec![UserQuestion {
-                text: "Which branch?".into(),
-                ..UserQuestion::default()
-            }],
-        )
-        .await
-        .expect("ask_user");
+    ask_which_branch(&fx).await;
     fx.clock.advance(Duration::from_secs(5));
     turn_ended(&fx, ENDS_WITH_QUESTION).await;
     assert_eq!(open_items(&fx).await.len(), 2);

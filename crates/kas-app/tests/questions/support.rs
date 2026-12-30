@@ -10,7 +10,10 @@ use kas_app::{
     BroadcastEventBus, Clock, Deps, EventBus, MailboxService, ProjectService, QuestionPolicy,
     QuestionService,
 };
-use kas_domain::{AgentId, AgentKind, Message, MessageKind, ProjectId};
+use kas_domain::{
+    AgentCommand, AgentId, AgentKind, AnswerSource, Message, MessageKind, NewQuestion, ProjectId,
+    Question, QuestionAnswer, QuestionId,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -129,4 +132,51 @@ pub(crate) fn filed_id(result: kas_app::AskResult) -> kas_domain::QuestionId {
         kas_app::AskResult::Filed { id, .. } => id,
         other => panic!("expected filed, got {other:?}"),
     }
+}
+
+/// Counts of the notices published since the last call.
+pub(crate) async fn notices(events: &mut Box<dyn kas_app::EventStream>) -> Vec<u32> {
+    let mut counts = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(20), events.next()).await
+    {
+        if let kas_app::AppEvent::QuestionsForUser { count, .. } = event {
+            counts.push(count);
+        }
+    }
+    counts
+}
+
+/// Saves a question of `asker` that the user has answered but nobody was told about yet.
+pub(crate) async fn save_answered(fx: &Fx, id: QuestionId, asker: AgentId) {
+    let at = fx.deps.clock.now();
+    let mut question = Question::new(
+        id,
+        NewQuestion {
+            project: fx.project,
+            task: None,
+            asker,
+            text: "Left over".into(),
+            context: None,
+            blocking: false,
+        },
+        at,
+    )
+    .expect("question");
+    let answer = QuestionAnswer::new("yes".into(), AnswerSource::User, at).expect("answer");
+    question.answer(answer, at).expect("answered");
+    fx.questions.save(&question).await.expect("save");
+}
+
+/// Stops `agent` and announces it, as the agent service does.
+pub(crate) async fn stop_agent(fx: &Fx, agent: AgentId) {
+    let mut agent = fx
+        .deps
+        .agents
+        .get(agent)
+        .await
+        .expect("get")
+        .expect("agent");
+    agent.apply(AgentCommand::Stop).expect("stop");
+    fx.deps.agents.save(&agent).await.expect("save");
+    fx.deps.bus.publish(kas_app::AppEvent::AgentSaved { agent });
 }

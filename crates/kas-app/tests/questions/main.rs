@@ -10,11 +10,11 @@ mod waiting_reply;
 
 use kas_app::{AskResult, FeedRepo, ProjectScope, SaveAs};
 use kas_domain::{
-    AgentCommand, AnswerSource, FeedKind, MemoryKind, MessageKind, NewRecord, QuestionStatus,
-    RecordStatus, RuleScope, RuleSource, Sender,
+    AnswerSource, FeedKind, MemoryKind, MessageKind, NewRecord, QuestionStatus, RecordStatus,
+    RuleScope, RuleSource, Sender,
 };
 use std::time::Duration;
-use support::{filed_id, fx, inbox_kinds};
+use support::{filed_id, fx, inbox_kinds, stop_agent};
 
 #[tokio::test]
 async fn previous_answer_returns_at_once_without_coordinator_mail() {
@@ -356,16 +356,7 @@ async fn asker_stop_cancels_open_questions() {
             .await
             .expect("ask"),
     );
-    let mut agent = fx
-        .deps
-        .agents
-        .get(fx.worker)
-        .await
-        .expect("get")
-        .expect("agent");
-    agent.apply(AgentCommand::Stop).expect("stop");
-    fx.deps.agents.save(&agent).await.expect("save");
-    fx.deps.bus.publish(kas_app::AppEvent::AgentSaved { agent });
+    stop_agent(&fx, fx.worker).await;
     for _ in 0..50 {
         if fx
             .service
