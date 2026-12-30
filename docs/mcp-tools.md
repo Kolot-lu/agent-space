@@ -1528,7 +1528,7 @@ Take a PNG screenshot of a web server an agent started (port from list_preview_s
 
 Roles: coordinator.
 
-List the TCP servers an agent's processes are listening on (port, label, state). Stopped servers stay listed for ten minutes
+List the TCP servers an agent's processes are listening on (port, label, state), running ones first. Test runs are left out, and only the last few stopped servers stay listed for ten minutes
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

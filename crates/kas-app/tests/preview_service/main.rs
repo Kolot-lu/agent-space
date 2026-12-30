@@ -4,6 +4,7 @@
 
 mod cadence;
 mod forward;
+mod noise;
 mod screenshots;
 mod support;
 

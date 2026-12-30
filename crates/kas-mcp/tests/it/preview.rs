@@ -79,3 +79,35 @@ fn own_pid_100(fx: &crate::common::fixture::Fixture) {
         dirs: Vec::new(),
     }]);
 }
+
+#[tokio::test]
+async fn a_long_server_list_is_capped_and_paths_are_cut() {
+    let fx = fixture("kas-mcp-preview-cap").await;
+    own_pid_100(&fx);
+    let mut sockets = Vec::new();
+    for k in 0..25_u32 {
+        let pid = 200 + k;
+        fx.preview_procs.set(
+            pid,
+            100,
+            None,
+            &[
+                "/Users/someone/.nvm/bin/node",
+                "/Users/someone/app/vite",
+                "--port",
+            ],
+        );
+        sockets.push(ListeningSocket {
+            pid,
+            port: 5000 + u16::try_from(k).expect("k"),
+            bind: BindScope::Loopback,
+        });
+    }
+    fx.preview_listening.set(sockets);
+    let args = format!(r#"{{"agent":"{}"}}"#, fx.worker_id);
+    let text = call_coord_tool(&fx, "list_preview_servers", &args).await;
+    assert_eq!(text.lines().count(), 21, "{text}");
+    assert_eq!(text.lines().last(), Some("5 more"), "{text}");
+    assert!(text.contains("`node vite --port`"), "{text}");
+    assert!(!text.contains("/Users"), "{text}");
+}

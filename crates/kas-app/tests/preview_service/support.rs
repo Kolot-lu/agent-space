@@ -121,7 +121,12 @@ pub(crate) fn socket(pid: u32, port: u16, bind: BindScope) -> ListeningSocket {
     ListeningSocket { pid, port, bind }
 }
 
-fn command_run(agent: AgentId, id: u128, step: Option<CommandStep>) -> AppEvent {
+fn command_run(
+    agent: AgentId,
+    id: u128,
+    class: CommandClass,
+    step: Option<CommandStep>,
+) -> AppEvent {
     let now = OffsetDateTime::UNIX_EPOCH;
     let mut run = CommandRun::new(
         CommandId::from_uuid(Uuid::from_u128(id)),
@@ -130,7 +135,7 @@ fn command_run(agent: AgentId, id: u128, step: Option<CommandStep>) -> AppEvent 
         CommandOrigin::RunCommand,
         vec!["npm".into(), "run".into(), "dev".into()],
         std::env::temp_dir(),
-        CommandClass::Build,
+        class,
         WaitMode::Notify,
         now,
     )
@@ -142,11 +147,15 @@ fn command_run(agent: AgentId, id: u128, step: Option<CommandStep>) -> AppEvent 
 }
 
 pub(crate) fn queued_command(agent: AgentId) -> AppEvent {
-    command_run(agent, 7, None)
+    command_run(agent, 7, CommandClass::Build, None)
 }
 
 pub(crate) fn running_command(agent: AgentId, pid: u32) -> AppEvent {
-    command_run(agent, 7, Some(CommandStep::Start { pid: Some(pid) }))
+    running_command_of(agent, pid, CommandClass::Build)
+}
+
+pub(crate) fn running_command_of(agent: AgentId, pid: u32, class: CommandClass) -> AppEvent {
+    command_run(agent, 7, class, Some(CommandStep::Start { pid: Some(pid) }))
 }
 
 pub(crate) fn finished_command(agent: AgentId) -> AppEvent {

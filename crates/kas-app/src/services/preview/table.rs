@@ -8,6 +8,8 @@ use time::OffsetDateTime;
 
 /// How long a stopped server stays listed.
 pub(super) const STOPPED_RETENTION: time::Duration = time::Duration::minutes(10);
+/// Stopped servers kept per agent; the most recently seen ones win.
+pub(super) const STOPPED_KEPT: usize = 5;
 
 type Key = (AgentId, u32, u16);
 
@@ -23,7 +25,7 @@ pub(super) struct Table {
 }
 
 impl Table {
-    /// Servers of `agent`, ordered by port then pid.
+    /// Servers of `agent`: running ones by port then pid, then stopped ones, newest first.
     pub(super) fn for_agent(&self, agent: AgentId) -> Vec<PreviewServer> {
         let mut list: Vec<PreviewServer> = self
             .entries
@@ -31,7 +33,14 @@ impl Table {
             .filter(|server| server.agent == agent)
             .cloned()
             .collect();
-        list.sort_by_key(|server| (server.port, server.pid));
+        list.sort_by_key(|server| {
+            (
+                server.state == ServerState::Stopped,
+                std::cmp::Reverse(stopped_age(server)),
+                server.port,
+                server.pid,
+            )
+        });
         list
     }
 
@@ -76,9 +85,31 @@ impl Table {
             }
             keep
         });
+        self.trim_stopped(&mut changed);
         let mut list: Vec<AgentId> = changed.into_iter().collect();
         list.sort();
         list
+    }
+
+    /// Drops the oldest stopped servers of each agent beyond [`STOPPED_KEPT`].
+    fn trim_stopped(&mut self, changed: &mut HashSet<AgentId>) {
+        let mut stopped: Vec<(AgentId, OffsetDateTime, Key)> = self
+            .entries
+            .iter()
+            .filter(|(_, server)| server.state == ServerState::Stopped)
+            .map(|(key, server)| (server.agent, server.last_seen, *key))
+            .collect();
+        // Newest first; the key breaks ties so the choice is stable.
+        stopped.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.cmp(&b.2)));
+        let mut kept: HashMap<AgentId, usize> = HashMap::new();
+        for (agent, _, key) in stopped {
+            let count = kept.entry(agent).or_insert(0);
+            *count += 1;
+            if *count > STOPPED_KEPT {
+                self.entries.remove(&key);
+                changed.insert(agent);
+            }
+        }
     }
 
     fn upsert(&mut self, key: Key, item: &Observed, shared: bool, now: OffsetDateTime) -> bool {
@@ -118,6 +149,15 @@ fn same(old: &PreviewServer, fresh: &PreviewServer) -> bool {
         && old.label == fresh.label
         && old.command == fresh.command
         && old.shared == fresh.shared
+}
+
+/// Last-seen time of a stopped server; running ones all rank alike.
+fn stopped_age(server: &PreviewServer) -> OffsetDateTime {
+    if server.state == ServerState::Stopped {
+        server.last_seen
+    } else {
+        OffsetDateTime::UNIX_EPOCH
+    }
 }
 
 fn expired(server: &PreviewServer, now: OffsetDateTime) -> bool {
