@@ -42,6 +42,12 @@ impl McpHandler {
         ctx: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         let caller = require_worker_caller(&ctx, &self.tokens)?;
+        // Opening its task is where the work begins; a failed start must not hide the task.
+        let _ = self
+            .app
+            .tasks()
+            .start_current(caller.project_id, caller.agent_id)
+            .await;
         match self.app.tasks().list(caller.project_id).await {
             Ok(tasks) => {
                 let mine: Vec<_> = tasks
