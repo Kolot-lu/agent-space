@@ -213,16 +213,10 @@ pub(crate) fn heavy_req_for(
     wait: WaitMode,
 ) -> RunCommandRequest {
     RunCommandRequest {
-        project,
         agent,
-        argv: vec!["cargo".into(), "test".into()],
-        cwd: None,
         class: Some(CommandClass::Test),
         wait,
-        env: Vec::new(),
-        secrets: kas_app::ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(project, vec!["cargo".into(), "test".into()])
     }
 }
 
@@ -244,16 +238,8 @@ pub(crate) async fn extra_project(fx: &Fixture, name: &str) -> (ProjectId, tempf
 
 pub(crate) fn other_req(fx: &Fixture, argv: Vec<String>) -> RunCommandRequest {
     RunCommandRequest {
-        project: fx.project_id,
-        agent: None,
-        argv,
-        cwd: None,
         class: Some(CommandClass::Other),
-        wait: WaitMode::Detached,
-        env: Vec::new(),
-        secrets: kas_app::ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(fx.project_id, argv)
     }
 }
 

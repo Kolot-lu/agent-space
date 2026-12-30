@@ -6,7 +6,6 @@ use kas_app::{
 };
 use kas_domain::{
     CommandClass, CommandStatus, RoleFilter, SecretEnv, SecretName, SecretScope, SecretValue,
-    WaitMode,
 };
 
 const OLD: &str = "s3cr3t-old-command-value";
@@ -59,16 +58,9 @@ async fn rotate_lists_running_commands_and_restart_reinjects() {
     let run = fx
         .service
         .run(RunCommandRequest {
-            project: fx.project_id,
-            agent: None,
-            argv: vec!["sleep".into(), "30".into()],
-            cwd: None,
             class: Some(CommandClass::Other),
-            wait: WaitMode::Detached,
-            env: Vec::new(),
             secrets: ready,
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project_id, vec!["sleep".into(), "30".into()])
         })
         .await
         .expect("run");

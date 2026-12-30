@@ -1,17 +1,13 @@
 import { Text, View } from "nsh";
-import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
+import type { CommandRun } from "../../generated";
 import { Button, Icon, Panel } from "../../ui";
 import { ClassChip } from "./class-chip";
 import { CommandArgvMeta } from "./command-argv-meta";
+import type { RunContext } from "./who";
 import { formatArgv, formatQueueReason } from "./format";
 
-export type QueuedSectionProps = {
+export type QueuedSectionProps = RunContext & {
   readonly runs: readonly CommandRun[];
-  readonly projects?: readonly Project[] | null;
-  readonly agents?: readonly Agent[] | null;
-  readonly tasks?: readonly Task[] | null;
-  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
-  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly onRunNext: (id: string) => void;
   readonly onCancel: (id: string) => void;
   readonly runningLight?: number;
@@ -80,11 +76,7 @@ export function QueuedSection(props: QueuedSectionProps) {
                   </View>
                   <CommandArgvMeta
                     run={run()}
-                    projects={props.projects}
-                    agents={props.agents}
-                    tasks={props.tasks}
-                    onOpenAgent={props.onOpenAgent}
-                    onOpenTask={props.onOpenTask}
+                    context={props}
                   />
                   <ClassChip cls={run().class} />
                   <View class="flex-row items-center gap-1 min-w-[120px]">

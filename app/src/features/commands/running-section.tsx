@@ -1,8 +1,9 @@
 import { Text, View, cleanup, signal } from "nsh";
-import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
+import type { CommandRun } from "../../generated";
 import { Button, Panel, ProgressBar } from "../../ui";
 import { ClassChip } from "./class-chip";
 import { CommandArgvMeta } from "./command-argv-meta";
+import type { RunContext } from "./who";
 import {
   formatArgv,
   formatElapsed,
@@ -12,13 +13,8 @@ import {
 } from "./format";
 import { ProgressSummary } from "./progress-summary";
 
-export type RunningSectionProps = {
+export type RunningSectionProps = RunContext & {
   readonly runs: readonly CommandRun[];
-  readonly projects?: readonly Project[] | null;
-  readonly agents?: readonly Agent[] | null;
-  readonly tasks?: readonly Task[] | null;
-  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
-  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly heavyCap?: number | null;
   /** Short commands running beside the heavy ones: they hold no heavy slot. */
   readonly runningLight?: number;
@@ -81,11 +77,7 @@ export function RunningSection(props: RunningSectionProps) {
                 >
                   <CommandArgvMeta
                     run={run()}
-                    projects={props.projects}
-                    agents={props.agents}
-                    tasks={props.tasks}
-                    onOpenAgent={props.onOpenAgent}
-                    onOpenTask={props.onOpenTask}
+                    context={props}
                     maxLines={2}
                   />
                   <ClassChip cls={run().class} />

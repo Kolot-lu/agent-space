@@ -4,7 +4,7 @@ use crate::support::{Fixture, await_status, eventually, fixture_heavy_cap_one, h
 use kas_app::ports::SystemLoad;
 use kas_app::testing::FakeProcessScript;
 use kas_app::{ProjectScope, RunCommandRequest};
-use kas_domain::{CommandClass, CommandId, CommandRun, CommandStatus, Killer, WaitMode};
+use kas_domain::{CommandClass, CommandId, CommandRun, CommandStatus, Killer};
 use std::time::Duration;
 
 const GIB: u64 = 1 << 30;
@@ -22,9 +22,6 @@ async fn fixture() -> Fixture {
 
 fn request(fx: &Fixture, checkout: &str, script: &str) -> RunCommandRequest {
     RunCommandRequest {
-        project: fx.project_id,
-        agent: None,
-        argv: vec!["sh".into(), "-c".into(), script.into()],
         // The project keeps its root as the folder scan resolved it (`/private/var/…` on
         // macOS, a verbatim path on Windows): a cwd must be written the same way.
         cwd: Some(
@@ -33,11 +30,7 @@ fn request(fx: &Fixture, checkout: &str, script: &str) -> RunCommandRequest {
                 .join(checkout),
         ),
         class: Some(CommandClass::Test),
-        wait: WaitMode::Detached,
-        env: Vec::new(),
-        secrets: kas_app::ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(fx.project_id, vec!["sh".into(), "-c".into(), script.into()])
     }
 }
 

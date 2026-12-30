@@ -7,7 +7,7 @@ use kas_app::testing::FakeProcessScript;
 use kas_app::{CheckpointList, Clock, ProjectScope, RunCommandRequest, TaskTimeline, TimelineLane};
 use kas_domain::{
     AgentEventKind, AgentId, CommandClass, MessageKind, Recipient, Sender, Task, TaskCommand,
-    ToolCallStatus, ToolKind, WaitMode,
+    ToolCallStatus, ToolKind,
 };
 use std::time::Duration;
 
@@ -170,16 +170,10 @@ async fn run_echo(fx: &Fixture, worker: AgentId) {
     let run = fx
         .commands
         .run(RunCommandRequest {
-            project: fx.project,
             agent: Some(worker),
-            argv: vec!["echo".into(), "hi".into()],
             cwd: Some(fx.root.path().to_path_buf()),
             class: Some(CommandClass::Other),
-            wait: WaitMode::Detached,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project, vec!["echo".into(), "hi".into()])
         })
         .await
         .unwrap();

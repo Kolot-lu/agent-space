@@ -8,7 +8,6 @@ use kas_app::{
 };
 use kas_domain::{
     CommandClass, CommandStatus, RoleFilter, SecretEnv, SecretName, SecretScope, SecretValue,
-    WaitMode,
 };
 use std::sync::Arc;
 
@@ -69,16 +68,10 @@ fn secret_req(
     env: Vec<(String, String)>,
 ) -> RunCommandRequest {
     RunCommandRequest {
-        project: fx.project_id,
-        agent: None,
-        argv: vec!["echo".into(), "hi".into()],
-        cwd: None,
         class: Some(CommandClass::Other),
-        wait: WaitMode::Detached,
         env,
         secrets,
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(fx.project_id, vec!["echo".into(), "hi".into()])
     }
 }
 

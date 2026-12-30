@@ -1,4 +1,13 @@
-import type { Agent, AgentId, CommandRun, Task, TaskId } from "../../generated";
+import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
+
+/** What a row needs to name who started a run and to open them. */
+export type RunContext = {
+  readonly projects?: readonly Project[] | null;
+  readonly agents?: readonly Agent[] | null;
+  readonly tasks?: readonly Task[] | null;
+  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
+  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
+};
 
 /** What the name reads when the agent is gone and the run never stored one. */
 export const REMOVED_AGENT = "removed agent";

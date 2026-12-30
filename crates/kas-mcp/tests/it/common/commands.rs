@@ -4,9 +4,9 @@
 
 use super::fixture::Fixture;
 use super::http::{post_ok, router_for};
+use kas_app::RunCommandRequest;
 use kas_app::testing::FakeProcessScript;
-use kas_app::{ResolvedSecrets, RunCommandRequest};
-use kas_domain::{CommandClass, CommandRun, WaitMode};
+use kas_domain::{CommandClass, CommandRun};
 use kas_mcp::ToolsetKind;
 use std::time::Duration;
 
@@ -36,16 +36,9 @@ pub(crate) async fn run_detached_as_coord(fx: &Fixture, line: &str) -> CommandRu
     });
     fx.commands
         .run(RunCommandRequest {
-            project: fx.project_id,
             agent: Some(fx.coord_id),
-            argv: vec!["echo".into(), "coord".into()],
-            cwd: None,
             class: Some(CommandClass::Other),
-            wait: WaitMode::Detached,
-            env: Vec::new(),
-            secrets: ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project_id, vec!["echo".into(), "coord".into()])
         })
         .await
         .expect("coord run")

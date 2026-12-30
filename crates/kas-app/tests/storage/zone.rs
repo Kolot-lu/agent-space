@@ -3,7 +3,7 @@
 use super::fx::fx;
 use kas_app::RunCommandRequest;
 use kas_app::testing::FakeProcessScript;
-use kas_domain::{AgentKind, CommandClass, PermissionMode, WaitMode};
+use kas_domain::{AgentKind, CommandClass, PermissionMode};
 use std::time::Duration;
 
 #[tokio::test]
@@ -133,16 +133,8 @@ async fn command_env_points_tmp_into_the_zone() {
     });
     commands
         .run(RunCommandRequest {
-            env: Vec::new(),
-            wait: WaitMode::Detached,
             class: Some(CommandClass::Other),
-            cwd: None,
-            argv: vec!["printf".into(), "ok".into()],
-            agent: None,
-            project: fx.project.id(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project.id(), vec!["printf".into(), "ok".into()])
         })
         .await
         .unwrap();

@@ -29,15 +29,10 @@ import {
 import { BesideChip } from "./beside-chip";
 import { agentName, projectName } from "./names";
 import { CommandWho } from "./command-who";
-import { describeRun, tildeHome } from "./who";
+import { describeRun, tildeHome, type RunContext } from "./who";
 
-export type FinishedSectionProps = {
+export type FinishedSectionProps = RunContext & {
   readonly runs: readonly CommandRun[];
-  readonly projects?: readonly Project[] | null;
-  readonly agents?: readonly Agent[] | null;
-  readonly tasks?: readonly Task[] | null;
-  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
-  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly openId: CommandId | null;
   readonly outputLines: Record<string, string[] | undefined>;
   readonly outputLoading: Record<string, boolean | undefined>;
@@ -139,21 +134,7 @@ export function FinishedSection(props: FinishedSectionProps) {
                       </Text>
                     </View>
                     <View style={{ width: 200, flexShrink: 0 }}>
-                      <CommandWho
-                        testID={`commands-who-${run().id}`}
-                        who={who()}
-                        lead={projectName(run().project, props.projects)}
-                        onOpenAgent={
-                          props.onOpenAgent != null
-                            ? (agent) => props.onOpenAgent?.(agent, run().project)
-                            : undefined
-                        }
-                        onOpenTask={
-                          props.onOpenTask != null
-                            ? (task) => props.onOpenTask?.(task, run().project)
-                            : undefined
-                        }
-                      />
+                      <CommandWho run={run()} context={props} />
                     </View>
                     <View style={{ width: 56, flexShrink: 0 }}>
                       <Text class="text-[12px] tabular-nums text-foreground">

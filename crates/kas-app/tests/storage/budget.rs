@@ -6,7 +6,6 @@ use kas_app::testing::{FakeProcessScript, FakeSettingsRepo, scanned};
 use kas_app::{CommandService, RunCommandRequest, SettingsRepo};
 use kas_domain::{
     Agent, AgentCommand, AgentKind, AgentWorkspace, CommandClass, PermissionMode, StorageItemKind,
-    WaitMode,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -88,16 +87,9 @@ async fn run_in(fx: &Fx, commands: &Arc<CommandService>, name: &str) {
     std::fs::create_dir_all(worktree(fx, name)).unwrap();
     commands
         .run(RunCommandRequest {
-            project: fx.project.id(),
-            agent: None,
-            argv: vec!["cargo".into(), "test".into()],
             cwd: Some(worktree(fx, name)),
             class: Some(CommandClass::Test),
-            wait: WaitMode::Detached,
-            secrets: kas_app::ResolvedSecrets::empty(),
-            env: Vec::new(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project.id(), vec!["cargo".into(), "test".into()])
         })
         .await
         .unwrap();

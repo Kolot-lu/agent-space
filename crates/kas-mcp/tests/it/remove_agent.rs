@@ -5,8 +5,8 @@
 use crate::common::fixture::fixture;
 use crate::common::http::call_coord_tool;
 use kas_app::testing::FakeProcessScript;
-use kas_app::{ProjectScope, ResolvedSecrets, RunCommandRequest};
-use kas_domain::{CommandClass, WaitMode};
+use kas_app::{ProjectScope, RunCommandRequest};
+use kas_domain::CommandClass;
 
 #[tokio::test]
 async fn remove_agent_refuses_a_busy_worker_and_leaves_running_commands_to_the_user() {
@@ -19,16 +19,9 @@ async fn remove_agent_refuses_a_busy_worker_and_leaves_running_commands_to_the_u
     fx.command_runner.push_script(FakeProcessScript::hanging(1));
     fx.commands
         .run(RunCommandRequest {
-            project: fx.project_id,
             agent: Some(fx.worker_id),
-            argv: vec!["cargo".into(), "test".into()],
-            cwd: None,
             class: Some(CommandClass::Test),
-            wait: WaitMode::Detached,
-            env: Vec::new(),
-            secrets: ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project_id, vec!["cargo".into(), "test".into()])
         })
         .await
         .expect("run");

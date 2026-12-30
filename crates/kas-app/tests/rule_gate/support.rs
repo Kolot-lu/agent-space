@@ -19,7 +19,7 @@ use kas_domain::test_support::abs_path;
 use kas_domain::{
     Agent, AgentId, AgentKind, AgentName, AgentWorkspace, CheckKind, CommandClass, CommandId,
     CommandRun, PermissionMode, ProjectIcon, ProjectName, RoleName, RuleCheck, RuleScope, Task,
-    TaskCommand, TaskSpec, TaskTitle, WaitMode,
+    TaskCommand, TaskSpec, TaskTitle,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -265,16 +265,12 @@ pub(crate) async fn run_tests(fx: &Fx, argv: &[&str], code: i32) {
     let run = fx
         .commands
         .run(kas_app::RunCommandRequest {
-            project: fx.project,
             agent: Some(fx.worker),
-            argv: argv.iter().copied().map(String::from).collect(),
             class: Some(CommandClass::Test),
-            wait: WaitMode::Detached,
-            cwd: None,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..kas_app::RunCommandRequest::new(
+                fx.project,
+                argv.iter().copied().map(String::from).collect(),
+            )
         })
         .await
         .expect("run");

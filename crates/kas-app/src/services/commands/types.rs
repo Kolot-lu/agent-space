@@ -36,6 +36,26 @@ pub struct RunCommandRequest {
     pub description: Option<String>,
 }
 
+impl RunCommandRequest {
+    /// A detached run of `argv` for `project`, with no agent, folder, class, secrets, task or
+    /// description: set the few fields a caller has with `..RunCommandRequest::new(..)`.
+    #[must_use]
+    pub fn new(project: ProjectId, argv: Vec<String>) -> Self {
+        Self {
+            project,
+            agent: None,
+            argv,
+            cwd: None,
+            class: None,
+            wait: WaitMode::Detached,
+            env: Vec::new(),
+            secrets: ResolvedSecrets::empty(),
+            task: None,
+            description: None,
+        }
+    }
+}
+
 impl std::fmt::Debug for RunCommandRequest {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
