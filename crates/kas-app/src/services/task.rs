@@ -181,6 +181,34 @@ impl TaskService {
         Ok(task)
     }
 
+    /// Starts the todo task `agent` is working on, once: the one [`kas_domain::current_task`]
+    /// picks. Does nothing when the agent has no task, the task is already started or
+    /// further along, or several tasks could be meant (then the agent must name one).
+    /// Returns the task when it moved.
+    ///
+    /// # Errors
+    /// Storage failures, or a task that cannot start.
+    pub async fn start_current(
+        &self,
+        project: ProjectId,
+        agent: AgentId,
+    ) -> AppResult<Option<Task>> {
+        let tasks = self.deps.tasks.list_by_project(project).await?;
+        if !kas_domain::ambiguous_tasks(&tasks, agent).is_empty() {
+            return Ok(None);
+        }
+        let Some(task) = kas_domain::current_task(&tasks, agent) else {
+            return Ok(None);
+        };
+        if *task.status() != TaskStatus::Todo || task.cancellation().is_some() {
+            return Ok(None);
+        }
+        let id = task.id();
+        self.apply(ProjectScope::Project(project), id, TaskCommand::Start)
+            .await
+            .map(Some)
+    }
+
     /// Sets the summary and drives the task toward [`TaskStatus::Review`].
     ///
     /// From `Todo`: `Start` then `SubmitForReview`. From `InProgress`: `SubmitForReview`.
@@ -316,6 +344,17 @@ impl TaskService {
     async fn save_task(&self, task: Task) -> AppResult<Task> {
         crate::services::lookup::save_task(&self.deps, task).await
     }
+}
+
+/// Moves a todo task to in progress with the effects of [`TaskService::apply`] that do not
+/// need the agent service: save, board event and the checkpoint before the start. For callers
+/// that already hold the agent service and refresh the launch skills themselves.
+pub(crate) async fn start_todo(deps: &Deps, mut task: Task) -> AppResult<Task> {
+    refuse_cancelled(&task)?;
+    task.apply_at(TaskCommand::Start, deps.clock.now())?;
+    let task = crate::services::lookup::save_task(deps, task).await?;
+    maybe_auto_checkpoint(deps, &task, LABEL_BEFORE_START).await;
+    Ok(task)
 }
 
 /// Nothing more happens to a cancelled task until it is reopened.

@@ -27,6 +27,7 @@ mod spawn_workspace;
 mod state_note;
 mod steer;
 mod storage;
+mod task_start;
 mod tooling_launch;
 mod turn_time;
 mod update;

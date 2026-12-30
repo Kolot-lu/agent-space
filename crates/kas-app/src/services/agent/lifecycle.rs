@@ -254,9 +254,15 @@ impl MessageDeliverer for AgentService {
     /// Delivers a mailbox digest as a new prompt to the agent's own live session.
     async fn deliver_inbox_prompt(&self, agent: AgentId, body: String) -> AppResult<()> {
         let loaded = self.load_agent(agent).await?;
-        self.send_input(ProjectScope::Project(loaded.project_id()), agent, body)
-            .await
-            .map(|_| ())
+        self.send_input(
+            ProjectScope::Project(loaded.project_id()),
+            agent,
+            body.clone(),
+        )
+        .await?;
+        // A turn begun by a message about the agent's task is the start of that task.
+        self.start_task_named_in(agent, &body).await;
+        Ok(())
     }
 
     async fn deliver_queued_prompts(&self, agent: AgentId) -> AppResult<bool> {

@@ -313,6 +313,8 @@ mod sleep;
 mod slots;
 #[path = "agent_service/state_note.rs"]
 mod state_note;
+#[path = "agent_service/task_start.rs"]
+mod task_start;
 #[path = "agent_service/usage.rs"]
 mod usage;
 #[path = "agent_service/workspace.rs"]

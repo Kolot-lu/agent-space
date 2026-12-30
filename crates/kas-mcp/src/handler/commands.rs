@@ -63,6 +63,12 @@ impl McpHandler {
             }
             super::commands_secrets::RunSecrets::App(err) => return Ok(app_err(&err)),
         };
+        // Running a command on its task is work on it: a todo task starts here.
+        let _ = self
+            .app
+            .tasks()
+            .start_current(caller.project_id, caller.agent_id)
+            .await;
         // A lookup that fails only leaves the run without a task.
         let task =
             super::memory_context::current_task_id(&self.app, caller.project_id, caller.agent_id)
