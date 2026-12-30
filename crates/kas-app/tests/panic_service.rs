@@ -92,16 +92,10 @@ async fn run_heavy(
 ) -> kas_domain::CommandRun {
     fx.commands
         .run(RunCommandRequest {
-            project: fx.graph.project,
             agent: Some(agent),
-            argv,
-            cwd: None,
             class: Some(CommandClass::Test),
             wait,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.graph.project, argv)
         })
         .await
         .unwrap()

@@ -7,12 +7,11 @@ use kas_app::testing::{
     manual_governor,
 };
 use kas_app::{
-    AppError, CommandDeps, CommandLimits, CommandService, NoopDeliverer, ResolvedSecrets,
-    RunCommandRequest, UnsavedWork,
+    AppError, CommandDeps, CommandLimits, CommandService, NoopDeliverer, RunCommandRequest,
+    UnsavedWork,
 };
 use kas_domain::{
     CommandClass, CommandStatus, ProjectId, Task, TaskCommand, TaskId, TaskSpec, TaskTitle,
-    WaitMode,
 };
 use uuid::Uuid;
 
@@ -419,16 +418,9 @@ async fn running_commands_need_confirm_and_all_commands_end() {
     let commands = command_service(&fx);
     service.bind_commands(&commands);
     let request = || RunCommandRequest {
-        project: agent.project_id(),
         agent: Some(agent.id()),
-        argv: vec!["cargo".into(), "test".into()],
-        cwd: None,
         class: Some(CommandClass::Test),
-        wait: WaitMode::Detached,
-        env: Vec::new(),
-        secrets: ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(agent.project_id(), vec!["cargo".into(), "test".into()])
     };
     let first = commands.run(request()).await.unwrap();
     let second = commands.run(request()).await.unwrap();

@@ -1,21 +1,17 @@
 import { Text, View } from "nsh";
-import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
+import type { CommandRun } from "../../generated";
 import { Chip, textTooltip } from "../../ui";
 import { repoNameForCwd } from "../repositories";
 import { BesideChip } from "./beside-chip";
 import { CommandWho } from "./command-who";
 import { formatArgv } from "./format";
-import { projectName } from "./names";
-import { describeRun, tildeHome } from "./who";
+import { describeRun, tildeHome, type RunContext } from "./who";
 
 export type CommandArgvMetaProps = {
   readonly run: CommandRun;
-  readonly projects?: readonly Project[] | null;
-  readonly agents?: readonly Agent[] | null;
-  readonly tasks?: readonly Task[] | null;
   readonly maxLines?: number;
-  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
-  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
+  /** Where agents, tasks and projects come from; the section's own props fit. */
+  readonly context: RunContext;
 };
 
 /**
@@ -23,9 +19,9 @@ export type CommandArgvMetaProps = {
  * "project · agent · task". Used by queued and running rows.
  */
 export function CommandArgvMeta(props: CommandArgvMetaProps) {
-  const who = () => describeRun(props.run, props.agents, props.tasks);
+  const who = () => describeRun(props.run, props.context.agents, props.context.tasks);
   const repo = () => {
-    const project = props.projects?.find((item) => item.id === props.run.project);
+    const project = props.context.projects?.find((item) => item.id === props.run.project);
     if (project == null) {
       return null;
     }
@@ -66,21 +62,7 @@ export function CommandArgvMeta(props: CommandArgvMetaProps) {
           {command()}
         </Text>
       </View>
-      <CommandWho
-        testID={`commands-who-${props.run.id}`}
-        who={who()}
-        lead={projectName(props.run.project, props.projects)}
-        onOpenAgent={
-          props.onOpenAgent != null
-            ? (agent) => props.onOpenAgent?.(agent, props.run.project)
-            : undefined
-        }
-        onOpenTask={
-          props.onOpenTask != null
-            ? (task) => props.onOpenTask?.(task, props.run.project)
-            : undefined
-        }
-      />
+      <CommandWho run={props.run} context={props.context} />
     </View>
   );
 }

@@ -3,7 +3,7 @@
 use super::*;
 use kas_app::testing::FakeProcessScript;
 use kas_app::{CommandFilter, CommandLimits as AppLimits, ProjectScope, RunCommandRequest};
-use kas_domain::{CommandClass, CommandStatus, WaitMode};
+use kas_domain::{CommandClass, CommandStatus};
 use kas_protocol::{
     CommandId, CommandLimits, CommandStatus as WireStatus, Event, SystemLoadSnapshot,
 };
@@ -76,16 +76,11 @@ pub(super) async fn seed_heavy_pair(
         let run = harness
             .commands
             .run(RunCommandRequest {
-                project,
-                agent: None,
-                argv: argv.iter().map(|part| (*part).to_owned()).collect(),
-                cwd: None,
                 class: Some(CommandClass::Test),
-                wait: WaitMode::Detached,
-                env: Vec::new(),
-                secrets: kas_app::ResolvedSecrets::empty(),
-                task: None,
-                description: None,
+                ..RunCommandRequest::new(
+                    project,
+                    argv.iter().map(|part| (*part).to_owned()).collect(),
+                )
             })
             .await
             .expect("run");

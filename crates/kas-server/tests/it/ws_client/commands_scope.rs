@@ -5,7 +5,7 @@ use kas_app::testing::{FakeProcessScript, sample_model};
 use kas_app::{ProjectScope, RunCommandRequest};
 use kas_domain::{
     Agent, AgentCommand, AgentId, AgentKind, AgentName, AgentWorkspace, CommandClass,
-    PermissionMode, RoleName, WaitMode,
+    PermissionMode, RoleName,
 };
 use kas_protocol::{AgentId as WireAgentId, CommandId};
 use std::time::Duration;
@@ -17,16 +17,8 @@ async fn start_heavy(
 ) -> kas_domain::CommandRun {
     let owned: Vec<String> = argv.iter().map(ToString::to_string).collect();
     let request = RunCommandRequest {
-        wait: WaitMode::Detached,
         class: Some(CommandClass::Test),
-        env: Vec::new(),
-        cwd: None,
-        agent: None,
-        argv: owned,
-        project,
-        secrets: kas_app::ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(project, owned)
     };
     harness.commands.run(request).await.expect("run")
 }

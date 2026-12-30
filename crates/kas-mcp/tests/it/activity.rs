@@ -9,7 +9,7 @@ use kas_app::{ProjectScope, RunCommandRequest};
 use kas_domain::{
     AgentCommand, AgentEventKind, AgentId, AgentKind, AgentName, CommandClass, LimitKind, Message,
     MessageId, MessageKind, NewReport, PermissionMode, Recipient, ReportOutcome, RoleName, Sender,
-    ToolCallStatus, ToolKind, WaitMode,
+    ToolCallStatus, ToolKind,
 };
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -59,16 +59,9 @@ async fn start_hang(
     fx.command_runner.push_script(hang_script());
     fx.commands
         .run(RunCommandRequest {
-            project,
             agent,
-            argv: vec!["sleep".into(), "45".into()],
-            cwd: None,
             class: Some(CommandClass::Other),
-            wait: WaitMode::Detached,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(project, vec!["sleep".into(), "45".into()])
         })
         .await
         .expect("hang run")

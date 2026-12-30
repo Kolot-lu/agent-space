@@ -8,7 +8,7 @@ use super::common::hide::{MISSING, hide};
 use super::common::http::{call_coord_tool, call_worker_tool};
 use super::common::questions::filed_id;
 use kas_app::{CommandLimits, ProjectScope, RunCommandRequest};
-use kas_domain::{CommandClass, MemoryKind, NewRecord, Sender, WaitMode};
+use kas_domain::{CommandClass, MemoryKind, NewRecord, Sender};
 
 #[tokio::test]
 async fn answer_question_hides_foreign_record() {
@@ -232,16 +232,8 @@ async fn detached_run(
 ) -> kas_domain::CommandRun {
     fx.commands
         .run(RunCommandRequest {
-            wait: WaitMode::Detached,
             class: Some(CommandClass::Test),
-            cwd: None,
-            agent: None,
-            argv,
-            project,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(project, argv)
         })
         .await
         .expect("run")

@@ -4,7 +4,7 @@ use super::support::{
     await_status, extra_project, fixture, long_script, quick_script, seed_idle_agent,
 };
 use kas_app::{ProjectScope, RunCommandRequest};
-use kas_domain::{CommandClass, CommandId, CommandStatus, Killer, WaitMode};
+use kas_domain::{CommandClass, CommandId, CommandStatus, Killer};
 use uuid::Uuid;
 
 #[path = "../support/same_missing.rs"]
@@ -17,16 +17,8 @@ fn detached(
     class: CommandClass,
 ) -> RunCommandRequest {
     RunCommandRequest {
-        project,
-        agent: None,
-        argv,
-        cwd: None,
         class: Some(class),
-        wait: WaitMode::Detached,
-        env: Vec::new(),
-        secrets: kas_app::ResolvedSecrets::empty(),
-        task: None,
-        description: None,
+        ..RunCommandRequest::new(project, argv)
     }
 }
 

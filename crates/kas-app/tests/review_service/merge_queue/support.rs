@@ -9,7 +9,7 @@ use kas_app::{
     AdvanceOutcome, ApproveOutcome, CandidateOutcome, CommandDeps, CommandService, MergeQueueRepo,
     MergeQueueService, ProjectScope, RunCommandRequest,
 };
-use kas_domain::{CommandStatus, MergeCheck, MergeStep, RepoId, TaskStatus, WaitMode};
+use kas_domain::{CommandStatus, MergeCheck, MergeStep, RepoId, TaskStatus};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -209,16 +209,8 @@ pub(crate) async fn run_detached(
     fx.runner.push_script(script);
     fx.commands
         .run(RunCommandRequest {
-            project: fx.review_fx.project,
-            agent: None,
-            argv,
             cwd: Some(cwd),
-            class: None,
-            wait: WaitMode::Detached,
-            env: Vec::new(),
-            secrets: kas_app::ResolvedSecrets::empty(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.review_fx.project, argv)
         })
         .await
         .expect("run")

@@ -11,7 +11,7 @@ use kas_app::{
 };
 use kas_domain::{
     AgentKind, CommandClass, CommandStatus, IsolationMode, PermissionMode, QueueReason,
-    StorageItemKind, WaitMode,
+    StorageItemKind,
 };
 use std::sync::Arc;
 
@@ -95,16 +95,8 @@ async fn warn_note_once_then_pause_queues_and_refuses_worktree() {
     let (commands, _) = fx.commands_with(FakeProcessScript::hanging(1));
     let run = commands
         .run(RunCommandRequest {
-            project: fx.project.id(),
-            agent: None,
-            argv: vec!["cargo".into(), "test".into()],
-            cwd: None,
             class: Some(CommandClass::Test),
-            wait: WaitMode::Detached,
-            secrets: kas_app::ResolvedSecrets::empty(),
-            env: Vec::new(),
-            task: None,
-            description: None,
+            ..RunCommandRequest::new(fx.project.id(), vec!["cargo".into(), "test".into()])
         })
         .await
         .unwrap();
