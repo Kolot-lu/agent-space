@@ -137,6 +137,26 @@ export function createCommandsStore() {
     }
   }
 
+  /**
+   * Reads the run list again without the loading state. An event the link dropped cannot
+   * leave a run "Running" for good: the screen opening and the window coming back call this.
+   * A failed read keeps what is shown.
+   */
+  async function refresh(): Promise<void> {
+    const client = clientRef;
+    if (client == null) {
+      return;
+    }
+    try {
+      const commands = await listCommands(client, { includeFinished: true });
+      if (clientRef === client) {
+        runs.set(commands);
+      }
+    } catch {
+      // The next event, open or focus tries again.
+    }
+  }
+
   function groups() {
     return groupCommands(runs() ?? []);
   }
@@ -223,6 +243,7 @@ export function createCommandsStore() {
     outputLoading,
     groups,
     loadAll,
+    refresh,
     bindClient,
     clear,
     detach,

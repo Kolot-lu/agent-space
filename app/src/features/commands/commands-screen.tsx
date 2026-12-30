@@ -40,11 +40,16 @@ export function CommandsScreen(props: CommandsScreenProps) {
       return;
     }
     if (props.store != null) {
-      // Session-owned store: retry when this screen opens after a failed connect.
+      // Session-owned store: load when this screen opens after a failed connect, and read
+      // the list again when it was loaded, so a missed event cannot leave a stale run.
       // Do not detach — event subscriptions belong to the session.
-      if (store.runs() == null && !externalLoadAttempted()) {
+      if (!externalLoadAttempted()) {
         externalLoadAttempted.set(true);
-        void store.loadAll(client);
+        if (store.runs() == null) {
+          void store.loadAll(client);
+        } else {
+          void store.refresh();
+        }
       }
       return;
     }

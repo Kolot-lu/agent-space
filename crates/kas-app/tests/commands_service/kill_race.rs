@@ -56,6 +56,18 @@ pub(super) async fn run_heavy_on(
         .unwrap()
 }
 
+/// A detached dev server (class server), the way a coordinator starts one.
+pub(super) async fn run_server_on(
+    service: &CommandService,
+    fx: &Fixture,
+    agent: kas_domain::AgentId,
+) -> kas_domain::CommandRun {
+    let mut request = super::support::heavy_req(fx, Some(agent), WaitMode::Detached);
+    request.argv = vec!["python3".into(), "-m".into(), "http.server".into()];
+    request.class = Some(kas_domain::CommandClass::Server);
+    service.run(request).await.unwrap()
+}
+
 struct FixedRunner {
     process: Arc<RaceProcess>,
 }

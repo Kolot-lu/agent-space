@@ -1,6 +1,6 @@
 //! Kill path, kill/exit race and kill notification.
 
-use super::kill_race::{RaceProcess, race_fixture, run_heavy_on};
+use super::kill_race::{RaceProcess, race_fixture, run_heavy_on, run_server_on};
 use super::support::{
     await_deliveries, await_status, fixture, long_script, quick_script, run_heavy, seed_idle_agent,
 };
@@ -73,6 +73,42 @@ async fn kill_when_wait_resolves_after_kill_records_killed() {
 }
 
 #[tokio::test]
+async fn a_killed_server_publishes_killed_once_when_the_kill_finishes_it() {
+    let process = Arc::new(RaceProcess::hold_wait());
+    let (fx, service) = race_fixture(Arc::clone(&process)).await;
+    let agent = seed_idle_agent(&fx, "server-kill").await;
+    let run = run_server_on(&service, &fx, agent.id()).await;
+    await_status(&service, run.id(), |s| {
+        matches!(s, CommandStatus::Running { .. })
+    })
+    .await;
+    let killed = kill_user(&service, run.id(), "stop the server").await;
+    assert_killed(&killed, "stop the server");
+    // The run task wakes after the kill already finished the run: it must stay quiet.
+    process.release_wait();
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert_eq!(killed_saves(&fx, run.id()), 1);
+    assert_eq!(finished_saves(&fx, run.id()), 1);
+}
+
+#[tokio::test]
+async fn a_killed_server_publishes_killed_once_when_the_exit_finishes_it_first() {
+    let process = Arc::new(RaceProcess::immediate_on_kill());
+    let (fx, service) = race_fixture(Arc::clone(&process)).await;
+    let agent = seed_idle_agent(&fx, "server-exit").await;
+    let run = run_server_on(&service, &fx, agent.id()).await;
+    await_status(&service, run.id(), |s| {
+        matches!(s, CommandStatus::Running { .. })
+    })
+    .await;
+    let killed = kill_user(&service, run.id(), "stop the server").await;
+    assert_killed(&killed, "stop the server");
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert_eq!(killed_saves(&fx, run.id()), 1);
+    assert_eq!(finished_saves(&fx, run.id()), 1);
+}
+
+#[tokio::test]
 async fn panic_counts_killed_when_wait_wins_the_race() {
     let process = Arc::new(RaceProcess::immediate_on_kill());
     let (fx, service) = race_fixture(Arc::clone(&process)).await;
@@ -142,6 +178,20 @@ fn finished_saves(fx: &super::support::Fixture, id: kas_domain::CommandId) -> us
                 event,
                 AppEvent::CommandSaved { run }
                     if run.id() == id && run.status().is_finished()
+            )
+        })
+        .count()
+}
+
+fn killed_saves(fx: &super::support::Fixture, id: kas_domain::CommandId) -> usize {
+    fx.bus
+        .published()
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                AppEvent::CommandSaved { run }
+                    if run.id() == id && matches!(run.status(), CommandStatus::Killed { .. })
             )
         })
         .count()
