@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Memory use is counted the way the system counts it. On macOS, cache the system hands back
+  on demand no longer reads as used, so heavy commands do not wait on a healthy machine. The
+  coordinator hears that commands wait for memory only when one really does, at most once per
+  quarter hour.
 - The app no longer shows stale agents, tasks or commands after a burst of activity: when it
   falls behind the daemon's events, it reads its data again, and streamed agent text is sent
   in short bursts instead of one event per word.
