@@ -91,3 +91,35 @@ async fn ignored_file_is_omitted() {
         vec![".gitignore".to_owned(), "visible.txt".to_owned()]
     );
 }
+
+#[tokio::test]
+async fn work_on_top_of_a_commit_is_listed_against_that_commit_only() {
+    let fx = open().await;
+    write_file(&fx.worktree, "batch.txt", "from the batch\n");
+    run_in(&fx.worktree, &["git", "add", "batch.txt"]);
+    run_in(&fx.worktree, &["git", "commit", "-m", "batch"]);
+    let batch = fx
+        .workspace
+        .head_commit(&fx.worktree)
+        .await
+        .expect("head_commit")
+        .expect("a commit");
+    write_file(&fx.worktree, "own.txt", "mine\n");
+    run_in(&fx.worktree, &["git", "add", "own.txt"]);
+    run_in(&fx.worktree, &["git", "commit", "-m", "own"]);
+
+    assert_eq!(
+        paths(&fx).await,
+        vec!["batch.txt".to_owned(), "own.txt".to_owned()]
+    );
+    let beyond = fx
+        .workspace
+        .changed_paths(&fx.worktree, &batch)
+        .await
+        .expect("changed_paths");
+    assert_eq!(beyond, vec!["own.txt".to_owned()]);
+    assert_ne!(
+        fx.workspace.head_commit(&fx.worktree).await.expect("head"),
+        Some(batch)
+    );
+}

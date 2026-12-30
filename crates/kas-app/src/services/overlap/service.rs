@@ -1,7 +1,7 @@
 //! [`OverlapService`]: compute overlapping task pairs and warn the coordinator.
 
 use super::live::assignee_live_paths;
-use super::note::overlap_note;
+use super::note::overlaps_note;
 use crate::services::coordinator_note::note_coordinator;
 use crate::services::lock;
 use crate::services::lookup::load_project;
@@ -116,27 +116,35 @@ impl OverlapService {
     }
 
     async fn warn_new_or_grown(&self, project: ProjectId, current: &[Overlap]) {
-        let snapshot = lock(&self.warned)
+        let mut warned = lock(&self.warned)
             .get(&project)
             .cloned()
             .unwrap_or_default();
-        let mut next = HashMap::new();
+        let mut fresh = Vec::new();
         for overlap in current {
             let key = (overlap.task_a, overlap.task_b);
-            let previous = snapshot.get(&key);
-            if previous.is_none_or(|old| gained_paths(old, &overlap.paths)) {
-                note_coordinator(
-                    self.deps.agents.as_ref(),
-                    self.deliverer.as_ref(),
-                    project,
-                    overlap_note(overlap),
-                    "overlap",
-                )
-                .await;
+            if warned
+                .get(&key)
+                .is_none_or(|old| gained_paths(old, &overlap.paths))
+            {
+                fresh.push(overlap);
             }
-            next.insert(key, overlap.paths.clone());
+            // A pair stays known while it is out of sight (a git error, a task that waits
+            // for review), so it is not announced again when it comes back unchanged.
+            warned.entry(key).or_default().extend(overlap.paths.clone());
         }
-        lock(&self.warned).insert(project, next);
+        lock(&self.warned).insert(project, warned);
+        if fresh.is_empty() {
+            return;
+        }
+        note_coordinator(
+            self.deps.agents.as_ref(),
+            self.deliverer.as_ref(),
+            project,
+            overlaps_note(&fresh),
+            "overlap",
+        )
+        .await;
     }
 
     fn publish_if_changed(&self, project: ProjectId, current: Vec<Overlap>) {
