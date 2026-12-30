@@ -23,8 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Feed shows the servers the coordinator started and its screenshots in a Preview block, and an
   agent's Preview switch shows how many of its servers are running.
 
+- A coordinator that ends its reply with a question in plain text, instead of asking through
+  the question system, still reaches "Needs you" with a notification, and Feed marks the reply
+  "Waiting for your answer".
+
 ### Fixed
 
+- The app no longer shows stale agents, tasks or commands after a burst of activity: when it
+  falls behind the daemon's events, it reads its data again, and streamed agent text is sent
+  in short bursts instead of one event per word.
 - A stopped command no longer stays under "Running" on the Commands page and in the sidebar.
   The app reads the command list again when the page opens, the window comes back or the
   computer wakes.
