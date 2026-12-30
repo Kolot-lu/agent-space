@@ -245,14 +245,7 @@ async fn finish_compose(
         finish::load_after_recovery(&config, local_offset, &host, &governor, &graph, &store)
             .await?;
     let secrets = finish::build_secrets(&store, host.deps.clone(), Arc::clone(&host.secrets));
-    let questions = kas_app::QuestionService::new(
-        host.deps.clone(),
-        Arc::new(store.questions()),
-        redaction::feed(&store, &host.deps),
-        Arc::clone(&graph.mailbox),
-        Arc::clone(&ready.memory_stack.memory),
-        Arc::clone(&ready.memory_stack.rules),
-    );
+    let questions = finish::build_questions(&store, &host, &graph, &ready);
     let (changesets, tooling) = settings::build_changesets(
         &store,
         host.deps.clone(),

@@ -44,6 +44,7 @@ import { FeedProjectTokens } from "./feed-project-tokens";
 import { ComposerToolbar } from "../composer-toolbar";
 import { coordinatorConversation } from "../conversation";
 import { FeedComposer, FeedDropHost } from "./feed-composer";
+import { waitingReplyTexts } from "../waiting-reply";
 import { FeedStream } from "./feed-stream";
 
 export type FeedScreenProps = {
@@ -272,6 +273,7 @@ export function FeedScreen(props: FeedScreenProps) {
             hasMore={feed.hasMore()}
             loadingOlder={feed.loadingOlder()}
             onLoadOlder={() => void feed.loadOlder()}
+            waitingReplies={waitingReplyTexts(questions())}
             onOpenTask={props.onOpenTask}
             onOpenQuestion={(questionId) => {
               highlightId.set(questionId);
