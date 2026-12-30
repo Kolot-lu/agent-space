@@ -18,7 +18,7 @@ export function AppRoutes(props: { readonly session: AppSession }) {
         <AppStarting />
       </If>
       <If when={session.screen() === "welcome"}>
-        <SessionProviders session={session} variant="welcome" />
+        <SessionProviders session={session} />
       </If>
       <If when={!fullWindow()}>
         <ShellLayout session={session} />

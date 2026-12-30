@@ -7,7 +7,7 @@ function Chrome() {
   return (
     <View class="flex-1 bg-background">
       <TopBar
-        screen="doctor"
+        screen="settings"
         status="idle"
         detail="starting"
         showBrand

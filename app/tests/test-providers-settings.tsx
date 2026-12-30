@@ -4,6 +4,7 @@ import { SAMPLE_DOCTOR_REPORT } from "../src/features/doctor";
 import {
   SAMPLE_SETUP_STATUSES,
   createProviderSetupStore,
+  sampleGitSetupStore,
 } from "../src/features/providers";
 import { AppSettingsShell } from "../src/features/settings";
 import { SAMPLE_CATALOG_PROVIDERS } from "../src/features/settings/sample-models";
@@ -47,6 +48,7 @@ function Harness() {
         section={section()}
         onSectionChange={section.set}
         providerSetup={store}
+        gitSetup={sampleGitSetupStore()}
         catalog={SAMPLE_CATALOG_PROVIDERS}
         diagnostics={{ report: SAMPLE_DOCTOR_REPORT }}
         writeClipboard={async () => "written"}

@@ -45,6 +45,16 @@ test("the Providers page is not the welcome screen", async () => {
   expect(app.shows("id:providers-continue")).toBe(false);
   expect(app.shows("id:providers-welcome")).toBe(false);
   expect(app.shows("id:providers-diagnostics")).toBe(true);
+  expect(app.shows("id:providers-failover")).toBe(false);
+  expect(app.shows("id:settings-provider-claude-update")).toBe(true);
+  expect(screenTexts(app)).not.toContain("Manage");
+});
+
+test("Diagnostics on the Providers page opens Settings Diagnostics", async () => {
+  const app = await openShell("./tests/test-shell-pages-providers.tsx");
+  await app.waitFor("id:providers-page-title");
+  await app.press("id:providers-diagnostics");
+  await app.waitFor("id:doctor-table-header");
 });
 
 test("without an open project every page still has the sidebar", async () => {
@@ -53,7 +63,7 @@ test("without an open project every page still has the sidebar", async () => {
   expect(app.shows("id:app-sidebar")).toBe(true);
   expect(app.shows("id:workspace-project-nav")).toBe(false);
   await app.press("id:workspace-nav-providers");
-  await app.waitFor("id:providers-page-title");
+  await app.waitFor("id:settings-unavailable");
   expect(app.shows("id:app-sidebar")).toBe(true);
   await app.press("id:sidebar-view-all-projects");
   await app.waitFor("id:projects-root");
@@ -122,6 +132,6 @@ test("Gallery opens inside the shell and the sidebar leads back", async () => {
   const app = await openHarness("./tests/test-shell-gallery.tsx");
   await app.waitFor("id:app-sidebar");
   await app.press("id:workspace-nav-providers");
-  await app.waitFor("id:providers-root");
+  await app.waitFor("id:settings-unavailable");
   expect(app.shows("id:app-sidebar")).toBe(true);
 });

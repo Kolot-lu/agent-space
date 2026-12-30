@@ -6,7 +6,6 @@ import { EmptyState } from "../ui";
 import type { AppSession } from "./app-session";
 import { AppSettingsPage } from "./app-settings-page";
 import { projectDeviceList } from "./project-devices";
-import { SessionProviders } from "./session-providers";
 
 /**
  * Main area of the shell for every page that is not the open project's own panes.
@@ -17,9 +16,6 @@ export function AppPages(props: { readonly session: AppSession }) {
     projectDeviceList(session.devices.registry.entries(), session.devices.registry.permissionOf);
   return (
     <View testID="app-page" class="flex-1 min-w-0 min-h-0 bg-background">
-      <If when={session.screen() === "doctor"}>
-        <SessionProviders session={session} variant="page" />
-      </If>
       <If when={session.screen() === "projects"}>
         <ProjectsScreen
           projects={session.visibleProjects()}
