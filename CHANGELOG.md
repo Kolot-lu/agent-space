@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
 ### Changed
 
 - Providers has one page, in Settings. Its cards show every action (Update, Switch account,
@@ -22,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens it.
 - Feed shows the servers the coordinator started and its screenshots in a Preview block, and an
   agent's Preview switch shows how many of its servers are running.
-
+- The coordinator asks every question that needs your answer, choice or approval through
+  "Needs you", with a notification, instead of only in its reply.
 - A coordinator that ends its reply with a question in plain text, instead of asking through
   the question system, still reaches "Needs you" with a notification, and Feed marks the reply
   "Waiting for your answer".
@@ -116,5 +119,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Peer to peer access is off until the daemon is started with `kas serve --iroh`
   (or `kas service install --iroh`); the daemon the app starts does not have it on.
 
-[Unreleased]: https://github.com/Kolot-lu/agent-space/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Kolot-lu/agent-space/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Kolot-lu/agent-space/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Kolot-lu/agent-space/releases/tag/v0.1.0
