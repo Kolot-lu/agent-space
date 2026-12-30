@@ -250,6 +250,35 @@ jobs:
           name: release-files
           path: release
 
+      - name: Check out the changelog
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+          path: src
+
+      # The notes are the version's CHANGELOG section; a tag without one stops here, before a draft.
+      - name: Write the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          section="$(awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]*\]: /) { exit }
+            found { print }
+          ' src/CHANGELOG.md | sed -e 's/^### /## /' -e 's/^#### /### /')"
+          if [ -z "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          {
+            echo "Install the desktop app or \`kas\` alone as described in the [README](https://github.com/$GITHUB_REPOSITORY#install). Check downloads against \`SHA256SUMS\` (signed in \`SHA256SUMS.sig\`)."
+            echo
+            printf '%s\n' "$section"
+            echo
+            echo "Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -257,5 +286,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
-            --title "$GITHUB_REF_NAME" \
-            --notes "Draft created by the release workflow. Review the files, then publish it by hand."
+            --title "Kolot Agent Space ${GITHUB_REF_NAME#v}" \
+            --notes-file "$RUNNER_TEMP/notes.md"

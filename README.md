@@ -7,7 +7,14 @@
 </picture>
 <!-- markdownlint-enable MD033 -->
 
+[![Latest release](https://img.shields.io/github/v/release/Kolot-lu/agent-space)](https://github.com/Kolot-lu/agent-space/releases/latest)
+[![CI](https://github.com/Kolot-lu/agent-space/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Kolot-lu/agent-space/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/Kolot-lu/agent-space)](LICENSE)
+![macOS | Windows | Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-informational)
+
 Local desktop app that runs and coordinates AI coding agents.
+**[Download the latest release](https://github.com/Kolot-lu/agent-space/releases/latest)** ·
+[Install](#install) · [Quick start](#quick-start) · [Changelog](CHANGELOG.md)
 
 Kolot Agent Space (KAS) orchestrates the coding CLIs you already use and are logged
 into (for example Claude Code and Cursor). A coordinator agent plans work
