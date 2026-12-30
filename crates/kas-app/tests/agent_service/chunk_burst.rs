@@ -25,23 +25,73 @@ fn replies(kinds: &[AgentEventKind]) -> Vec<&str> {
         .collect()
 }
 
-async fn running() -> (Fixture, tempfile::TempDir, AgentId) {
+async fn running() -> (Fixture, tempfile::TempDir, AgentService, AgentId) {
     let fx = fixture();
-    let (git, _service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
-    (fx, git, agent.id())
+    let (git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
+    (fx, git, service, agent.id())
+}
+
+/// Streams `words` the way a model does: one event each, nothing in between.
+async fn stream(fx: &Fixture, agent: AgentId, words: &[&str]) {
+    let session = fx.connector.session(agent).unwrap();
+    for word in words {
+        session
+            .emit(AgentEventKind::AssistantText {
+                text: (*word).into(),
+            })
+            .await;
+    }
+}
+
+async fn think(fx: &Fixture, agent: AgentId, text: &str) {
+    let session = fx.connector.session(agent).unwrap();
+    session
+        .emit(AgentEventKind::Thought { text: text.into() })
+        .await;
+}
+
+async fn end_turn(fx: &Fixture, agent: AgentId) {
+    fx.connector
+        .session(agent)
+        .unwrap()
+        .emit_turn_finished()
+        .await;
+}
+
+/// The timeline as short words: the text and the events the tests look at.
+async fn order(fx: &Fixture, agent: AgentId) -> String {
+    timeline(fx, agent)
+        .await
+        .into_iter()
+        .filter_map(|kind| match kind {
+            AgentEventKind::AssistantText { text } => Some(format!("text:{text}")),
+            AgentEventKind::Thought { text } => Some(format!("thought:{text}")),
+            AgentEventKind::UserMessage { text, .. } => Some(format!("user:{text}")),
+            AgentEventKind::SessionClosed { .. } => Some("closed".into()),
+            AgentEventKind::TurnFinished { .. } => Some("end".into()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+/// Waits past the window and checks that the timeline is `order` and no text came later.
+async fn assert_nothing_lands_after(fx: &Fixture, agent: AgentId, order_now: &str) {
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert_eq!(order(fx, agent).await, order_now, "nothing lands later");
 }
 
 #[tokio::test]
 async fn a_burst_of_words_becomes_few_events_with_the_whole_text() {
-    let (fx, _git, agent) = running().await;
-    let session = fx.connector.session(agent).unwrap();
+    let (fx, _git, _service, agent) = running().await;
     let words: Vec<String> = (0..200).map(|n| format!("w{n} ")).collect();
-    for word in &words {
-        session
-            .emit(AgentEventKind::AssistantText { text: word.clone() })
-            .await;
-    }
-    session.emit_turn_finished().await;
+    stream(
+        &fx,
+        agent,
+        &words.iter().map(String::as_str).collect::<Vec<_>>(),
+    )
+    .await;
+    end_turn(&fx, agent).await;
 
     let kinds = timeline(&fx, agent).await;
     let texts = replies(&kinds);
@@ -55,28 +105,17 @@ async fn a_burst_of_words_becomes_few_events_with_the_whole_text() {
 
 #[tokio::test]
 async fn the_first_word_after_a_quiet_moment_is_not_delayed() {
-    let (fx, _git, agent) = running().await;
-    let session = fx.connector.session(agent).unwrap();
+    let (fx, _git, _service, agent) = running().await;
 
-    session
-        .emit(AgentEventKind::AssistantText { text: "Hi".into() })
-        .await;
+    stream(&fx, agent, &["Hi"]).await;
 
     assert_eq!(replies(&timeline(&fx, agent).await), vec!["Hi"]);
 }
 
 #[tokio::test]
 async fn a_word_that_waits_for_the_window_is_sent_without_another_event() {
-    let (fx, _git, agent) = running().await;
-    let session = fx.connector.session(agent).unwrap();
-    session
-        .emit(AgentEventKind::AssistantText {
-            text: "one ".into(),
-        })
-        .await;
-    session
-        .emit(AgentEventKind::AssistantText { text: "two".into() })
-        .await;
+    let (fx, _git, _service, agent) = running().await;
+    stream(&fx, agent, &["one ", "two"]).await;
 
     tokio::time::sleep(Duration::from_millis(250)).await;
 
@@ -85,66 +124,24 @@ async fn a_word_that_waits_for_the_window_is_sent_without_another_event() {
 
 #[tokio::test]
 async fn another_event_sends_the_waiting_text_first() {
-    let (fx, _git, agent) = running().await;
-    let session = fx.connector.session(agent).unwrap();
-    session
-        .emit(AgentEventKind::AssistantText { text: "a".into() })
-        .await;
-    session
-        .emit(AgentEventKind::AssistantText { text: "b".into() })
-        .await;
-    session
-        .emit(AgentEventKind::Thought { text: "hm".into() })
-        .await;
-    session
-        .emit(AgentEventKind::AssistantText { text: "c".into() })
-        .await;
-    session.emit_turn_finished().await;
+    let (fx, _git, _service, agent) = running().await;
+    stream(&fx, agent, &["a", "b"]).await;
+    think(&fx, agent, "hm").await;
+    stream(&fx, agent, &["c"]).await;
+    end_turn(&fx, agent).await;
 
-    let kinds: Vec<String> = timeline(&fx, agent)
-        .await
-        .into_iter()
-        .filter_map(|kind| match kind {
-            AgentEventKind::AssistantText { text } => Some(format!("text:{text}")),
-            AgentEventKind::Thought { text } => Some(format!("thought:{text}")),
-            AgentEventKind::TurnFinished { .. } => Some("end".into()),
-            _ => None,
-        })
-        .collect();
-    let joined = kinds.join("|");
+    let order = order(&fx, agent).await;
     assert!(
-        joined.ends_with("text:a|text:b|thought:hm|text:c|end")
-            || joined.ends_with("text:ab|thought:hm|text:c|end"),
-        "{joined}"
+        order.ends_with("text:a|text:b|thought:hm|text:c|end")
+            || order.ends_with("text:ab|thought:hm|text:c|end"),
+        "{order}"
     );
-}
-
-/// The timeline as short words, text and the event under test only.
-async fn order(fx: &Fixture, agent: AgentId) -> String {
-    timeline(fx, agent)
-        .await
-        .into_iter()
-        .filter_map(|kind| match kind {
-            AgentEventKind::AssistantText { text } => Some(format!("text:{text}")),
-            AgentEventKind::UserMessage { text, .. } => Some(format!("user:{text}")),
-            AgentEventKind::SessionClosed { .. } => Some("closed".into()),
-            _ => None,
-        })
-        .collect::<Vec<_>>()
-        .join("|")
 }
 
 #[tokio::test]
 async fn a_message_recorded_while_text_waits_comes_after_that_text() {
-    let fx = fixture();
-    let (_git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
-    let agent = agent.id();
-    let session = fx.connector.session(agent).unwrap();
-    for text in ["one ", "two"] {
-        session
-            .emit(AgentEventKind::AssistantText { text: text.into() })
-            .await;
-    }
+    let (fx, _git, service, agent) = running().await;
+    stream(&fx, agent, &["one ", "two"]).await;
 
     service.record_user_message(agent, "later").await.unwrap();
 
@@ -154,26 +151,15 @@ async fn a_message_recorded_while_text_waits_comes_after_that_text() {
             || order.ends_with("text:one two|user:later"),
         "{order}"
     );
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    assert!(
-        order.ends_with("user:later") && self::order(&fx, agent).await == order,
-        "nothing lands after the message"
-    );
+    assert_nothing_lands_after(&fx, agent, &order).await;
 }
 
 #[tokio::test]
 async fn a_session_closed_while_text_waits_comes_after_that_text() {
-    let fx = fixture();
-    let (_git, service, agent) = spawn_worker_prompted(&fx, PermissionMode::Manual, "go").await;
-    let agent = agent.id();
-    let session = fx.connector.session(agent).unwrap();
+    let (fx, _git, service, agent) = running().await;
     // Only an idle agent can sleep: its turn ends, and a late chunk is still waiting.
-    session.emit_turn_finished().await;
-    for text in ["one ", "two"] {
-        session
-            .emit(AgentEventKind::AssistantText { text: text.into() })
-            .await;
-    }
+    end_turn(&fx, agent).await;
+    stream(&fx, agent, &["one ", "two"]).await;
 
     service.sleep(ProjectScope::Owner, agent).await.unwrap();
 
@@ -182,10 +168,5 @@ async fn a_session_closed_while_text_waits_comes_after_that_text() {
         order.ends_with("text:one |text:two|closed") || order.ends_with("text:one two|closed"),
         "{order}"
     );
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    assert_eq!(
-        self::order(&fx, agent).await,
-        order,
-        "nothing lands after the close"
-    );
+    assert_nothing_lands_after(&fx, agent, &order).await;
 }

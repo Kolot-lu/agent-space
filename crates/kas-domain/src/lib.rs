@@ -81,7 +81,7 @@ pub use event::{
     AgentEvent, AgentEventKind, LimitKind, PlanEntry, PlanEntryStatus, StopReason, ToolCallStatus,
     ToolKind,
 };
-pub use event_merge::merge_text_chunks;
+pub use event_merge::{is_chunk, join_chunk, merge_text_chunks, same_chunk_kind};
 pub use forge::{
     CiState, FORGE_POLL_MAX_SECS, FORGE_POLL_SECS, ForgeConnection, ForgeKind, ForgeLink,
     ForgeLinkKind, ForgeOption, ForgeOptions, ForgeRepoMap, ForgeSettings, ForgeSlug,

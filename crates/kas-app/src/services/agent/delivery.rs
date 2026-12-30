@@ -1,7 +1,7 @@
 //! Event sink wiring: turn/permission/error/exit events from a live session into domain
 //! commands, mailbox delivery and permission auto-resolution.
 
-use super::chunk_burst::{ChunkBurst, is_chunk};
+use super::chunk_burst::ChunkBurst;
 use super::load_agent;
 use super::permissions::{cancel_request, close_pending, policy_auto_option, resolve_permission};
 use super::read_guard::read_only_refusal;
@@ -12,7 +12,7 @@ use crate::{AppEvent, AppResult, Deps, MailboxService};
 use kas_domain::{
     AccountUsage, Agent, AgentCommand, AgentEventKind, AgentId, AgentStatus, Answerer,
     ContextUsage, PermissionRequest, PermissionRequestId, StopReason, TokenUsage, ToolCallStatus,
-    ToolKind,
+    ToolKind, is_chunk,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};

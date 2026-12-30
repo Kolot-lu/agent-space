@@ -7,7 +7,7 @@
 //! sends what waits first, so the order of the timeline never changes.
 
 use crate::{AppEvent, Deps};
-use kas_domain::{AgentEventKind, AgentId};
+use kas_domain::{AgentEventKind, AgentId, join_chunk, same_chunk_kind};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use time::OffsetDateTime;
@@ -43,37 +43,6 @@ impl Waiting {
             _ => "",
         }
     }
-
-    fn same_kind(&self, other: &AgentEventKind) -> bool {
-        matches!(
-            (&self.kind, other),
-            (
-                AgentEventKind::AssistantText { .. },
-                AgentEventKind::AssistantText { .. }
-            ) | (
-                AgentEventKind::Thought { .. },
-                AgentEventKind::Thought { .. }
-            )
-        )
-    }
-
-    fn join(&mut self, chunk: AgentEventKind) {
-        if let (
-            AgentEventKind::AssistantText { text } | AgentEventKind::Thought { text },
-            AgentEventKind::AssistantText { text: more } | AgentEventKind::Thought { text: more },
-        ) = (&mut self.kind, chunk)
-        {
-            text.push_str(&more);
-        }
-    }
-}
-
-/// Whether `kind` is streamed text that may wait to be joined.
-pub(super) fn is_chunk(kind: &AgentEventKind) -> bool {
-    matches!(
-        kind,
-        AgentEventKind::AssistantText { .. } | AgentEventKind::Thought { .. }
-    )
 }
 
 impl ChunkBurst {
@@ -92,12 +61,12 @@ impl ChunkBurst {
         if state
             .waiting
             .as_ref()
-            .is_some_and(|waiting| !waiting.same_kind(&chunk))
+            .is_some_and(|waiting| !same_chunk_kind(&waiting.kind, &chunk))
         {
             self.send(&mut state).await;
         }
         match &mut state.waiting {
-            Some(waiting) => waiting.join(chunk),
+            Some(waiting) => join_chunk(&mut waiting.kind, chunk),
             None => state.waiting = Some(Waiting { kind: chunk, at }),
         }
         let quiet = state.last_sent.is_none_or(|sent| sent.elapsed() >= WINDOW);

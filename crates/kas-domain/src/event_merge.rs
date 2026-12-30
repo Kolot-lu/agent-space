@@ -14,9 +14,9 @@ pub fn merge_text_chunks(events: Vec<AgentEvent>) -> Vec<AgentEvent> {
     let mut aside: Vec<AgentEvent> = Vec::new();
     for event in events {
         if let Some(open) = run.as_mut()
-            && extends(open, &event)
+            && same_chunk_kind(&open.kind, &event.kind)
         {
-            append_text(open, event.kind);
+            join_chunk(&mut open.kind, event.kind);
             continue;
         }
         if run.is_some() && is_usage(&event.kind) {
@@ -36,7 +36,9 @@ pub fn merge_text_chunks(events: Vec<AgentEvent>) -> Vec<AgentEvent> {
     merged
 }
 
-fn is_chunk(kind: &AgentEventKind) -> bool {
+/// Whether `kind` is streamed text: an assistant reply or a thought.
+#[must_use]
+pub fn is_chunk(kind: &AgentEventKind) -> bool {
     matches!(
         kind,
         AgentEventKind::AssistantText { .. } | AgentEventKind::Thought { .. }
@@ -50,10 +52,11 @@ fn is_usage(kind: &AgentEventKind) -> bool {
     )
 }
 
-/// Whether `next` is another chunk of the same kind as the open run.
-fn extends(open: &AgentEvent, next: &AgentEvent) -> bool {
+/// Whether both are assistant text, or both are thoughts.
+#[must_use]
+pub fn same_chunk_kind(a: &AgentEventKind, b: &AgentEventKind) -> bool {
     matches!(
-        (&open.kind, &next.kind),
+        (a, b),
         (
             AgentEventKind::AssistantText { .. },
             AgentEventKind::AssistantText { .. }
@@ -64,11 +67,12 @@ fn extends(open: &AgentEvent, next: &AgentEvent) -> bool {
     )
 }
 
-fn append_text(open: &mut AgentEvent, next: AgentEventKind) {
+/// Adds the text of the chunk `next` to the chunk `open`; other kinds are left as they are.
+pub fn join_chunk(open: &mut AgentEventKind, next: AgentEventKind) {
     if let (
         AgentEventKind::AssistantText { text } | AgentEventKind::Thought { text },
         AgentEventKind::AssistantText { text: more } | AgentEventKind::Thought { text: more },
-    ) = (&mut open.kind, next)
+    ) = (open, next)
     {
         text.push_str(&more);
     }
