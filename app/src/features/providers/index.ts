@@ -52,3 +52,4 @@ export {
   storeCardActions,
 } from "./provider-lists";
 export { StoreApiKeySheet, type StoreApiKeySheetProps } from "./store-api-key-sheet";
+export { updateNoticeText } from "./update-notice";

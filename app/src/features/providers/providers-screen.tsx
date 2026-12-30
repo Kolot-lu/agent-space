@@ -12,6 +12,7 @@ import { GitCard } from "./git-card";
 import type { GitSetupStore } from "./git-store";
 import { ProvidersPageHeading, WelcomeHeading } from "./providers-heading";
 import { ProviderCard } from "./provider-card";
+import { updateNoticeText } from "./update-notice";
 import {
   comingSoonProviderIds,
   providerNameOf,
@@ -31,6 +32,7 @@ export type ProvidersScreenProps = {
   readonly daemonMissing?: string | null;
   readonly doctorLoading?: boolean;
   readonly onContinue?: () => void;
+  /** Welcome variant: a ready card's Manage button (opens Settings › Providers). */
   readonly onManage?: () => void;
   readonly onRecheckDoctor?: () => void;
   /** Starts the daemon again (the install card's Retry). */
@@ -38,8 +40,8 @@ export type ProvidersScreenProps = {
   readonly writeClipboard?: (text: string) => Promise<"written" | "failed" | "requested">;
   /** `welcome`: first run with Continue (default). `page`: the Providers page in the app shell. */
   readonly variant?: "welcome" | "page";
-  /** Page variant: opens Settings › Providers & failover. */
-  readonly onFailover?: () => void;
+  /** Page variant: opens Diagnostics (Settings › Diagnostics) instead of the in-page report. */
+  readonly onDiagnostics?: () => void;
 };
 
 /**
@@ -61,6 +63,14 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
   }
 
   const nameOf = (id: string): string => providerNameOf(id, props.catalog);
+
+  function openDiagnostics(): void {
+    if (props.onDiagnostics != null) {
+      props.onDiagnostics();
+    } else {
+      showDoctor.set(true);
+    }
+  }
 
   function canContinue(): boolean {
     return providersAllowContinue(store.statuses());
@@ -117,10 +127,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
               when={isPage()}
               else={<WelcomeHeading />}
             >
-              <ProvidersPageHeading
-                onFailover={props.onFailover}
-                onDiagnostics={() => showDoctor.set(true)}
-              />
+              <ProvidersPageHeading onDiagnostics={openDiagnostics} />
             </If>
 
             <If when={store.error() != null && store.error() !== ""}>
@@ -148,21 +155,49 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
 
               <View class="flex-row flex-wrap gap-3">
                 <Each of={setupCards()}>
-                  {(status) => (
-                    <View class="flex-1 min-w-[280px] max-w-[480px]">
-                      <ProviderCard
-                        status={status()}
-                        displayName={nameOf(status().provider)}
-                        models={store.modelsOf(status().provider)}
-                        {...storeCardActions(store, status().provider, () =>
-                          apiKeyProvider.set(status().provider),
-                        )}
-                        testID={`provider-card-${status().provider}`}
-                        onManage={props.onManage}
-                        writeClipboard={props.writeClipboard}
-                      />
-                    </View>
-                  )}
+                  {(status) => {
+                    const id = () => status().provider;
+                    return (
+                      <View class="flex-1 min-w-[280px] max-w-[480px]">
+                        <ProviderCard
+                          status={status()}
+                          displayName={nameOf(id())}
+                          models={store.modelsOf(id())}
+                          {...storeCardActions(store, id(), () => apiKeyProvider.set(id()))}
+                          testID={isPage() ? `settings-provider-${id()}` : `provider-card-${id()}`}
+                          onManage={isPage() ? undefined : props.onManage}
+                          writeClipboard={props.writeClipboard}
+                          settings={
+                            isPage()
+                              ? {
+                                  onUpdate: () => void store.update(id()),
+                                  onSwitchAccount: () => void store.switchAccount(id()),
+                                  onSignOut: () => void store.signOut(id()),
+                                  onReinstall: () => void store.reinstall(id()),
+                                  onRemove: () => void store.remove(id()),
+                                }
+                              : undefined
+                          }
+                        />
+                        <If when={isPage() && store.updateNotice()[id()] != null}>
+                          <Text
+                            testID={`settings-provider-${id()}-notice`}
+                            class="pt-1.5 text-[13px] text-muted-foreground"
+                          >
+                            {updateNoticeText(nameOf(id()), store.updateNotice()[id()])}
+                          </Text>
+                        </If>
+                        <If when={isPage() && store.actionError()[id()] != null}>
+                          <Text
+                            testID={`settings-provider-${id()}-error`}
+                            class="pt-1.5 text-[13px] text-destructive"
+                          >
+                            {store.actionError()[id()] ?? ""}
+                          </Text>
+                        </If>
+                      </View>
+                    );
+                  }}
                 </Each>
               </View>
 
@@ -210,7 +245,7 @@ export function ProvidersScreen(props: ProvidersScreenProps) {
                   <NshButton
                     testID="providers-developer-details"
                     accessibilityLabel="Developer details"
-                    onPress={() => showDoctor.set(true)}
+                    onPress={openDiagnostics}
                     class="self-start py-0.5"
                   >
                     <Text class="text-[13px] leading-[18px] text-primary underline">

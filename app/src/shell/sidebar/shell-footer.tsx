@@ -7,10 +7,15 @@ export function activeFooterItem(session: AppSession): SidebarFooterItem | null 
   switch (session.screen()) {
     case "commands":
       return "commands";
-    case "doctor":
-      return "providers";
     case "settings":
-      return session.settingsSection() === "devices" ? "devices" : "settings";
+      switch (session.settingsSection()) {
+        case "devices":
+          return "devices";
+        case "providers":
+          return "providers";
+        default:
+          return "settings";
+      }
     default:
       return null;
   }

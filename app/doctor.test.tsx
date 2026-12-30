@@ -28,15 +28,13 @@ test("doctor report renders after start without pressing Re-check", async () => 
     width: 1100,
     height: 720,
   });
-  await app.waitFor("id:providers-root");
-  await app.press("id:providers-developer-details");
   await app.waitFor("id:doctor-table-header");
   const texts = app.texts().map((t) => String(t));
   expect(texts).toContain("claude");
   expect(texts).toContain("git found");
   expect(app.shows("id:doctor-empty")).toBe(false);
   expect(texts.some((t) => t.includes("Checking this machine"))).toBe(false);
-  expect(texts.some((t) => t.includes("We checked this machine"))).toBe(true);
+  expect(texts.some((t) => t.includes("Developer details"))).toBe(true);
 });
 
 test("doctor empty state when daemon unreachable", async () => {

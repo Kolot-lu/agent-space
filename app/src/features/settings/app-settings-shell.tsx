@@ -17,7 +17,7 @@ import { TemplatesSettings } from "./templates";
 import { ModelsSettingsScreen } from "./models-settings-screen";
 import { ResourcesSettings, type ResourcesSettingsProps } from "./resources-settings";
 import { DoctorScreen } from "../doctor";
-import type { ProviderSetupStore } from "../providers";
+import type { GitSetupStore, ProviderSetupStore } from "../providers";
 import { ProvidersSettings } from "./providers-settings";
 import { StatsSettings } from "../stats";
 import type { UpdateHub, UpdatesController } from "../updates";
@@ -54,6 +54,8 @@ export type AppSettingsShellProps = {
   readonly clientOfDevice?: DevicesSettingsProps["clientOfDevice"];
   /** Provider setup store (Providers page). */
   readonly providerSetup?: ProviderSetupStore;
+  /** Git setup for the Providers page's git card. */
+  readonly gitSetup?: GitSetupStore;
   /** Provider catalog for display names. */
   readonly catalog?: readonly ProviderInfo[];
   /** Doctor payload for the Diagnostics page. */
@@ -84,9 +86,11 @@ export function AppSettingsShell(props: AppSettingsShellProps) {
             onSetupProvider={props.onSetupProvider}
           />
         </If>
-        <If when={props.section === "providers" && props.providerSetup != null}>
+        <If when={props.section === "providers" && props.providerSetup != null && props.gitSetup != null}>
           <ProvidersSettings
             store={props.providerSetup!}
+            gitSetup={props.gitSetup!}
+            onDiagnostics={() => props.onSectionChange("diagnostics")}
             catalog={props.catalog}
             writeClipboard={props.writeClipboard}
           />

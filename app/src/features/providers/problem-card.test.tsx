@@ -80,11 +80,10 @@ test("Reinstall asks first, then runs", async () => {
 });
 
 const PAGES = [
-  { harness: "./problem-screen-harness.tsx", claude: "provider-card-claude", cursor: "provider-card-cursor" },
   { harness: "./problem-settings-harness.tsx", claude: "settings-provider-claude", cursor: "settings-provider-cursor" },
 ] as const;
 
-test("both pages show the same repair for a missing or broken program", async () => {
+test("the Providers page shows the repair for a missing or broken program", async () => {
   for (const page of PAGES) {
     const app = await open(page.harness, { platform: "macos", width: 1400, height: 1400 });
     await app.waitFor(`id:${page.claude}-fix`);

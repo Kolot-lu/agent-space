@@ -21,9 +21,8 @@ export function WelcomeHeading() {
   );
 }
 
-/** Providers page header (design `Providers`): title, line, Failover settings and Diagnostics. */
+/** Providers page header (design `Providers`): title, line and Diagnostics. */
 export function ProvidersPageHeading(props: {
-  readonly onFailover?: () => void;
   readonly onDiagnostics: () => void;
 }) {
   return (
@@ -40,14 +39,6 @@ export function ProvidersPageHeading(props: {
           from here; no terminal needed.
         </Text>
       </View>
-      <If when={props.onFailover != null}>
-        <Button
-          icon="refresh"
-          label="Failover settings"
-          testID="providers-failover"
-          onPress={props.onFailover}
-        />
-      </If>
       <Button
         icon="doctor"
         label="Diagnostics"
