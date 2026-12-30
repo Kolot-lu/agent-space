@@ -88,6 +88,8 @@ impl CommandService {
             wait: keep.wait,
             env: keep.env,
             secrets,
+            task: run.task(),
+            description: run.description().map(str::to_owned),
         })
         .await
     }

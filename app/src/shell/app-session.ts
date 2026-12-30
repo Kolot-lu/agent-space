@@ -314,6 +314,17 @@ export function createAppSession(
     openAgent: pending.openAgent,
     openQuestion: pending.openQuestion,
     questionToOpen: pending.question,
+    targetToOpen: pending.target,
+    clearTargetToOpen: pending.clearTarget,
+    /** Open a project, then an agent or task in it (from the Commands page). */
+    openProjectTarget: (project: Project["id"], kind: "agent" | "task", id: string): void => {
+      const found = projects()?.find((p) => p.id === project);
+      if (found == null) {
+        return;
+      }
+      nav.openProject(found);
+      pending.openTarget({ kind, id });
+    },
     clearQuestionToOpen: pending.clearQuestion,
     recheckDoctor,
     refreshProjects,

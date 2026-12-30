@@ -1,6 +1,6 @@
 import { Scroll, Text, View, cleanup, effect, signal } from "nsh";
 import type { DaemonClient } from "../../api";
-import type { Agent, CommandRun, Project } from "../../generated";
+import type { Agent, AgentId, CommandRun, Project, TaskId } from "../../generated";
 import { Button, EmptyState, LoadingIndicator } from "../../ui";
 import { DeviceHeader } from "./device-header";
 import { FinishedSection } from "./finished-section";
@@ -8,6 +8,7 @@ import { KillSheet } from "./kill-sheet";
 import { QueuedSection } from "./queued-section";
 import { RunningSection } from "./running-section";
 import { formatArgv } from "./format";
+import { describeRun, tildeHome } from "./who";
 import {
   createCommandsStore,
   type CommandsStore,
@@ -16,7 +17,12 @@ import {
 export type CommandsScreenProps = {
   readonly client: DaemonClient | null;
   readonly projects?: readonly Project[] | null;
+  /** Agents to name runs by; defaults to the ones the store read. */
   readonly agents?: readonly Agent[] | null;
+  /** Opens an agent of a project (the workspace shows it). */
+  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
+  /** Opens a task of a project. */
+  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   /** Injected store for screenshot / unit harnesses. */
   readonly store?: CommandsStore;
   readonly deviceName?: string;
@@ -58,6 +64,12 @@ export function CommandsScreen(props: CommandsScreenProps) {
   });
 
   const groups = () => store.groups();
+  const agents = () => props.agents ?? store.agents();
+  const tasks = () => store.tasks();
+  const killWho = () => {
+    const target = killTarget();
+    return target == null ? null : describeRun(target, agents(), tasks());
+  };
   const memoryWaiting = () =>
     groups().queued.some(
       (run) =>
@@ -145,7 +157,10 @@ export function CommandsScreen(props: CommandsScreenProps) {
             runningLight={store.runningLight()}
             runs={groups().queued}
             projects={props.projects}
-            agents={props.agents}
+            agents={agents()}
+            tasks={tasks()}
+            onOpenAgent={props.onOpenAgent}
+            onOpenTask={props.onOpenTask}
             onRunNext={(id) => {
               void store.runNext(id);
             }}
@@ -156,7 +171,10 @@ export function CommandsScreen(props: CommandsScreenProps) {
           <RunningSection
             runs={groups().running}
             projects={props.projects}
-            agents={props.agents}
+            agents={agents()}
+            tasks={tasks()}
+            onOpenAgent={props.onOpenAgent}
+            onOpenTask={props.onOpenTask}
             heavyCap={store.limits()?.heavy_cap}
             runningLight={store.runningLight()}
             onKill={openKill}
@@ -164,7 +182,10 @@ export function CommandsScreen(props: CommandsScreenProps) {
           <FinishedSection
             runs={groups().finished}
             projects={props.projects}
-            agents={props.agents}
+            agents={agents()}
+            tasks={tasks()}
+            onOpenAgent={props.onOpenAgent}
+            onOpenTask={props.onOpenTask}
             openId={store.openOutputId()}
             outputLines={store.outputLines()}
             outputLoading={store.outputLoading()}
@@ -176,7 +197,13 @@ export function CommandsScreen(props: CommandsScreenProps) {
       </If>
       <KillSheet
         open={killTarget() != null}
-        argv={killTarget() != null ? formatArgv(killTarget()!.argv) : ""}
+        argv={killTarget() != null ? tildeHome(formatArgv(killTarget()!.argv)) : ""}
+        headline={killWho()?.headline}
+        byline={
+          killWho() == null
+            ? undefined
+            : [killWho()!.agentName, killWho()!.taskTitle].filter((part) => part != null).join(" · ")
+        }
         busy={killBusy()}
         onClose={() => killTarget.set(null)}
         onConfirm={(reason) => {

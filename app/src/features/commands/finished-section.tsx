@@ -1,5 +1,13 @@
 import { Text, View } from "nsh";
-import type { Agent, CommandId, CommandRun, Project } from "../../generated";
+import type {
+  Agent,
+  AgentId,
+  CommandId,
+  CommandRun,
+  Project,
+  Task,
+  TaskId,
+} from "../../generated";
 import {
   Button,
   Chip,
@@ -7,6 +15,7 @@ import {
   LoadingIndicator,
   LogView,
   Panel,
+  textTooltip,
   type LogLine,
 } from "../../ui";
 import { repoNameForCwd } from "../repositories";
@@ -19,11 +28,16 @@ import {
 } from "./format";
 import { BesideChip } from "./beside-chip";
 import { agentName, projectName } from "./names";
+import { CommandWho } from "./command-who";
+import { describeRun, tildeHome } from "./who";
 
 export type FinishedSectionProps = {
   readonly runs: readonly CommandRun[];
   readonly projects?: readonly Project[] | null;
   readonly agents?: readonly Agent[] | null;
+  readonly tasks?: readonly Task[] | null;
+  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
+  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly openId: CommandId | null;
   readonly outputLines: Record<string, string[] | undefined>;
   readonly outputLoading: Record<string, boolean | undefined>;
@@ -60,6 +74,7 @@ export function FinishedSection(props: FinishedSectionProps) {
         <Panel class="overflow-hidden">
           <Each of={props.runs}>
             {(run) => {
+              const who = () => describeRun(run(), props.agents, props.tasks);
               const pill = () => exitPill(run().status);
               const note = () => finishedNote(run().status, resolveAgent);
               const isOpen = () => props.openId === run().id;
@@ -87,7 +102,17 @@ export function FinishedSection(props: FinishedSectionProps) {
                       </If>
                     </View>
                     <View class="flex-1 min-w-0 gap-0.5" style={{ flexShrink: 1 }}>
-                      <View class="flex-row items-center gap-1.5 min-w-0">
+                      <Text
+                        testID={`commands-headline-${run().id}`}
+                        class="text-[13px] leading-[18px] font-medium text-foreground"
+                        style={{ numberOfLines: 1 }}
+                      >
+                        {() => who().headline}
+                      </Text>
+                      <View
+                        class="flex-row items-center gap-1.5 min-w-0"
+                        tooltip={textTooltip(tildeHome(formatArgv(run().argv)))}
+                      >
                         <If
                           when={finishedRepoName(run(), props.projects)}
                         >
@@ -100,10 +125,10 @@ export function FinishedSection(props: FinishedSectionProps) {
                           )}
                         </If>
                         <Text
-                          class="font-mono text-[12px] leading-[17px] text-foreground flex-1 min-w-0"
+                          class="font-mono text-[12px] leading-[17px] text-muted-foreground flex-1 min-w-0"
                           style={{ numberOfLines: 2 }}
                         >
-                          {() => formatArgv(run().argv)}
+                          {() => tildeHome(formatArgv(run().argv))}
                         </Text>
                         <If when={run().light_lane === true}>
                           <BesideChip testID={`commands-beside-${run().id}`} />
@@ -113,15 +138,22 @@ export function FinishedSection(props: FinishedSectionProps) {
                         {() => formatEndedAt(run().finished_at)}
                       </Text>
                     </View>
-                    <View style={{ width: 140, flexShrink: 0 }}>
-                      <Text
-                        class="text-[12px] text-muted-foreground"
-                        style={{ numberOfLines: 2 }}
-                      >
-                        {() =>
-                          `${projectName(run().project, props.projects)} · ${agentName(run().agent, props.agents)}`
+                    <View style={{ width: 200, flexShrink: 0 }}>
+                      <CommandWho
+                        testID={`commands-who-${run().id}`}
+                        who={who()}
+                        lead={projectName(run().project, props.projects)}
+                        onOpenAgent={
+                          props.onOpenAgent != null
+                            ? (agent) => props.onOpenAgent?.(agent, run().project)
+                            : undefined
                         }
-                      </Text>
+                        onOpenTask={
+                          props.onOpenTask != null
+                            ? (task) => props.onOpenTask?.(task, run().project)
+                            : undefined
+                        }
+                      />
                     </View>
                     <View style={{ width: 56, flexShrink: 0 }}>
                       <Text class="text-[12px] tabular-nums text-foreground">

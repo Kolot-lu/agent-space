@@ -427,6 +427,8 @@ async fn running_commands_need_confirm_and_all_commands_end() {
         wait: WaitMode::Detached,
         env: Vec::new(),
         secrets: ResolvedSecrets::empty(),
+        task: None,
+        description: None,
     };
     let first = commands.run(request()).await.unwrap();
     let second = commands.run(request()).await.unwrap();

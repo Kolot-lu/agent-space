@@ -58,6 +58,9 @@ pub(crate) fn sample_command_run() -> CommandRun {
         finished_at: None,
         peak_rss_bytes: None,
         light_lane: None,
+        task: None,
+        agent_name: None,
+        description: None,
     }
 }
 

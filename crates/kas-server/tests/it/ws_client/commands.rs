@@ -84,6 +84,8 @@ pub(super) async fn seed_heavy_pair(
                 wait: WaitMode::Detached,
                 env: Vec::new(),
                 secrets: kas_app::ResolvedSecrets::empty(),
+                task: None,
+                description: None,
             })
             .await
             .expect("run");

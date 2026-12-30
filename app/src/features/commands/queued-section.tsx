@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { Agent, CommandRun, Project } from "../../generated";
+import type { Agent, AgentId, CommandRun, Project, Task, TaskId } from "../../generated";
 import { Button, Icon, Panel } from "../../ui";
 import { ClassChip } from "./class-chip";
 import { CommandArgvMeta } from "./command-argv-meta";
@@ -9,6 +9,9 @@ export type QueuedSectionProps = {
   readonly runs: readonly CommandRun[];
   readonly projects?: readonly Project[] | null;
   readonly agents?: readonly Agent[] | null;
+  readonly tasks?: readonly Task[] | null;
+  readonly onOpenAgent?: (agent: AgentId, project: CommandRun["project"]) => void;
+  readonly onOpenTask?: (task: TaskId, project: CommandRun["project"]) => void;
   readonly onRunNext: (id: string) => void;
   readonly onCancel: (id: string) => void;
   readonly runningLight?: number;
@@ -79,6 +82,9 @@ export function QueuedSection(props: QueuedSectionProps) {
                     run={run()}
                     projects={props.projects}
                     agents={props.agents}
+                    tasks={props.tasks}
+                    onOpenAgent={props.onOpenAgent}
+                    onOpenTask={props.onOpenTask}
                   />
                   <ClassChip cls={run().class} />
                   <View class="flex-row items-center gap-1 min-w-[120px]">

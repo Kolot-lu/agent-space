@@ -4,6 +4,10 @@ import { AppDialog, Button, TextInput } from "../../ui";
 export type KillSheetProps = {
   readonly open: boolean;
   readonly argv: string;
+  /** What the command is for, as the rows show it. */
+  readonly headline?: string;
+  /** Who started it, "agent · task". */
+  readonly byline?: string;
   readonly busy?: boolean;
   readonly onClose: () => void;
   readonly onConfirm: (reason: string | undefined) => void;
@@ -49,9 +53,22 @@ export function KillSheet(props: KillSheetProps) {
           >
             Kill this command?
           </Text>
+          <If when={props.headline != null && props.headline !== ""}>
+            <Text
+              testID="kill-command-headline"
+              class="text-[13px] leading-[18px] font-medium text-foreground"
+            >
+              {props.headline ?? ""}
+            </Text>
+          </If>
           <Text class="text-[13px] leading-[18px] font-mono text-muted-foreground">
             {props.argv}
           </Text>
+          <If when={props.byline != null && props.byline !== ""}>
+            <Text testID="kill-command-byline" class="text-[12px] leading-[16px] text-muted-foreground">
+              {props.byline ?? ""}
+            </Text>
+          </If>
           <Text class="text-[13px] leading-[18px] text-muted-foreground">
             The process tree is stopped. The agent is told why, when a reason is
             given.

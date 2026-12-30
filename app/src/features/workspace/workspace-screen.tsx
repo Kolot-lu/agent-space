@@ -6,6 +6,7 @@ import type {
   PermissionRequest,
   Project,
   Task,
+  TaskId,
 } from "../../generated";
 import { createLastRead, watchLink } from "../../api";
 import { loadWhen } from "../../ui";
@@ -208,6 +209,23 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
       props.onOpenQuestionApplied?.();
     });
   });
+  const taskToOpen = signal<TaskId | null>(null);
+  effect(() => {
+    const target = props.openTarget;
+    if (target == null) {
+      return;
+    }
+    // Written after this run: the effect must not write signals itself.
+    queueMicrotask(() => {
+      if (target.kind === "agent") {
+        nav.selectAgentById(target.id as AgentId);
+      } else {
+        taskToOpen.set(target.id as TaskId);
+        nav.clearAndSelect({ type: "tasks" });
+      }
+      props.onOpenTargetApplied?.();
+    });
+  });
   const unbindPendingCount = props.bindPendingCount?.(needsYou);
   cleanup(() => unbindPendingCount?.());
 
@@ -360,6 +378,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
           sessionsStore={props.sessionsStore}
           onSelectCommands={props.onCommands}
           onSelectAgentById={nav.selectAgentById}
+          openTaskId={taskToOpen()}
           onSelectRules={() => nav.clearAndSelect({ type: "rules" })}
           onOpenRepositories={() => openSettingsSection("repositories")}
           onSelectFeed={() => nav.clearAndSelect({ type: "feed" })}

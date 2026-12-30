@@ -77,6 +77,8 @@ fn secret_req(
         wait: WaitMode::Detached,
         env,
         secrets,
+        task: None,
+        description: None,
     }
 }
 

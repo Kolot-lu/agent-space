@@ -17,6 +17,10 @@ pub(crate) struct EnvVarArgs {
 pub(crate) struct RunCommandArgs {
     /// Argument vector including the program.
     pub argv: Vec<String>,
+    /// One plain line (up to 80 characters) on what the command is for, shown to the user on the
+    /// Commands page. Optional.
+    #[serde(default)]
+    pub description: Option<String>,
     /// Absolute cwd inside the project or agent workspace.
     #[serde(default)]
     pub cwd: Option<String>,

@@ -65,6 +65,8 @@ export function AppPages(props: { readonly session: AppSession }) {
               client={client()}
               store={session.commands}
               projects={session.projects()}
+              onOpenAgent={(agent, project) => session.openProjectTarget(project, "agent", agent)}
+              onOpenTask={(task, project) => session.openProjectTarget(project, "task", task)}
               deviceName={session.devices.registry.entry(session.activeDevice())?.name}
             />
           )}

@@ -27,6 +27,8 @@ async fn remove_agent_refuses_a_busy_worker_and_leaves_running_commands_to_the_u
             wait: WaitMode::Detached,
             env: Vec::new(),
             secrets: ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .expect("run");

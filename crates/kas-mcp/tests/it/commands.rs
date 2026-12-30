@@ -144,3 +144,49 @@ async fn get_system_load_includes_profile_line() {
     assert!(text.contains("heavy cap"), "{text}");
     assert!(text.contains("background:"), "{text}");
 }
+
+#[tokio::test]
+async fn run_records_the_task_the_agent_name_and_the_description() {
+    use crate::common::seed::seed_task;
+    use kas_app::CommandFilter;
+
+    let fx = fixture("kas-mcp-commands-context").await;
+    fx.command_runner.push_script(long_script());
+    fx.command_runner.push_script(long_script());
+    let task = seed_task(&fx, "Providers page", Some(fx.worker_id)).await;
+
+    let described = call_worker_tool(
+        &fx,
+        "run_command",
+        r#"{"argv":["echo","hi"],"class":"other","wait":"detached","description":"Full check of the Providers page change"}"#,
+    )
+    .await;
+    let plain = call_worker_tool(
+        &fx,
+        "run_command",
+        r#"{"argv":["echo","again"],"class":"other","wait":"detached"}"#,
+    )
+    .await;
+
+    let runs = fx.commands.list(CommandFilter {
+        project: Some(fx.project_id),
+        agent: Some(fx.worker_id),
+        include_finished: true,
+    });
+    let find = |reply: &str| {
+        let id = parse_run_id(reply);
+        runs.iter()
+            .find(|run| run.id().to_string() == id)
+            .expect("run")
+    };
+    let described = find(&described);
+    assert_eq!(described.task(), Some(task));
+    assert_eq!(described.agent_name(), Some("worker"));
+    assert_eq!(
+        described.description(),
+        Some("Full check of the Providers page change")
+    );
+    let plain = find(&plain);
+    assert_eq!(plain.task(), Some(task));
+    assert_eq!(plain.description(), None);
+}

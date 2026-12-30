@@ -273,6 +273,8 @@ pub(crate) async fn run_tests(fx: &Fx, argv: &[&str], code: i32) {
             cwd: None,
             env: Vec::new(),
             secrets: kas_app::ResolvedSecrets::empty(),
+            task: None,
+            description: None,
         })
         .await
         .expect("run");

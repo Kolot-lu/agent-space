@@ -7,7 +7,7 @@ use crate::tools::args::RunCommandArgs;
 use kas_app::{AppError, ResolvedSecrets, RunCommandRequest, SecretOutcome, SecretRequest};
 use kas_domain::{
     ChangeAuthor, ChangeKind, CommandClass, RepoId, RoleFilter, RoleName, SecretEnv, SecretId,
-    SecretName, WaitMode,
+    SecretName, TaskId, WaitMode,
 };
 use std::path::PathBuf;
 
@@ -35,6 +35,7 @@ pub(super) fn run_request(
     class: Option<CommandClass>,
     wait: WaitMode,
     secrets: ResolvedSecrets,
+    task: Option<TaskId>,
 ) -> RunCommandRequest {
     RunCommandRequest {
         project: caller.project_id,
@@ -49,6 +50,8 @@ pub(super) fn run_request(
             .map(|pair| (pair.key, pair.value))
             .collect(),
         secrets,
+        task,
+        description: args.description,
     }
 }
 

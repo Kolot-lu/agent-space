@@ -118,3 +118,43 @@ fn set_progress_stores_value() {
         })
     );
 }
+
+#[test]
+fn context_is_kept_and_an_old_entry_without_it_still_reads() {
+    let task = crate::TaskId::from_uuid(Uuid::from_u128(9));
+    let mut run = sample(OffsetDateTime::UNIX_EPOCH);
+    run.set_context(
+        Some(task),
+        Some("core-2".into()),
+        Some("Full check of the Providers page"),
+    );
+
+    assert_eq!(run.task(), Some(task));
+    assert_eq!(run.agent_name(), Some("core-2"));
+    assert_eq!(run.description(), Some("Full check of the Providers page"));
+    let back: CommandRun = serde_json::from_str(&serde_json::to_string(&run).unwrap()).unwrap();
+    assert_eq!(back, run);
+
+    let mut old = serde_json::to_value(&run).unwrap();
+    old.as_object_mut().unwrap().remove("context");
+    let read: CommandRun = serde_json::from_value(old).unwrap();
+    assert_eq!(read.task(), None);
+    assert_eq!(read.agent_name(), None);
+    assert_eq!(read.description(), None);
+}
+
+#[test]
+fn a_description_is_one_short_line_and_blank_is_dropped() {
+    let mut run = sample(OffsetDateTime::UNIX_EPOCH);
+
+    run.set_context(None, None, Some("  first\nsecond \t third  "));
+    assert_eq!(run.description(), Some("first second third"));
+
+    run.set_context(None, None, Some(&"é".repeat(200)));
+    let text = run.description().unwrap();
+    assert_eq!(text.chars().count(), MAX_DESCRIPTION_CHARS);
+    assert!(text.ends_with('…'));
+
+    run.set_context(None, None, Some("  \n "));
+    assert_eq!(run.description(), None);
+}

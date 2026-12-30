@@ -103,6 +103,8 @@ async fn warn_note_once_then_pause_queues_and_refuses_worktree() {
             wait: WaitMode::Detached,
             secrets: kas_app::ResolvedSecrets::empty(),
             env: Vec::new(),
+            task: None,
+            description: None,
         })
         .await
         .unwrap();

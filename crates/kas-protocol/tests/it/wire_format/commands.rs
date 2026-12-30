@@ -248,3 +248,22 @@ fn system_load_snapshot_output_shape() {
         }),
     );
 }
+
+#[test]
+fn command_run_context_round_trips_and_an_old_run_still_reads() {
+    let mut run = sample_command_run();
+    run.task = Some(TaskId::new("t1"));
+    run.agent_name = Some("core-2".into());
+    run.description = Some("Full check of the Providers page".into());
+    let mut expected = sample_command_run_json();
+    expected["task"] = json!("t1");
+    expected["agent_name"] = json!("core-2");
+    expected["description"] = json!("Full check of the Providers page");
+    assert_wire(&run, expected);
+
+    // A run saved or sent without the new keys reads with them empty.
+    let old: CommandRun = serde_json::from_value(sample_command_run_json()).unwrap();
+    assert_eq!(old.task, None);
+    assert_eq!(old.agent_name, None);
+    assert_eq!(old.description, None);
+}

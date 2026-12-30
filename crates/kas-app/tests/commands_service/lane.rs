@@ -36,6 +36,8 @@ fn request(fx: &Fixture, checkout: &str, script: &str) -> RunCommandRequest {
         wait: WaitMode::Detached,
         env: Vec::new(),
         secrets: kas_app::ResolvedSecrets::empty(),
+        task: None,
+        description: None,
     }
 }
 
