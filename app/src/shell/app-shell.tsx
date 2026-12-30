@@ -1,4 +1,4 @@
-import { View, cleanup, keymap, signal } from "nsh";
+import { View, cleanup, effect, keymap, lifecycle, signal, wakeCount } from "nsh";
 import { NotifyHint } from "./notifications/notify-hint";
 import { createLinkNotices } from "./devices/link-notices";
 import {
@@ -78,6 +78,16 @@ export function AppShell(props: { readonly session: AppSession }) {
   if (session.updates.offered) {
     cleanup(session.updates.app.start());
   }
+
+  // A window that comes back, or a computer that wakes, reads the command list again: an event
+  // the link dropped meanwhile cannot leave a killed command "Running" for good.
+  effect(() => {
+    const state = lifecycle();
+    wakeCount();
+    if (state === "active") {
+      void session.commands.refresh();
+    }
+  });
 
   const unbindPanic = keymap.bind(
     { "mod+shift+escape": () => void panic.openDialog() },

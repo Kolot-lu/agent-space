@@ -350,7 +350,10 @@ impl EventStream for BroadcastEventStream {
             match self.rx.recv().await {
                 Ok(event) => return Some(event),
                 Err(broadcast::error::RecvError::Closed) => return None,
-                Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Lagged(missed)) => {
+                    // The reader fell behind a burst; those events are gone for good.
+                    tracing::warn!(missed, "event stream lagged and skipped events");
+                }
             }
         }
     }
