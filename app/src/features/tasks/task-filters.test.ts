@@ -4,6 +4,8 @@ import { groupTasksByStatus } from "./group-tasks";
 import {
   FILTER_ALL,
   NO_FILTERS,
+  UNASSIGNED,
+  assigneeOptions,
   effectiveFilters,
   filterTasks,
   isFiltering,
@@ -134,11 +136,48 @@ test("a selection that left the option list falls back to All", () => {
     phases: phaseOptions([phase("p1", 1, "Foundations")]),
     roles: roleOptions(TASKS),
     nodes: nodeOptions([{ id: "n1", title: "Orders API" }], NODE_MAP),
+    assignees: assigneeOptions([], []),
   };
-  expect(effectiveFilters({ phase: "p1", role: "backend", node: "n1" }, options)).toEqual({
+  expect(effectiveFilters({ ...NO_FILTERS, phase: "p1", role: "backend", node: "n1" }, options)).toEqual({
+    ...NO_FILTERS,
     phase: "p1",
     role: "backend",
     node: "n1",
   });
-  expect(effectiveFilters({ phase: "gone", role: "ops", node: "n9" }, options)).toEqual(NO_FILTERS);
+  expect(effectiveFilters({ ...NO_FILTERS, phase: "gone", role: "ops", node: "n9" }, options)).toEqual(NO_FILTERS);
+});
+
+test("search matches title or id; assignee filters by agent or unassigned; filters combine", () => {
+  const owned: Task[] = [
+    { ...task("order-1", "backend"), title: "Order export", assignee: "agent-1" },
+    { ...task("order-2", "backend"), title: "Cart page" },
+    { ...task("pay-3", "tests"), title: "Order tests", assignee: "agent-1" },
+  ];
+  const ids = (filters: Partial<TaskFilters>) =>
+    filterTasks(owned, { ...NO_FILTERS, ...filters }, new Map()).map((t) => t.id);
+  expect(ids({ query: "order" })).toEqual(["order-1", "order-2", "pay-3"]);
+  expect(ids({ query: "EXPORT" })).toEqual(["order-1"]);
+  expect(ids({ query: "pay-" })).toEqual(["pay-3"]);
+  expect(ids({ assignee: "agent-1" })).toEqual(["order-1", "pay-3"]);
+  expect(ids({ assignee: UNASSIGNED })).toEqual(["order-2"]);
+  expect(ids({ assignee: "agent-1", role: "tests", query: "order" })).toEqual(["pay-3"]);
+  expect(isFiltering({ ...NO_FILTERS, query: "  " })).toBe(false);
+  expect(isFiltering({ ...NO_FILTERS, query: "x" })).toBe(true);
+  expect(isFiltering({ ...NO_FILTERS, assignee: UNASSIGNED })).toBe(true);
+});
+
+test("assignee options list unassigned and the agents that have tasks", () => {
+  const agents = [
+    { id: "agent-2", name: "zed" },
+    { id: "agent-1", name: "alpha" },
+    { id: "agent-3", name: "idle-one" },
+  ] as unknown as Parameters<typeof assigneeOptions>[1];
+  const options = assigneeOptions(
+    [
+      { ...task("a", "x"), assignee: "agent-1" },
+      { ...task("b", "x"), assignee: "agent-2" },
+    ],
+    agents,
+  );
+  expect(options.map((o) => o.label)).toEqual(["All assignees", "Unassigned", "alpha", "zed"]);
 });

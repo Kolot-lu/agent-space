@@ -1,4 +1,4 @@
-import type { PlanPhase, Task, TaskId } from "../../generated";
+import type { Agent, PlanPhase, Task, TaskId } from "../../generated";
 import type { SelectFieldOption } from "../../ui";
 
 /** Select value meaning "no filter". */
@@ -8,12 +8,21 @@ export type TaskFilters = {
   readonly phase: string;
   readonly role: string;
   readonly node: string;
+  /** An agent id, `UNASSIGNED`, or "all". */
+  readonly assignee: string;
+  /** Text that must be in the title or the id; empty is no search. */
+  readonly query: string;
 };
+
+/** Select value of the tasks nobody works on. */
+export const UNASSIGNED = "unassigned";
 
 export const NO_FILTERS: TaskFilters = {
   phase: FILTER_ALL,
   role: FILTER_ALL,
   node: FILTER_ALL,
+  assignee: FILTER_ALL,
+  query: "",
 };
 
 /** Task id → ids of the plan nodes the task points at. */
@@ -28,6 +37,7 @@ export type FilterOptions = {
   readonly phases: readonly SelectFieldOption[];
   readonly roles: readonly SelectFieldOption[];
   readonly nodes: readonly SelectFieldOption[];
+  readonly assignees: readonly SelectFieldOption[];
 };
 
 /** True when at least one filter narrows the list. */
@@ -35,7 +45,9 @@ export function isFiltering(filters: TaskFilters): boolean {
   return (
     filters.phase !== FILTER_ALL ||
     filters.role !== FILTER_ALL ||
-    filters.node !== FILTER_ALL
+    filters.node !== FILTER_ALL ||
+    filters.assignee !== FILTER_ALL ||
+    filters.query.trim() !== ""
   );
 }
 
@@ -45,8 +57,16 @@ export function filterTasks(
   filters: TaskFilters,
   nodeMap: TaskNodeMap,
 ): Task[] {
+  const query = filters.query.trim().toLowerCase();
   return tasks.filter(
     (task) =>
+      (query === "" ||
+        task.title.toLowerCase().includes(query) ||
+        task.id.toLowerCase().includes(query)) &&
+      (filters.assignee === FILTER_ALL ||
+        (filters.assignee === UNASSIGNED
+          ? task.assignee == null
+          : task.assignee === filters.assignee)) &&
       (filters.phase === FILTER_ALL || task.phase_id === filters.phase) &&
       (filters.role === FILTER_ALL || task.role === filters.role) &&
       (filters.node === FILTER_ALL ||
@@ -122,6 +142,22 @@ export function nodeOptions(
   ];
 }
 
+/** "All assignees", "Unassigned", then the agents that have tasks, by name. */
+export function assigneeOptions(
+  tasks: readonly Task[],
+  agents: readonly Agent[],
+): SelectFieldOption[] {
+  const used = new Set(tasks.map((task) => task.assignee).filter((id) => id != null));
+  const named = agents
+    .filter((agent) => used.has(agent.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [
+    { value: FILTER_ALL, label: "All assignees" },
+    { value: UNASSIGNED, label: "Unassigned" },
+    ...named.map((agent) => ({ value: agent.id as string, label: agent.name })),
+  ];
+}
+
 /** Falls back to "All" for a selection its option list no longer offers. */
 export function effectiveFilters(
   filters: TaskFilters,
@@ -133,5 +169,7 @@ export function effectiveFilters(
     phase: keep(filters.phase, options.phases),
     role: keep(filters.role, options.roles),
     node: keep(filters.node, options.nodes),
+    assignee: keep(filters.assignee, options.assignees),
+    query: filters.query,
   };
 }
