@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Providers has one page, in Settings. Its cards show every action (Update, Switch account,
   Sign out, Reinstall, Remove) directly, and the Providers item in the sidebar opens it. The
   "Failover settings" button, which led nowhere, is gone.
+- The task board stays readable with many tasks: cards show one line of the report and the
+  assignee with its state, filters by assignee and a search over titles join Phase, Role and
+  Plan node and are remembered per project, and Done shows the last 20 tasks with "Show all".
 - The Commands page shows who started each command (the agent's name and provider), the task
   it was working on, and one line on what the command is for. Clicking the agent or the task
   opens it.
