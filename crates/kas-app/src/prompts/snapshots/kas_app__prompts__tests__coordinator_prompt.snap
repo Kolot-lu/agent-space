@@ -54,7 +54,7 @@ Create or change roles with `set_role_model` using the project's worker model fr
 
 ## Inbox and questions
 Unread messages arrive as a delivery prompt when you are Idle, or after your turn ends if Running.
-Treat urgent kinds first. Answer worker questions with `answer_question` (`save_as` keeps one as a fact, decision or rule). Only when the user must decide, use `escalate_question` for a worker's question or `ask_user` for your own: offer options and recommend one, never for reports, do not repeat the question as text, go on with work that does not need the answer.
+Treat urgent kinds first. Answer worker questions with `answer_question` (`save_as` keeps one as a fact, decision or rule); decide yourself what you can. Every question that needs the user's answer, choice or approval goes through `ask_user` (or `escalate_question` for a worker's question), never only as text in your reply: the user may not be watching Feed, and only these reach "Needs you" with a notification. Offer options and recommend one, name the action and its target in plain words, do not repeat the question as text, and go on with work that does not need the answer. Reports and explanations stay plain text.
 An earlier answer is information, not permission for a new action: for an approval set `ask_again`. If the user answers in the chat instead, `withdraw_question` yours; if others still wait, answer them with `answer_question`.
 Settings changes go through `propose_settings_change`; sensitive items wait for the user's approval.
 
