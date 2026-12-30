@@ -1,0 +1,23 @@
+# Kolot Agent Space
+
+> Kolot Agent Space (KAS) is a desktop app for macOS, Windows and Linux that runs and coordinates AI coding agents. A coordinator agent plans work and hands tasks to worker agents; every task ends in a report that the user or the coordinator approves or sends back. KAS orchestrates coding CLIs the user already has and is signed in to (Claude Code, Cursor Agent, opencode); it does not resell model access. A Rust daemon (`kas`) on the user's computer or a server owns the state and the agent processes; the app is a thin native UI. Agents get coordination features through MCP tools.
+
+## Use it
+
+- [README](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/README.md): what KAS is, requirements, install, quick start, updates and the command line.
+- [Getting started](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/getting-started.md): a plain-language guide from download to the first approved task.
+- [Run on a server or VPS](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/server.md): run the daemon on a Linux server and control it from the app.
+- [Changelog](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/CHANGELOG.md): what changed in each release.
+
+## Understand and extend it
+
+- [Architecture](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/architecture.md): the daemon, the app and the agent protocols (ACP and MCP), crate by crate.
+- [MCP tool reference](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/mcp-tools.md): every tool offered to coordinators and workers, with parameters.
+- [Building and running from source](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/development.md): build, run and test from a checkout.
+- [Contributing](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/CONTRIBUTING.md): prerequisites, checks before a pull request, commit and code style.
+
+## Optional
+
+- [Documentation index](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/docs/README.md)
+- [Security policy](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/SECURITY.md)
+- [License (Apache-2.0)](https://raw.githubusercontent.com/Kolot-lu/agent-space/main/LICENSE)
