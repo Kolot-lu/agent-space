@@ -70,7 +70,11 @@ message: Message, } | { "type": "permission_saved",
 /**
  * Saved permission request.
  */
-request: PermissionRequest, } | { "type": "resync" } | { "type": "provider_state_changed", 
+request: PermissionRequest, } | { "type": "resync", 
+/**
+ * How many events were dropped; 0 when the sender does not say.
+ */
+missed: number, } | { "type": "provider_state_changed", 
 /**
  * Snapshot after the change.
  */

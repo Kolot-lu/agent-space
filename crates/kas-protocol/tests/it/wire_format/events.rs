@@ -165,3 +165,23 @@ fn secret_used_event_shape() {
         }),
     );
 }
+
+#[test]
+fn event_resync_shape_and_default() {
+    let msg = ServerMessage::Event {
+        event: Event::Resync { missed: 7 },
+    };
+    assert_wire(
+        &msg,
+        json!({"type": "event", "event": {"type": "resync", "missed": 7}}),
+    );
+    // A sender that gives no count still tells the client to read again.
+    let bare: ServerMessage =
+        serde_json::from_value(json!({"type": "event", "event": {"type": "resync"}})).unwrap();
+    assert_eq!(
+        bare,
+        ServerMessage::Event {
+            event: Event::Resync { missed: 0 }
+        }
+    );
+}

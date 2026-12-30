@@ -64,8 +64,14 @@ pub enum Event {
         /// Saved permission request.
         request: PermissionRequest,
     },
-    /// Client should refetch its state; it has fallen behind.
-    Resync,
+    /// This connection fell behind and events were dropped before they reached it. Whatever
+    /// the client keeps from events (agents, tasks, commands, questions, the feed…) may be
+    /// stale: it reads that data again.
+    Resync {
+        /// How many events were dropped; 0 when the sender does not say.
+        #[serde(default)]
+        missed: u64,
+    },
     /// A provider's setup snapshot changed. The status never includes an API key.
     ProviderStateChanged {
         /// Snapshot after the change.

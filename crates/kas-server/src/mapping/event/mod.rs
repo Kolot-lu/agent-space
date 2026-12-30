@@ -30,9 +30,8 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
             id: wire::ProjectId::new(id.to_string()),
         },
         AppEvent::ProjectIdentityChangedByCoordinator { project: p } => {
-            Event::ProjectIdentityChangedByCoordinator {
-                project: project(&p),
-            }
+            let project = project(&p);
+            Event::ProjectIdentityChangedByCoordinator { project }
         }
         AppEvent::AgentSaved { agent: a } => Event::AgentSaved { agent: agent(&a) },
         AppEvent::AgentDeleted { id } => Event::AgentDeleted {
@@ -112,13 +111,14 @@ pub(crate) fn event(event: AppEvent) -> Option<Event> {
         AppEvent::TaskReviewChanged { project, task } => task_review_changed(project, task),
         AppEvent::ForgeChanged(link) => forge_changed(&link),
         AppEvent::MergeQueueChanged { project, entry } => merge_queue_changed(project, &entry),
-        AppEvent::SecretUsed { project, .. } => secret_used(project),
         pushed @ (AppEvent::ExportProgress { .. }
         | AppEvent::ImportProgress { .. }
         | AppEvent::PreviewServersChanged { .. }
         | AppEvent::MemoryIndexProgress { .. }
+        | AppEvent::EventsMissed { .. }
+        | AppEvent::NoticeRaised(_)
+        | AppEvent::SecretUsed { .. }
         | AppEvent::SessionSlotsChanged) => return pushed_event(pushed),
-        AppEvent::NoticeRaised(notice) => Event::NoticeRaised(super::notice(&notice)),
         RemoteClientRevoked(_) | RemoteClientsChanged | QuestionsForUser { .. } => return None,
     }
     .into()
@@ -165,6 +165,9 @@ fn pushed_event(event: AppEvent) -> Option<Event> {
             bytes,
         }),
         AppEvent::ImportProgress { done, total } => Some(Event::ImportProgress { done, total }),
+        AppEvent::EventsMissed { missed } => Some(Event::Resync { missed }),
+        AppEvent::SecretUsed { project, .. } => Some(secret_used(project)),
+        AppEvent::NoticeRaised(notice) => Some(Event::NoticeRaised(super::notice(&notice))),
         AppEvent::MemoryIndexProgress {
             project,
             embedded,

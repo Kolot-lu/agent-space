@@ -86,7 +86,14 @@ export function createClientBinding(deps: ClientBindingDeps) {
     // Also the way back after a reconnect: icons that failed are asked for again.
     deps.icons.reconnected(client.device ?? LOCAL_DEVICE);
     deps.iconCache.set(deps.icons.view());
-    unbindEvents = client.subscribe((event) => deps.onEvent(event, client));
+    unbindEvents = client.subscribe((event) => {
+      deps.onEvent(event, client);
+      // The daemon dropped events for this connection: every figure kept from events is read
+      // again, as after a reconnect.
+      if (event.type === "resync") {
+        load(client);
+      }
+    });
     if (shown != null && shown !== client) {
       clear();
     }

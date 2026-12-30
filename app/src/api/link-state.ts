@@ -8,7 +8,8 @@ export function linkUp(client: DaemonClient | null | undefined): boolean {
 
 /**
  * The connection of a client, for views: `up` follows its status, and `returns` counts how
- * often it came back, so what was read before can be read again.
+ * often it came back or told that events were lost (`resync`), so what was read before can
+ * be read again.
  */
 export function watchLink(client: () => DaemonClient | null | undefined) {
   const changes = signal(0);
@@ -33,7 +34,17 @@ export function watchLink(client: () => DaemonClient | null | undefined) {
         }
       });
     });
-    cleanup(() => stop?.());
+    // Events the daemon could not deliver: what was read from them may be stale, so it is read
+    // again, as after a link that came back. A stand-in client may have no event stream.
+    const stopEvents = watched.subscribe?.((event) => {
+      if (event.type === "resync") {
+        queueMicrotask(() => returns.set(untracked(() => returns()) + 1));
+      }
+    });
+    cleanup(() => {
+      stop?.();
+      stopEvents?.();
+    });
   });
 
   return {

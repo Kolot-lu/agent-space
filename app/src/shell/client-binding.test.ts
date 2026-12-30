@@ -1,7 +1,7 @@
 import { expect, test } from "nsh/test";
 import { signal } from "nsh";
 import type { ProjectIconCache } from "../api";
-import { sampleSnapshot, createCommandsStore } from "../features/commands";
+import { sampleRun, sampleSnapshot, createCommandsStore } from "../features/commands";
 import { createGitSetupStore, createProviderSetupStore } from "../features/providers";
 import { createSessionsStore } from "../features/sessions";
 import type { CommandOutput, Command } from "../generated";
@@ -69,4 +69,48 @@ test("another device shows none of the last one's figures until it answers", asy
   expect(sessions.slots()?.live).toBe(1);
   local.client.dispose();
   remote.client.dispose();
+});
+
+test("a resync event reads every figure kept from events again", async () => {
+  const running = sampleRun({
+    id: "r1",
+    argv: ["python3", "-m", "http.server"],
+    class: "server",
+    status: { type: "running", pid: 7 },
+    queuedAgo: 5_000,
+    startedAgo: 4_000,
+  });
+  let truth: CommandOutput = { type: "commands", commands: [running] };
+  const device = createFakeDevice({
+    answer: (command) => (command.type === "list_commands" ? truth : answer(command)),
+  });
+  device.client.start();
+  await pause();
+  device.welcome();
+  await pause();
+  const commands = createCommandsStore();
+  const binding = createClientBinding({
+    iconCache: signal<ProjectIconCache | null>(null),
+    icons: createDeviceIconCaches({ deviceOf: () => "vps", clientOf: () => null }),
+    providerSetup: createProviderSetupStore(),
+    gitSetup: createGitSetupStore(),
+    commands,
+    sessions: createSessionsStore(),
+    limits: createLimitsSession(),
+    accountUsage: createAccountUsageSession(),
+    usage: createUsageSession(),
+    onEvent: () => undefined,
+  });
+  binding.bind(device.client);
+  await pause();
+  expect(commands.groups().running.map((run) => run.id)).toEqual(["r1"]);
+
+  // The run ended while the daemon was dropping events for this connection.
+  truth = { type: "commands", commands: [{ ...running, status: { type: "exited", code: 0 } }] };
+  device.push({ type: "resync", missed: 12 });
+  await pause();
+
+  expect(commands.groups().running).toEqual([]);
+  expect(commands.groups().finished.map((run) => run.id)).toEqual(["r1"]);
+  device.client.dispose();
 });

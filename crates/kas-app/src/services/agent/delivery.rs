@@ -1,6 +1,7 @@
 //! Event sink wiring: turn/permission/error/exit events from a live session into domain
 //! commands, mailbox delivery and permission auto-resolution.
 
+use super::chunk_burst::{ChunkBurst, is_chunk};
 use super::load_agent;
 use super::permissions::{cancel_request, close_pending, policy_auto_option, resolve_permission};
 use super::read_guard::read_only_refusal;
@@ -29,6 +30,7 @@ pub(super) struct AgentEventSink {
     pub(super) questions: Arc<Mutex<Option<Weak<crate::QuestionService>>>>,
     pub(super) liveness: Arc<super::liveness::Liveness>,
     pub(super) turn: TurnClock,
+    pub(super) chunks: Arc<ChunkBurst>,
 }
 
 #[async_trait::async_trait]
@@ -44,6 +46,11 @@ impl EventSink for AgentEventSink {
             // A snapshot for the composer meter: kept on the agent, not in the timeline.
             return self.record_context(used_tokens, window_tokens).await;
         }
+        if is_chunk(&kind) {
+            return self.chunks.push(kind, at).await;
+        }
+        // Streamed text that waits goes first: the timeline keeps its order.
+        self.chunks.flush().await;
         let Ok(event) = self
             .deps
             .event_log
@@ -139,6 +146,7 @@ impl EventSink for AgentEventSink {
         self.deps.bus.publish(AppEvent::PermissionSaved {
             request: request.clone(),
         });
+        self.chunks.flush().await;
         let at = self.deps.clock.now();
         if let Ok(event) = self
             .deps
@@ -265,6 +273,7 @@ impl AgentEventSink {
                 output: Some(message.to_owned()),
             },
         ];
+        self.chunks.flush().await;
         for kind in kinds {
             let at = self.deps.clock.now();
             if let Ok(event) = self.deps.event_log.append(self.agent_id, at, kind).await {
