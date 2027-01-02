@@ -17,21 +17,29 @@ pub(super) async fn branch_review(
     let branch = current_branch(worktree, &[]).await?;
     let commits_ahead = count_ahead(worktree, target, &branch).await?;
     let mut files_by_path = BTreeMap::new();
-    merge_numstat(
-        &mut files_by_path,
-        &diff_numstat(
-            worktree,
-            &["diff", "--numstat", &format!("{target}...{branch}")],
-        )
-        .await?,
-    );
+    // Commits that the target holds under another hash change nothing there: what they
+    // changed is not listed either.
+    if commits_ahead > 0 {
+        merge_numstat(
+            &mut files_by_path,
+            &diff_numstat(
+                worktree,
+                &["diff", "--numstat", &format!("{target}...{branch}")],
+            )
+            .await?,
+        );
+    }
     // Working tree + index vs HEAD (tracked uncommitted); untracked added separately.
     merge_numstat(
         &mut files_by_path,
         &diff_numstat(worktree, &["diff", "--numstat", "HEAD"]).await?,
     );
     add_untracked(&mut files_by_path, worktree).await?;
-    let conflicts = merge_tree_conflicts(worktree, target, &branch).await?;
+    let conflicts = if commits_ahead > 0 {
+        merge_tree_conflicts(worktree, target, &branch).await?
+    } else {
+        Vec::new()
+    };
     let uncommitted_files = u32::try_from(porcelain_paths(worktree, &[]).await?.len())
         .map_err(|_| AppError::Runtime("too many dirty paths".into()))?;
     Ok(BranchReview {
@@ -44,14 +52,23 @@ pub(super) async fn branch_review(
     })
 }
 
+/// Commits of `branch` that `target` does not have: by patch, so that a commit picked or
+/// rebased into `target` under another hash is not counted. Merge commits carry changes of
+/// their own that patches do not show, so each of them counts.
 pub(super) async fn count_ahead(worktree: &Path, target: &str, branch: &str) -> AppResult<u32> {
     let range = format!("{target}..{branch}");
-    let out = git(worktree, &["rev-list", "--count", &range])
+    let merges = git(worktree, &["rev-list", "--count", "--merges", &range])
         .await
         .map_err(AppError::from)?;
-    out.trim()
+    let merges = merges
+        .trim()
         .parse::<u32>()
-        .map_err(|_| AppError::Runtime(format!("invalid rev-list count: {}", out.trim())))
+        .map_err(|_| AppError::Runtime(format!("invalid rev-list count: {}", merges.trim())))?;
+    let cherry = git(worktree, &["cherry", target, branch])
+        .await
+        .map_err(AppError::from)?;
+    let unmatched = cherry.lines().filter(|line| line.starts_with('+')).count();
+    Ok(merges.saturating_add(u32::try_from(unmatched).unwrap_or(u32::MAX)))
 }
 
 /// Runs `git merge-tree --write-tree --name-only` and returns conflicted paths.

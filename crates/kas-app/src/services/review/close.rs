@@ -49,10 +49,7 @@ impl ReviewService {
             };
             closed.push(RepoMerge {
                 repo: repo.repo,
-                note: Some(format!(
-                    "closed without a merge, {commits} commit(s) of {} stay out of {}",
-                    repo.review.branch, repo.review.target
-                )),
+                note: Some(closed_note(commits, &repo)),
                 repo_name: repo.repo_name,
                 commit: None,
             });
@@ -95,4 +92,18 @@ impl ReviewService {
             .await?;
         Ok(newest.commits_ahead)
     }
+}
+
+/// What closing without a merge left out: nothing when the target already has the work.
+fn closed_note(commits: u32, repo: &RepoReview) -> String {
+    if commits == 0 {
+        return format!(
+            "closed without a merge: all of its work is already in {}",
+            repo.review.target
+        );
+    }
+    format!(
+        "closed without a merge, {commits} commit(s) of {} stay out of {}",
+        repo.review.branch, repo.review.target
+    )
 }
