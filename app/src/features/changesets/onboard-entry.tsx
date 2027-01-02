@@ -1,4 +1,4 @@
-import { Text, View, signal } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { ProjectId } from "../../generated";
 import { Button, EmptyState, Panel } from "../../ui";
@@ -15,9 +15,11 @@ export type OnboardEntryProps = {
 export function OnboardEntry(props: OnboardEntryProps) {
   const open = signal(false);
   return (
-    <If
-      when={open()}
-      else={
+    <OnboardOr
+      client={props.client}
+      project={props.project}
+      open={open}
+      fallback={
         <Panel testID="project-onboard-entry" class="p-4 gap-3">
           <View class="gap-1">
             <Text class="text-[13px] leading-[18px] font-medium text-foreground">
@@ -36,13 +38,7 @@ export function OnboardEntry(props: OnboardEntryProps) {
           />
         </Panel>
       }
-    >
-      <OpenedOnboarding
-        client={props.client}
-        project={props.project}
-        onClose={() => open.set(false)}
-      />
-    </If>
+    />
   );
 }
 
@@ -58,9 +54,11 @@ export type FeedOnboardEmptyProps = {
 export function FeedOnboardEmpty(props: FeedOnboardEmptyProps) {
   const open = signal(false);
   return (
-    <If
-      when={open()}
-      else={
+    <OnboardOr
+      client={props.client}
+      project={props.project}
+      open={open}
+      fallback={
         <EmptyState
           testID="feed-empty"
           title="Send a message to start the coordinator"
@@ -76,26 +74,24 @@ export function FeedOnboardEmpty(props: FeedOnboardEmptyProps) {
           }
         />
       }
-    >
-      <OpenedOnboarding
-        client={props.client}
-        project={props.project}
-        onClose={() => open.set(false)}
-      />
-    </If>
+    />
   );
 }
 
-function OpenedOnboarding(props: {
+/** The onboarding screen while `open` is on, `fallback` otherwise. */
+function OnboardOr(props: {
   readonly client: DaemonClient;
   readonly project: ProjectId;
-  readonly onClose: () => void;
+  readonly open: { (): boolean; set: (value: boolean) => void };
+  readonly fallback: JSX.Element;
 }) {
   return (
-    <OnboardingScreen
-      client={props.client}
-      project={props.project}
-      onClose={props.onClose}
-    />
+    <If when={props.open()} else={props.fallback}>
+      <OnboardingScreen
+        client={props.client}
+        project={props.project}
+        onClose={() => props.open.set(false)}
+      />
+    </If>
   );
 }
