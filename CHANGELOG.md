@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device that cannot update itself says why: a development build, an install folder that
+  does not accept new files, or updates switched off. The install command is shown only when
+  it helps.
+
+### Fixed
+
+- Closing a task whose work reached main under new commit ids, after a rebase merge or a
+  cherry-pick, says that all of its work is already in main instead of counting commits that
+  "stay out of main".
+
 ## [0.1.1] - 2026-12-30
 
 ### Changed
