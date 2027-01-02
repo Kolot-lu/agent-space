@@ -1,5 +1,5 @@
 //! Whether the target already holds a task's own handed-in work, whatever else its branch
-//! carries.
+//! carries, and what a branch review still counts when it does.
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -175,4 +175,61 @@ async fn an_empty_range_holds_nothing() {
 
     run_in(tree.repo.path(), &["git", "merge", &point.commit]);
     assert_eq!(tree.held(None, &point).await, None);
+}
+
+/// Commits of the worktree branch ahead of main by patch, and the files listed for them.
+async fn ahead(tree: &Tree) -> (u32, Vec<String>) {
+    let review = tree
+        .workspace
+        .branch_review(tree.repo.path(), &tree.path, "main")
+        .await
+        .expect("review");
+    (
+        review.commits_ahead,
+        review.files.into_iter().map(|file| file.path).collect(),
+    )
+}
+
+#[tokio::test]
+async fn a_branch_review_counts_unpicked_commits_by_patch() {
+    let tree = tree().await;
+    let first = tree.hand_in("first.txt", "one\n", "first").await;
+    tree.hand_in("second.txt", "two\n", "second").await;
+    assert_eq!(ahead(&tree).await.0, 2);
+
+    // One of them picked into main under another hash.
+    tree.pick(&[&first.commit]);
+    let (count, files) = ahead(&tree).await;
+    assert_eq!(count, 1);
+    assert!(files.contains(&"second.txt".to_owned()), "{files:?}");
+}
+
+#[tokio::test]
+async fn a_branch_review_is_empty_when_every_commit_was_picked() {
+    let tree = tree().await;
+    let first = tree.hand_in("first.txt", "one\n", "first").await;
+    let second = tree.hand_in("second.txt", "two\n", "second").await;
+    tree.pick(&[&first.commit, &second.commit]);
+
+    assert_eq!(ahead(&tree).await, (0, Vec::new()));
+
+    // Uncommitted work still shows.
+    write_file(&tree.path, "wip.txt", "wip\n");
+    assert_eq!(ahead(&tree).await, (0, vec!["wip.txt".to_owned()]));
+}
+
+#[tokio::test]
+async fn a_branch_review_is_empty_after_rebase_and_merge() {
+    let tree = tree().await;
+    let head = tree.hand_in("first.txt", "one\n", "first").await;
+    tree.hand_in("second.txt", "two\n", "second").await;
+    commit_on(tree.repo.path(), "main.txt", "main\n", "main work");
+    // What "Rebase and merge" does: the branch is replayed on main and main moves to it.
+    let repo = tree.repo.path();
+    run_in(repo, &["git", "branch", "copy", &head.branch]);
+    run_in(repo, &["git", "rebase", "main", "copy"]);
+    run_in(repo, &["git", "checkout", "main"]);
+    run_in(repo, &["git", "merge", "--ff-only", "copy"]);
+
+    assert_eq!(ahead(&tree).await, (0, Vec::new()));
 }

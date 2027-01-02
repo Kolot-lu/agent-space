@@ -94,7 +94,7 @@ test("nothing-to-merge state", async () => {
   await pressTaskCard(app, REVIEW_TASK_EMPTY);
   await app.waitFor("id:review-nothing-to-merge");
   expect(screenTexts(app)).toContain(
-    "Nothing to merge — this branch has no changes beyond the target.",
+    "Nothing to merge — everything on this branch is already in main.",
   );
 });
 

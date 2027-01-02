@@ -261,23 +261,47 @@ async fn a_lookalike_in_the_target_stops_approve_until_closed_without_a_merge() 
     assert_eq!(*reload(&fx, &task).await.status(), TaskStatus::Review);
     assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
 
-    fx.workspace.push_branch_review(Ok(BranchReview {
-        branch: "kas/fake/agent".into(),
-        target: "main".into(),
-        commits_ahead: 2,
-        files: Vec::new(),
-        uncommitted_files: 0,
-        conflicts: Vec::new(),
-    }));
+    assert_eq!(
+        close(&fx, &task).await,
+        "closed without a merge, 2 commit(s) of kas/fake/agent stay out of main"
+    );
+    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn closing_work_that_reached_the_target_under_other_hashes_says_all_of_it_is_there() {
+    let (fx, clock, agent) = timed().await;
+    let task = hand_in(&fx, &clock, "A", &agent).await;
+    fx.workspace.add_lookalike(&point(&task), "c0ffeec0ffee");
+    // The branch is two commits ahead by hash, but every commit has a patch twin in main.
+    fx.workspace.set_missing_commits(&point(&task), &[]);
+
+    assert_eq!(
+        close(&fx, &task).await,
+        "closed without a merge: all of its work is already in main"
+    );
+}
+
+/// Closes the task with its branch two commits ahead of main by hash; says what was noted.
+async fn close(fx: &Fixture, task: &Task) -> String {
+    fx.workspace.push_branch_review(Ok(ahead(2)));
     let closed = fx
         .review
         .close_without_merge(ProjectScope::Owner, task.id())
         .await
         .expect("close");
-    assert_eq!(
-        closed[0].note.as_deref(),
-        Some("closed without a merge, 2 commit(s) of kas/fake/agent stay out of main")
-    );
-    assert_eq!(*reload(&fx, &task).await.status(), TaskStatus::Done);
-    assert_eq!(fx.workspace.used_hand_ins(), Vec::<String>::new());
+    assert_eq!(*reload(fx, task).await.status(), TaskStatus::Done);
+    closed[0].note.clone().expect("note")
+}
+
+/// A review of the agent's branch that is `commits` ahead of main and has nothing else.
+fn ahead(commits: u32) -> BranchReview {
+    BranchReview {
+        branch: "kas/fake/agent".into(),
+        target: "main".into(),
+        commits_ahead: commits,
+        files: Vec::new(),
+        uncommitted_files: 0,
+        conflicts: Vec::new(),
+    }
 }

@@ -21,7 +21,7 @@ export function ReviewFilesPanel(props: ReviewFilesPanelProps) {
           testID="review-nothing-to-merge"
           class="text-[13px] leading-[18px] text-muted-foreground"
         >
-          Nothing to merge — this branch has no changes beyond the target.
+          {`Nothing to merge — everything on this branch is already in ${review.target}.`}
         </Text>
       </If>
       <If when={!empty}>
