@@ -65,11 +65,18 @@ async fn skipped_version_is_never_offered() {
 #[tokio::test]
 async fn cannot_install_offers_but_does_not_download() {
     let fx = fixture().await;
-    fx.installer.block(Some("update with your package manager"));
+    fx.installer.block_as(
+        kas_app::CannotInstall::ReadOnly,
+        "update with your package manager",
+    );
     let status = fx.check_offering(NEXT).await;
     assert_eq!(status.phase, UpdatePhase::Available);
     assert_eq!(status.available.as_deref(), Some(NEXT));
     assert!(!status.can_install);
+    assert_eq!(
+        status.cannot_install,
+        Some(kas_app::CannotInstall::ReadOnly)
+    );
     assert_eq!(
         status.cannot_install_reason.as_deref(),
         Some("update with your package manager")

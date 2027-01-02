@@ -9,7 +9,7 @@ export type DeviceNoteView =
   | { readonly kind: "hidden" }
   | { readonly kind: "ready"; readonly text: string; readonly version: string }
   | { readonly kind: "progress"; readonly text: string }
-  | { readonly kind: "cannot"; readonly text: string; readonly command: string };
+  | { readonly kind: "cannot"; readonly text: string; readonly command: string | null };
 
 /** Pure view of `status`; null (not asked yet) shows nothing, so the strip never contradicts the card. */
 export function deviceNoteView(name: string, status: UpdateStatus | null, platform: string): DeviceNoteView {
@@ -30,19 +30,42 @@ export function deviceNoteView(name: string, status: UpdateStatus | null, platfo
       break;
   }
   if (!status.can_install) {
-    const dev = (status.cannot_install_reason ?? "").includes("development build");
-    return {
-      kind: "cannot",
-      text: dev
-        ? `${name} runs ${status.current}, a development build. It cannot update itself. Install a release on it:`
-        : `${name} cannot update itself: ${status.cannot_install_reason ?? "updates are off"}. Run kas update on it, or install a release:`,
-      command: installCommand(platform),
-    };
+    return { kind: "cannot", ...cannotView(name, status, platform) };
   }
   if (status.phase === "ready" && status.available != null) {
     return { kind: "ready", text: `Update available on ${name}: ${status.available}`, version: status.available };
   }
   return { kind: "hidden" };
+}
+
+/** The words and the command for a daemon that cannot update itself, chosen by its typed reason. */
+function cannotView(
+  name: string,
+  status: UpdateStatus,
+  platform: string,
+): { readonly text: string; readonly command: string | null } {
+  const reason = status.cannot_install_reason ?? "updates are off";
+  switch (status.cannot_install) {
+    case "dev_build":
+      return {
+        text: `${name} runs ${status.current}, a development build. It cannot update itself. Install a release on it:`,
+        command: installCommand(platform),
+      };
+    case "disabled":
+      // Updates are switched off on purpose: a release install would not help.
+      return { text: `${name} does not update itself: ${reason}.`, command: null };
+    case "read_only":
+      return {
+        text: `${name} cannot update itself: ${reason}. Update it with its package manager, or install a release:`,
+        command: installCommand(platform),
+      };
+    default:
+      // "other", or a daemon too old to say why.
+      return {
+        text: `${name} cannot update itself: ${reason}. Run kas update on it, or install a release:`,
+        command: installCommand(platform),
+      };
+  }
 }
 
 export type DeviceUpdateNoteProps = {
@@ -86,12 +109,12 @@ export function DeviceUpdateNote(props: DeviceUpdateNoteProps) {
         >
           <View class="gap-1">
             <Text class="text-[13px] text-foreground">{view().kind === "hidden" ? "" : (view() as { text: string }).text}</Text>
-            <If when={view().kind === "cannot"}>
+            <If when={view().kind === "cannot" && (view() as { command: string | null }).command != null}>
               <Text
                 class="font-mono text-[12px] text-muted-foreground"
                 testID={`device-update-banner-command-${props.deviceId}`}
               >
-                {(view() as { command: string }).command}
+                {(view() as { command: string | null }).command ?? ""}
               </Text>
             </If>
           </View>

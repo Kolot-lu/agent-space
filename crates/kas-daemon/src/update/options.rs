@@ -1,6 +1,7 @@
 //! What a daemon needs to know to update itself.
 
 use super::keys::UPDATE_KEYS;
+use kas_app::CannotInstall;
 use kas_runtime::update::resolve_exe;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -22,11 +23,14 @@ pub(super) const FROM_SOURCE: &str =
     "this is a development build from source; it does not update itself";
 
 /// Why this process must not update itself, if it must not.
-fn refusal(release_build: Option<&str>, isolated: bool) -> Option<&'static str> {
+fn refusal(release_build: Option<&str>, isolated: bool) -> Option<(CannotInstall, &'static str)> {
     if release_build != Some("1") {
-        return Some(FROM_SOURCE);
+        return Some((CannotInstall::DevBuild, FROM_SOURCE));
     }
-    isolated.then_some("this is an isolated development instance; it does not update itself")
+    isolated.then_some((
+        CannotInstall::Disabled,
+        "this is an isolated development instance; it does not update itself",
+    ))
 }
 
 /// Settings of the self-update wiring. Tests build their own values.
@@ -35,7 +39,7 @@ pub struct UpdateOptions {
     /// Base URL of the release feed; `None` turns checking off.
     pub feed_base: Option<String>,
     /// Why nothing may be checked or installed; `None` for a released binary.
-    pub refusal: Option<&'static str>,
+    pub refusal: Option<(CannotInstall, &'static str)>,
     /// Version of the running binary.
     pub version: String,
     /// Public keys the checksum list is verified against.
@@ -100,7 +104,7 @@ impl UpdateOptions {
 
 #[cfg(test)]
 mod tests {
-    use super::{UpdateOptions, refusal};
+    use super::{CannotInstall, UpdateOptions, refusal};
 
     #[test]
     fn only_a_released_binary_outside_an_isolated_instance_may_update() {
@@ -111,7 +115,8 @@ mod tests {
             (None, true, "development build"),
             (Some("1"), true, "isolated"),
         ] {
-            let refused = refusal(release_build, isolated).expect("refused");
+            let (kind, refused) = refusal(release_build, isolated).expect("refused");
+            assert_eq!(kind == CannotInstall::Disabled, reason == "isolated");
             assert!(refused.contains(reason), "{refused}");
         }
     }

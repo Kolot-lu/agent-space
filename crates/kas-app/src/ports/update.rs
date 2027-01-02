@@ -53,14 +53,48 @@ pub trait ReleaseFeed: Send + Sync {
     ) -> AppResult<StagedUpdate>;
 }
 
+/// Why a build cannot update itself, as a kind a screen can choose its words by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CannotInstall {
+    /// A build from source, not a release.
+    DevBuild,
+    /// The folder of the program does not accept new files.
+    ReadOnly,
+    /// Updates are switched off for this instance.
+    Disabled,
+    /// Any other reason (no update key, shipped inside the app).
+    Other,
+}
+
+/// A refusal to install: the kind, and the sentence shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallRefusal {
+    /// What sort of reason it is.
+    pub kind: CannotInstall,
+    /// The human-readable reason.
+    pub reason: String,
+}
+
+impl InstallRefusal {
+    /// A refusal of `kind` saying `reason`.
+    #[must_use]
+    pub fn new(kind: CannotInstall, reason: impl Into<String>) -> Self {
+        Self {
+            kind,
+            reason: reason.into(),
+        }
+    }
+}
+
 /// Swaps the running executable and restarts the daemon.
 #[async_trait::async_trait]
 pub trait UpdateInstaller: Send + Sync {
-    /// `Ok` when this build may update itself, otherwise the reason shown to the user.
+    /// `Ok` when this build may update itself, otherwise why not.
     ///
     /// # Errors
-    /// The human-readable reason (development build, read-only folder, no update key).
-    fn can_install(&self) -> Result<(), String>;
+    /// The kind and the human-readable reason (development build, read-only folder, no update
+    /// key).
+    fn can_install(&self) -> Result<(), InstallRefusal>;
 
     /// Replaces the executable with `staged`, keeping exactly one previous binary.
     ///

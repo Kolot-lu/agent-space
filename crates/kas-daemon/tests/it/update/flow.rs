@@ -218,6 +218,10 @@ async fn a_development_build_reports_why_it_cannot_install() {
         .expect("compose");
     let status = composed.update.service.status();
     assert!(!status.can_install);
+    assert_eq!(
+        status.cannot_install,
+        Some(kas_app::CannotInstall::DevBuild)
+    );
     assert!(
         status
             .cannot_install_reason

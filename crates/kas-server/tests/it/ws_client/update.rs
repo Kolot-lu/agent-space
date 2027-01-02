@@ -1,5 +1,5 @@
 use super::*;
-use kas_protocol::{InstallMode, UpdatePhase, UpdateSettings, UpdateStatus};
+use kas_protocol::{CannotInstall, InstallMode, UpdatePhase, UpdateSettings, UpdateStatus};
 
 async fn open(harness: &UiHarness) -> kas_server::testing::WsStream {
     let mut ws = connect(&harness.url).await;
@@ -61,11 +61,15 @@ async fn check_downloads_an_offered_version_and_becomes_ready() {
 #[tokio::test]
 async fn a_blocked_build_reports_why_it_cannot_install() {
     let harness = serve("secret").await;
-    harness.update.installer.block(Some("development build"));
+    harness
+        .update
+        .installer
+        .block_as(kas_app::CannotInstall::DevBuild, "development build");
     harness.update.feed.offer(Some("1.2.0"));
     let mut ws = open(&harness).await;
     let status = status_of(&mut ws, 1, Command::CheckForUpdate).await;
     assert!(!status.can_install);
+    assert_eq!(status.cannot_install, Some(CannotInstall::DevBuild));
     assert_eq!(
         status.cannot_install_reason.as_deref(),
         Some("development build")

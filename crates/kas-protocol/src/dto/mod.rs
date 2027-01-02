@@ -188,8 +188,8 @@ pub use tooling::{
 };
 pub use transfer::{DownloadDto, DownloadSource, UploadDto};
 pub use update::{
-    InstallMode, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult, UpdateSettings,
-    UpdateStatus,
+    CannotInstall, InstallMode, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult,
+    UpdateSettings, UpdateStatus,
 };
 pub use usage::{
     BudgetInputDto, BudgetLevelDto, BudgetPeriodDto, BudgetScopeDto, BudgetStatusDto,

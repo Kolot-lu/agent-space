@@ -15,6 +15,7 @@ fn sample_status() -> UpdateStatus {
         }),
         can_install: true,
         cannot_install_reason: None,
+        cannot_install: None,
         waiting_for: vec![AgentId::new("a1")],
         last_check_at: Some(1_798_000_000),
         last_result: Some(UpdateResult {
@@ -152,5 +153,29 @@ fn update_outcomes_use_a_type_tag() {
             reason: "bad hash".into(),
         },
         json!({ "type": "failed", "reason": "bad hash" }),
+    );
+}
+
+#[test]
+fn a_typed_reason_round_trips_and_an_old_daemon_without_it_still_reads() {
+    let mut status = sample_status();
+    status.can_install = false;
+    status.cannot_install_reason = Some("a development build".into());
+    status.cannot_install = Some(CannotInstall::DevBuild);
+    let wire = serde_json::to_value(&status).expect("to json");
+    assert_eq!(wire["cannot_install"], json!("dev_build"));
+    assert_eq!(
+        serde_json::from_value::<UpdateStatus>(wire.clone()).expect("read"),
+        status
+    );
+    let mut old = wire;
+    old.as_object_mut()
+        .expect("object")
+        .remove("cannot_install");
+    let read: UpdateStatus = serde_json::from_value(old).expect("old daemon");
+    assert_eq!(read.cannot_install, None);
+    assert_eq!(
+        read.cannot_install_reason.as_deref(),
+        Some("a development build")
     );
 }

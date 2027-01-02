@@ -24,6 +24,20 @@ pub enum UpdatePhase {
     Applying,
 }
 
+/// What kind of reason keeps a daemon from installing updates itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CannotInstall {
+    /// A build from source, not a release.
+    DevBuild,
+    /// The folder of the program does not accept new files.
+    ReadOnly,
+    /// Updates are switched off for this instance.
+    Disabled,
+    /// Any other reason.
+    Other,
+}
+
 /// How an available update gets installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -100,6 +114,10 @@ pub struct UpdateStatus {
     pub can_install: bool,
     /// Why not, when `can_install` is false.
     pub cannot_install_reason: Option<String>,
+    /// What kind of reason that is; absent from daemons that do not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cannot_install: Option<CannotInstall>,
     /// Busy agents while `phase` is `draining`.
     pub waiting_for: Vec<AgentId>,
     /// Unix seconds of the last completed check.

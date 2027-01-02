@@ -229,7 +229,10 @@ async fn a_running_daemon_is_asked_instead_of_updating_in_place() {
 async fn a_build_from_source_says_it_does_not_update_itself() {
     let host = host();
     let mut options = options_for(None, host.exe.clone(), 1);
-    options.refusal = Some("this is a development build from source; it does not update itself");
+    options.refusal = Some((
+        kas_app::CannotInstall::DevBuild,
+        "this is a development build from source; it does not update itself",
+    ));
 
     let run = kas_update(
         offline_args(host.data.path(), false, true),

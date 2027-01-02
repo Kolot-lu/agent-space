@@ -2,7 +2,7 @@
 
 use super::bundle::{BUNDLED_REASON, is_bundled};
 use super::options::{FROM_SOURCE, UpdateOptions};
-use kas_app::{AppError, AppResult, StagedUpdate, UpdateInstaller};
+use kas_app::{AppError, AppResult, CannotInstall, InstallRefusal, StagedUpdate, UpdateInstaller};
 use kas_runtime::update::{Os, can_install, cleanup_after_start, rollback, staged_path, swap};
 use kas_server::ShutdownHandle;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,7 @@ pub struct ExeInstaller {
     exe: PathBuf,
     os: Os,
     version: String,
-    refusal: Option<&'static str>,
+    refusal: Option<(CannotInstall, &'static str)>,
     has_key: bool,
     data_dir: PathBuf,
     shutdown: ShutdownHandle,
@@ -78,20 +78,24 @@ async fn blocking(
 
 #[async_trait::async_trait]
 impl UpdateInstaller for ExeInstaller {
-    fn can_install(&self) -> Result<(), String> {
-        if let Some(reason) = self.refusal {
-            return Err(reason.to_owned());
+    fn can_install(&self) -> Result<(), InstallRefusal> {
+        if let Some((kind, reason)) = self.refusal {
+            return Err(InstallRefusal::new(kind, reason));
         }
         if self.version == "0.0.0" {
-            return Err(FROM_SOURCE.to_owned());
+            return Err(InstallRefusal::new(CannotInstall::DevBuild, FROM_SOURCE));
         }
         if !self.has_key {
-            return Err("this build has no update key".to_owned());
+            return Err(InstallRefusal::new(
+                CannotInstall::Other,
+                "this build has no update key",
+            ));
         }
         if is_bundled(&self.exe, Path::exists) {
-            return Err(BUNDLED_REASON.to_owned());
+            return Err(InstallRefusal::new(CannotInstall::Other, BUNDLED_REASON));
         }
         can_install(&self.exe)
+            .map_err(|reason| InstallRefusal::new(CannotInstall::ReadOnly, reason))
     }
 
     async fn swap(&self, staged: &StagedUpdate) -> AppResult<()> {
