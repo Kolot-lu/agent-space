@@ -123,6 +123,7 @@ fn project_includes_repos() {
             merge_checks: Vec::new(),
         }],
         storage_path: None,
+        moved: None,
     };
     assert_wire(
         &project,

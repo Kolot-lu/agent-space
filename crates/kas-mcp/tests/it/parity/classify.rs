@@ -389,6 +389,19 @@ fn data_ui_only(command: &Command) -> Option<Parity> {
         | Command::ImportArchive { .. } => {
             Parity::UiOnly("project archives move data between computers; the user picks the files")
         }
+        Command::ProjectMovePreflight { .. }
+        | Command::StartProjectMove { .. }
+        | Command::GetProjectMove { .. }
+        | Command::CancelProjectMove { .. }
+        | Command::FinishProjectMove { .. }
+        | Command::ClearProjectMoved { .. }
+        | Command::ProjectMoveTargetCheck { .. }
+        | Command::BeginMoveUpload { .. }
+        | Command::FinishMoveUpload { .. }
+        | Command::ImportMovedProject { .. }
+        | Command::DiscardMovedProject { .. } => Parity::UiOnly(
+            "the app moves a project between devices; the coordinator only proposes it",
+        ),
         _ => return None,
     })
 }
@@ -555,6 +568,17 @@ pub(crate) fn command_kind_name(command: &Command) -> &'static str {
         Command::CancelExport => "CancelExport",
         Command::InspectArchive { .. } => "InspectArchive",
         Command::ImportArchive { .. } => "ImportArchive",
+        Command::ProjectMovePreflight { .. } => "ProjectMovePreflight",
+        Command::StartProjectMove { .. } => "StartProjectMove",
+        Command::GetProjectMove { .. } => "GetProjectMove",
+        Command::CancelProjectMove { .. } => "CancelProjectMove",
+        Command::FinishProjectMove { .. } => "FinishProjectMove",
+        Command::ClearProjectMoved { .. } => "ClearProjectMoved",
+        Command::ProjectMoveTargetCheck { .. } => "ProjectMoveTargetCheck",
+        Command::BeginMoveUpload { .. } => "BeginMoveUpload",
+        Command::FinishMoveUpload { .. } => "FinishMoveUpload",
+        Command::ImportMovedProject { .. } => "ImportMovedProject",
+        Command::DiscardMovedProject { .. } => "DiscardMovedProject",
         Command::ListLimits => "ListLimits",
         Command::ListAccountUsage => "ListAccountUsage",
         Command::RefreshAccountUsage => "RefreshAccountUsage",

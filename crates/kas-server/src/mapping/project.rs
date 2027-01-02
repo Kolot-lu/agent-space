@@ -31,6 +31,13 @@ pub(crate) fn project(project: &domain::Project) -> Project {
         storage_path: project
             .storage_path()
             .map(|path| path.to_string_lossy().into_owned()),
+        moved: project.moved().map(|moved| wire::ProjectMovedDto {
+            device: wire::MoveDevice {
+                id: moved.device_id.clone(),
+                name: moved.device_name.clone(),
+            },
+            at: unix_millis(moved.at),
+        }),
     }
 }
 

@@ -41,6 +41,10 @@ import type { ModelChoice } from "./ModelChoice";
 import type { ModelOption } from "./ModelOption";
 import type { ModelSettings } from "./ModelSettings";
 import type { ModelStatsDto } from "./ModelStatsDto";
+import type { MoveImportReport } from "./MoveImportReport";
+import type { MoveJobDto } from "./MoveJobDto";
+import type { MovePreflight } from "./MovePreflight";
+import type { MoveTargetCheck } from "./MoveTargetCheck";
 import type { NodeDetail } from "./NodeDetail";
 import type { NotifyEventDto } from "./NotifyEventDto";
 import type { OnboardingFindingsDto } from "./OnboardingFindingsDto";
@@ -388,7 +392,27 @@ preview: ArchivePreview, } | { "type": "import_report",
 /**
  * Report.
  */
-report: ImportReport, } | { "type": "limits", 
+report: ImportReport, } | { "type": "move_preflight", 
+/**
+ * Preflight.
+ */
+preflight: MovePreflight, } | { "type": "move_job", 
+/**
+ * Move.
+ */
+job: MoveJobDto, } | { "type": "project_move", 
+/**
+ * Move, if any.
+ */
+job?: MoveJobDto, } | { "type": "move_target_check", 
+/**
+ * Check.
+ */
+check: MoveTargetCheck, } | { "type": "move_import_report", 
+/**
+ * Report.
+ */
+report: MoveImportReport, } | { "type": "limits", 
 /**
  * Active limits.
  */

@@ -2,6 +2,7 @@
 import type { IsolationMode } from "./IsolationMode";
 import type { ProjectIcon } from "./ProjectIcon";
 import type { ProjectId } from "./ProjectId";
+import type { ProjectMovedDto } from "./ProjectMovedDto";
 import type { ProjectRepo } from "./ProjectRepo";
 import type { UnixMillis } from "./UnixMillis";
 
@@ -48,4 +49,9 @@ repos: Array<ProjectRepo>,
 /**
  * Absolute storage-zone override; omitted when the zone is `<root>/.kas`.
  */
-storage_path?: string, };
+storage_path?: string, 
+/**
+ * Set when the project moved to another device; the project is read-only here then.
+ * Omitted by older daemons.
+ */
+moved?: ProjectMovedDto, };

@@ -11,6 +11,7 @@ import type { ForgeLinkDto } from "./ForgeLinkDto";
 import type { InstallProgress } from "./InstallProgress";
 import type { MergeEntryDto } from "./MergeEntryDto";
 import type { Message } from "./Message";
+import type { MoveJobDto } from "./MoveJobDto";
 import type { NoticeDto } from "./NoticeDto";
 import type { PermissionRequest } from "./PermissionRequest";
 import type { PreviewServerDto } from "./PreviewServerDto";
@@ -278,7 +279,11 @@ rows: number,
 /**
  * Bytes of the output file so far.
  */
-bytes: number, } | { "type": "import_progress", 
+bytes: number, } | { "type": "project_move_changed", 
+/**
+ * Move after the change.
+ */
+job: MoveJobDto, } | { "type": "import_progress", 
 /**
  * Projects finished so far.
  */

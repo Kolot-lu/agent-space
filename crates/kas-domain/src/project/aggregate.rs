@@ -1,6 +1,8 @@
 //! Project aggregate root.
 
-use super::{IsolationMode, ProjectDescription, ProjectIcon, ProjectIdentity, ProjectPatch};
+use super::{
+    IsolationMode, ProjectDescription, ProjectIcon, ProjectIdentity, ProjectMoved, ProjectPatch,
+};
 use crate::forge::ForgeSettings;
 use crate::{DomainError, ProjectId, ProjectName, Repo};
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,9 @@ pub struct Project {
     /// GitHub / GitLab connection. Old JSON rows omit this field and load as default.
     #[serde(default)]
     forge: ForgeSettings,
+    /// Set when the project moved to another device; read-only here while set.
+    #[serde(default)]
+    moved: Option<ProjectMoved>,
 }
 
 impl Project {
@@ -52,6 +57,7 @@ impl Project {
             coordinator_can_edit_identity: true,
             storage_path: None,
             forge: ForgeSettings::default(),
+            moved: None,
         }
     }
 
@@ -146,6 +152,17 @@ impl Project {
     #[must_use]
     pub fn storage_path(&self) -> Option<&Path> {
         self.storage_path.as_deref()
+    }
+
+    /// Where the project moved to, when it did; the project is read-only here while set.
+    #[must_use]
+    pub const fn moved(&self) -> Option<&ProjectMoved> {
+        self.moved.as_ref()
+    }
+
+    /// Marks the project as moved, or clears the mark after a Move back.
+    pub fn set_moved(&mut self, moved: Option<ProjectMoved>) {
+        self.moved = moved;
     }
 
     /// Sets or clears the storage-zone override.

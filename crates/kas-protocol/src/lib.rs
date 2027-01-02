@@ -88,6 +88,12 @@ pub use dto::{
 pub use dto::{DownloadDto, DownloadSource, UploadDto};
 pub use dto::{LiveCap, PromptDelivery, QueuedStart, QueuedStartKind, SessionPolicy, SessionSlots};
 pub use dto::{
+    MOVE_FORMAT_VERSION, MoveAgentRef, MoveBlocker, MoveBusy, MoveCheckout, MoveCheckoutKind,
+    MoveDevice, MoveFileDto, MoveImportReport, MoveJobDto, MoveMode, MovePreflight,
+    MoveProviderNeed, MoveProviderState, MoveRepoCheck, MoveRepoTarget, MoveStep, MoveTargetCheck,
+    ProjectMovedDto, RemoteAccess, UnpushedBranch,
+};
+pub use dto::{
     TemplateApplyReportDto, TemplateAutonomyDto, TemplateChangeDto, TemplateChangeOpDto,
     TemplateCountsDto, TemplateDto, TemplateItemKindDto, TemplateOriginDto, TemplatePreviewDto,
     TemplateRoleDto, TemplateRuleDto, TemplateServerDto, TemplateSkillDto, TemplateSourceDto,
@@ -99,9 +105,9 @@ pub use event::Event;
 pub use export::{ExportError, export_typescript};
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
-    MemoryRecordId, MergeEntryId, MessageId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
-    QuestionGroupId, QuestionId, QueuedPromptId, RepoId, ReportId, RequestId, ReviewId, SecretId,
-    TaskId, UnixMillis, UploadId,
+    MemoryRecordId, MergeEntryId, MessageId, MoveId, PermissionRequestId, PhaseId, PlanNodeId,
+    ProjectId, QuestionGroupId, QuestionId, QueuedPromptId, RepoId, ReportId, RequestId, ReviewId,
+    SecretId, TaskId, UnixMillis, UploadId,
 };
 pub use maintenance::{
     MaintenanceDaemon, MaintenanceHello, MaintenanceReply, MaintenanceRequest, MaintenanceStatus,

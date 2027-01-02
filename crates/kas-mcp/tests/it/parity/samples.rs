@@ -456,6 +456,53 @@ pub(crate) fn sample_commands() -> Vec<Command> {
             path: "/tmp/in.agentspace".into(),
             choices: Vec::new(),
         },
+        Command::ProjectMovePreflight {
+            project: project.clone(),
+        },
+        Command::StartProjectMove {
+            project: project.clone(),
+            target: kas_protocol::MoveDevice {
+                id: "vps".into(),
+                name: "VPS".into(),
+            },
+            mode: kas_protocol::MoveMode::Move,
+        },
+        Command::GetProjectMove {
+            project: project.clone(),
+        },
+        Command::CancelProjectMove {
+            id: kas_protocol::MoveId::new("00000000-0000-7000-8000-000000000001"),
+        },
+        Command::FinishProjectMove {
+            id: kas_protocol::MoveId::new("00000000-0000-7000-8000-000000000001"),
+            target_project: project.clone(),
+        },
+        Command::ClearProjectMoved {
+            project: project.clone(),
+        },
+        Command::ProjectMoveTargetCheck {
+            remotes: Vec::new(),
+            providers: Vec::new(),
+            need_bytes: 0,
+            format_version: kas_protocol::MOVE_FORMAT_VERSION,
+        },
+        Command::BeginMoveUpload {
+            id: kas_protocol::MoveId::new("00000000-0000-7000-8000-000000000001"),
+            name: "project.agentspace".into(),
+            size: 1,
+            sha256: "00".into(),
+        },
+        Command::FinishMoveUpload {
+            upload: kas_protocol::UploadId::new("00000000-0000-7000-8000-000000000002"),
+        },
+        Command::ImportMovedProject {
+            id: kas_protocol::MoveId::new("00000000-0000-7000-8000-000000000001"),
+            mode: kas_protocol::MoveMode::Move,
+            repos: Vec::new(),
+        },
+        Command::DiscardMovedProject {
+            id: kas_protocol::MoveId::new("00000000-0000-7000-8000-000000000001"),
+        },
         Command::ListLimits,
         Command::ListAccountUsage,
         Command::RefreshAccountUsage,
