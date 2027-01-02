@@ -186,9 +186,9 @@ pub use templates::{PlaceholderScrubber, StoredSource, StoredTemplate, TemplateR
 pub use tooling::ToolingRepo;
 pub use transfer::{ResolvedPath, TransferFiles, UploadRecord, UploadRepo, ZipSummary};
 pub use update::{
-    DownloadProgress, InstallMode, RECORD_FORMAT, RecordPhase, ReleaseCandidate, ReleaseFeed,
-    ResumeEntry, StagedUpdate, StoredUpdate, UpdateInstaller, UpdateRecord, UpdateSettings,
-    UpdateSettingsStore, UpdateStateFile,
+    CannotInstall, DownloadProgress, InstallMode, InstallRefusal, RECORD_FORMAT, RecordPhase,
+    ReleaseCandidate, ReleaseFeed, ResumeEntry, StagedUpdate, StoredUpdate, UpdateInstaller,
+    UpdateRecord, UpdateSettings, UpdateSettingsStore, UpdateStateFile,
 };
 pub use usage::{TaskModelTokens, UsageFilter, UsageRepo};
 pub use user_presence::{UserPresence, UserPresenceOutcome};

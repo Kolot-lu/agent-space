@@ -1,6 +1,6 @@
 //! Status types of the update life cycle (mirrored one-to-one by the wire types).
 
-use crate::ports::UpdateSettings;
+use crate::ports::{CannotInstall, UpdateSettings};
 use kas_domain::AgentId;
 
 /// Where the update life cycle stands.
@@ -78,6 +78,8 @@ pub struct UpdateStatus {
     pub can_install: bool,
     /// Why not, when `can_install` is false.
     pub cannot_install_reason: Option<String>,
+    /// What kind of reason that is, when `can_install` is false.
+    pub cannot_install: Option<CannotInstall>,
     /// Busy agents while [`UpdatePhase::Draining`].
     pub waiting_for: Vec<AgentId>,
     /// Unix seconds of the last completed check.

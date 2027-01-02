@@ -20,7 +20,11 @@ pub(super) async fn run(
     io: &mut Io<'_>,
 ) -> u8 {
     let Some(base) = &options.feed_base else {
-        return io.fail(options.refusal.unwrap_or("no release feed is configured"));
+        return io.fail(
+            options
+                .refusal
+                .map_or("no release feed is configured", |(_, reason)| reason),
+        );
     };
     let exe = options.exe_path();
     let feed = match HttpReleaseFeed::new(
@@ -52,8 +56,8 @@ pub(super) async fn run(
         ShutdownHandle::new(),
         Arc::new(RestartRequest::default()),
     );
-    if let Err(reason) = installer.can_install() {
-        return io.fail(&reason);
+    if let Err(refusal) = installer.can_install() {
+        return io.fail(&refusal.reason);
     }
     if !io.confirmed(&candidate.version) {
         io.say("Aborted.");

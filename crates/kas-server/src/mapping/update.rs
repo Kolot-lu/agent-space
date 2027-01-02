@@ -6,8 +6,8 @@ use kas_app::{
     UpdateStatus as AppStatus,
 };
 use kas_protocol::{
-    AgentId, InstallMode, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult, UpdateSettings,
-    UpdateStatus,
+    AgentId, CannotInstall, InstallMode, UpdateOutcome, UpdatePhase, UpdateProgress, UpdateResult,
+    UpdateSettings, UpdateStatus,
 };
 
 pub(crate) fn update_phase(phase: AppPhase) -> UpdatePhase {
@@ -79,10 +79,20 @@ pub(crate) fn update_status(status: &AppStatus) -> UpdateStatus {
         progress: status.progress.map(update_progress),
         can_install: status.can_install,
         cannot_install_reason: status.cannot_install_reason.clone(),
+        cannot_install: status.cannot_install.map(cannot_install),
         waiting_for: agent_ids(&status.waiting_for),
         last_check_at: status.last_check_at,
         last_result: status.last_result.as_ref().map(update_result),
         settings: update_settings(status.settings),
         error: status.error.clone(),
+    }
+}
+
+fn cannot_install(kind: kas_app::CannotInstall) -> CannotInstall {
+    match kind {
+        kas_app::CannotInstall::DevBuild => CannotInstall::DevBuild,
+        kas_app::CannotInstall::ReadOnly => CannotInstall::ReadOnly,
+        kas_app::CannotInstall::Disabled => CannotInstall::Disabled,
+        kas_app::CannotInstall::Other => CannotInstall::Other,
     }
 }

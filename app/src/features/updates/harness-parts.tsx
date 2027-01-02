@@ -89,6 +89,7 @@ export function mountPartsHarness(view: PartsView): void {
         ? sampleStatus({
             current: "0.0.0",
             can_install: false,
+            cannot_install: "dev_build",
             cannot_install_reason: "this is a development build from source; it does not update itself",
           })
         : READY,

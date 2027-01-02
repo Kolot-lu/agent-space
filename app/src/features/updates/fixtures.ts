@@ -54,6 +54,7 @@ export const FAILED = resultStatus({
 });
 export const CANNOT_INSTALL = sampleStatus({
   can_install: false,
+  cannot_install: "read_only",
   cannot_install_reason:
     "The folder of this install is read-only. Update with your package manager or re-run the install script.",
 });

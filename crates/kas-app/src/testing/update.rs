@@ -1,8 +1,8 @@
 //! In-memory doubles for the self-update ports.
 
 use crate::ports::{
-    DownloadProgress, ReleaseCandidate, ReleaseFeed, StagedUpdate, StoredUpdate, UpdateInstaller,
-    UpdateRecord, UpdateSettingsStore, UpdateStateFile,
+    CannotInstall, DownloadProgress, InstallRefusal, ReleaseCandidate, ReleaseFeed, StagedUpdate,
+    StoredUpdate, UpdateInstaller, UpdateRecord, UpdateSettingsStore, UpdateStateFile,
 };
 use crate::testing::util::lock;
 use crate::{AppError, AppResult};
@@ -98,7 +98,7 @@ impl ReleaseFeed for FakeReleaseFeed {
 /// Installer that records calls in the shared [`UpdateLog`].
 pub struct FakeInstaller {
     log: UpdateLog,
-    blocked: Mutex<Option<String>>,
+    blocked: Mutex<Option<InstallRefusal>>,
     fail_swap: Mutex<bool>,
     fail_restart: Mutex<bool>,
 }
@@ -115,9 +115,16 @@ impl FakeInstaller {
         }
     }
 
-    /// Makes [`UpdateInstaller::can_install`] fail with `reason` (`None` allows installs).
+    /// Makes [`UpdateInstaller::can_install`] fail with `reason` of kind
+    /// [`CannotInstall::Other`] (`None` allows installs).
     pub fn block(&self, reason: Option<&str>) {
-        *lock(&self.blocked) = reason.map(str::to_owned);
+        *lock(&self.blocked) =
+            reason.map(|reason| InstallRefusal::new(CannotInstall::Other, reason));
+    }
+
+    /// Makes [`UpdateInstaller::can_install`] fail with a refusal of `kind`.
+    pub fn block_as(&self, kind: CannotInstall, reason: &str) {
+        *lock(&self.blocked) = Some(InstallRefusal::new(kind, reason));
     }
 
     /// Makes the swap fail.
@@ -137,7 +144,7 @@ impl FakeInstaller {
 
 #[async_trait::async_trait]
 impl UpdateInstaller for FakeInstaller {
-    fn can_install(&self) -> Result<(), String> {
+    fn can_install(&self) -> Result<(), InstallRefusal> {
         lock(&self.blocked).clone().map_or(Ok(()), Err)
     }
 

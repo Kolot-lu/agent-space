@@ -148,14 +148,15 @@ impl UpdateService {
     }
 
     fn snapshot(&self, inner: &Inner) -> UpdateStatus {
-        let verdict = self.ports.installer.can_install();
+        let refusal = self.ports.installer.can_install().err();
         UpdateStatus {
             current: self.current.clone(),
             phase: inner.phase,
             available: inner.candidate.as_ref().map(|c| c.version.clone()),
             progress: inner.progress,
-            can_install: verdict.is_ok(),
-            cannot_install_reason: verdict.err(),
+            can_install: refusal.is_none(),
+            cannot_install: refusal.as_ref().map(|refusal| refusal.kind),
+            cannot_install_reason: refusal.map(|refusal| refusal.reason),
             waiting_for: inner.waiting_for.clone(),
             last_check_at: inner.stored.last_check_at,
             last_result: inner.last_result.clone(),
