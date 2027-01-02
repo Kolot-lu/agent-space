@@ -1,18 +1,8 @@
-import { expect, open, test } from "nsh/test";
-
-function texts(app: { texts: () => unknown[] }): string[] {
-  return app.texts().map((item) => String(item));
-}
+import { expect, test } from "nsh/test";
+import { openFeedHarness, texts } from "./feed-test-support";
 
 test("streamed coordinator chunks stay visible through turn end", async () => {
-  const app = await open("./feed-stream-harness-entry.tsx", {
-    platform: "macos",
-    width: 1100,
-    height: 1000,
-  });
-  await app.waitUntil(() =>
-    texts(app).some((text) => text.includes("Please add catalog search.")),
-  );
+  const app = await openFeedHarness("./feed-stream-harness-entry.tsx", "Please add catalog search.");
   await app.press("id:feed-stream-harness-stream");
   await app.waitUntil(() =>
     texts(app).some((text) => text.includes("backend will add catalog search")),

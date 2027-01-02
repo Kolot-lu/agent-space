@@ -1,5 +1,5 @@
-import { Text, View, mount } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View } from "nsh";
+import { mountInMainWindow } from "../../../shell/mount-harness";
 import { SAMPLE_PROJECTS } from "../../projects/sample-projects";
 import { DataSettings } from "./data-settings";
 import { createDataSettingsController } from "./controller";
@@ -83,11 +83,7 @@ export function mountArchiveHarness(view: ArchiveHarnessView): void {
       </View>
     );
   }
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }
 
 function seed(

@@ -1,19 +1,8 @@
 import { expect, open, test } from "nsh/test";
+import { openFeedHarness, texts } from "./feed-test-support";
 
-function texts(app: { texts: () => unknown[] }): string[] {
-  return app.texts().map((item) => String(item));
-}
-
-async function openFeed() {
-  const app = await open("./feed-harness.tsx", {
-    platform: "macos",
-    width: 1100,
-    height: 1000,
-  });
-  await app.waitUntil(() =>
-    texts(app).some((text) => text.includes("Catalog search")),
-  );
-  return app;
+function openFeed() {
+  return openFeedHarness("./feed-harness.tsx", "Catalog search");
 }
 
 test("initial load renders a report card and a status line in time order", async () => {

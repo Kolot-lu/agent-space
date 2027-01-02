@@ -1,4 +1,3 @@
-import { effect, computed } from "nsh";
 import type { DaemonClient } from "../../api";
 import type { Agent, PermissionMode, ProjectId, ProviderInfo } from "../../generated";
 import {
@@ -6,7 +5,7 @@ import {
   PermissionModeSelect,
   createPermissionModeChange,
 } from "../permissions";
-import { createModelCatalog } from "../settings/model-catalog";
+import { createAgentModelCatalog } from "./agent-model-catalog";
 import { isTerminalAgentStatus } from "./agent-actions";
 import { createCoordinatorProvider } from "./coordinator-provider";
 import { contextMeter, type ContextMeter } from "./context-meter";
@@ -32,15 +31,7 @@ export type ComposerToolbarProps = {
  */
 export function ComposerToolbar(props: ComposerToolbarProps) {
   const modeChange = createPermissionModeChange();
-  const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
-  // The provider only: a failed load must not be asked again on every save of the agent.
-  const provider = computed(() => props.agent?.model.provider ?? null);
-  effect(() => {
-    const id = provider();
-    if (id != null && catalog != null) {
-      void catalog.loadModels(id).catch(() => undefined);
-    }
-  });
+  const catalog = createAgentModelCatalog(props);
   const nextProvider = createCoordinatorProvider(
     () => (props.agent == null ? props.client : undefined),
     () => props.projectId,

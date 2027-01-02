@@ -1,5 +1,5 @@
-import { Text, View, mount } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View } from "nsh";
+import { mountInMainWindow } from "../../shell/mount-harness";
 import { ProjectSettingsShell } from "../settings/project-settings-shell";
 import { createShopFakeClient, type ShopFakeOptions } from "./shop-fake-client";
 import { SHOP_PROJECT, NOW_MS } from "./sample-fixtures";
@@ -49,11 +49,7 @@ export function mountShopHarness(mode: ShopHarnessMode): void {
       </View>
     );
   }
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }
 
 function optionsOf(mode: ShopHarnessMode): ShopFakeOptions {

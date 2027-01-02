@@ -25,41 +25,39 @@ function manualClock() {
   return { clock, advance, pending: () => timers.map((t) => t.at - now) };
 }
 
+/** A respawn on a manual clock whose attempts all end with `result` and are counted. */
+function countingRespawn(result: boolean) {
+  const manual = manualClock();
+  const counter = { attempts: 0 };
+  const respawn = createSidecarRespawn({
+    clock: manual.clock,
+    attempt: async () => {
+      counter.attempts += 1;
+      return result;
+    },
+  });
+  return { ...manual, respawn, counter };
+}
+
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 test("a sidecar lost after a healthy spell is restarted at once", async () => {
-  const { clock, advance } = manualClock();
-  let attempts = 0;
-  const respawn = createSidecarRespawn({
-    clock,
-    attempt: async () => {
-      attempts += 1;
-      return true;
-    },
-  });
+  const { advance, respawn, counter } = countingRespawn(true);
   respawn.trigger();
   await advance(0);
-  expect(attempts).toBe(1);
+  expect(counter.attempts).toBe(1);
   await advance(60_000);
   respawn.trigger();
   await advance(0);
-  expect(attempts).toBe(2);
+  expect(counter.attempts).toBe(2);
   respawn.stop();
 });
 
 test("a sidecar that keeps exiting is retried with a growing wait capped at 30 s", async () => {
-  const { clock, advance, pending } = manualClock();
-  let attempts = 0;
-  const respawn = createSidecarRespawn({
-    clock,
-    attempt: async () => {
-      attempts += 1;
-      return false;
-    },
-  });
+  const { advance, pending, respawn, counter } = countingRespawn(false);
   respawn.trigger();
   await advance(0);
-  expect(attempts).toBe(1);
+  expect(counter.attempts).toBe(1);
   const waits: number[] = [];
   for (let i = 0; i < 7; i += 1) {
     waits.push(pending()[0]!);
@@ -70,22 +68,14 @@ test("a sidecar that keeps exiting is retried with a growing wait capped at 30 s
 });
 
 test("a restart that exits again right away waits, a spell of 60 s resets the wait", async () => {
-  const { clock, advance, pending } = manualClock();
-  let attempts = 0;
-  const respawn = createSidecarRespawn({
-    clock,
-    attempt: async () => {
-      attempts += 1;
-      return true;
-    },
-  });
+  const { advance, pending, respawn, counter } = countingRespawn(true);
   respawn.trigger();
   await advance(0);
   await advance(5_000);
   respawn.trigger();
   expect(pending()).toEqual([1_000]);
   await advance(1_000);
-  expect(attempts).toBe(2);
+  expect(counter.attempts).toBe(2);
   await advance(60_000);
   respawn.trigger();
   expect(pending()).toEqual([0]);
@@ -93,15 +83,7 @@ test("a restart that exits again right away waits, a spell of 60 s resets the wa
 });
 
 test("no attempt runs after stop", async () => {
-  const { clock, advance, pending } = manualClock();
-  let attempts = 0;
-  const respawn = createSidecarRespawn({
-    clock,
-    attempt: async () => {
-      attempts += 1;
-      return false;
-    },
-  });
+  const { advance, pending, respawn, counter } = countingRespawn(false);
   respawn.trigger();
   await advance(0);
   expect(pending().length).toBe(1);
@@ -110,5 +92,5 @@ test("no attempt runs after stop", async () => {
   await advance(60_000);
   respawn.trigger();
   await settle();
-  expect(attempts).toBe(1);
+  expect(counter.attempts).toBe(1);
 });

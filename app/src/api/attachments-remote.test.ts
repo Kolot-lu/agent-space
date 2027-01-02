@@ -14,16 +14,10 @@ async function started(device?: string) {
   return fake;
 }
 
-const NO_FILES = {
-  size: async () => 3,
-  open: async () => {
-    throw new Error("must not open");
-  },
-};
-
-test("a remote device uploads in chunks; the laptop path is never sent", async () => {
+/** A started device that accepts one upload in chunks of 1 KiB. */
+async function startedUploader(device?: string) {
   const fake = createFakeDevice({
-    device: "dev-vps",
+    device,
     answer: (command) =>
       command.type === "begin_upload"
         ? { type: "upload", upload: { upload: "up-1", received: 0, chunk_bytes: 1024, attachment: ATT } }
@@ -33,6 +27,18 @@ test("a remote device uploads in chunks; the laptop path is never sent", async (
   await wait(20);
   fake.welcome();
   await wait(20);
+  return fake;
+}
+
+const NO_FILES = {
+  size: async () => 3,
+  open: async () => {
+    throw new Error("must not open");
+  },
+};
+
+test("a remote device uploads in chunks; the laptop path is never sent", async () => {
+  const fake = await startedUploader("dev-vps");
   let closed = false;
   await addAttachmentFromFile(fake.client, "p1", "/Users/me/notes.txt", {
     size: async () => 3,
@@ -59,16 +65,7 @@ test("this device keeps copying small files from the path", async () => {
 });
 
 test("this device sends a file over 20 MiB in chunks", async () => {
-  const fake = createFakeDevice({
-    answer: (command) =>
-      command.type === "begin_upload"
-        ? { type: "upload", upload: { upload: "up-1", received: 0, chunk_bytes: 1024, attachment: ATT } }
-        : { type: "done" },
-  });
-  fake.client.start();
-  await wait(20);
-  fake.welcome();
-  await wait(20);
+  const fake = await startedUploader();
   await addAttachmentFromFile(fake.client, "p1", "/Users/me/big.bin", {
     size: async () => 30 * 1024 * 1024,
     open: async () => ({

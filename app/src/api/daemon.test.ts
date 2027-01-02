@@ -77,6 +77,16 @@ test("ensureDaemonRunning restarts when build differs", async () => {
   expect(result).toEqual({ kind: "restarted", pid: 7 });
 });
 
+/** What `work` rejects with; null when it does not. */
+async function failureOf(work: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await work();
+  } catch (err) {
+    return err;
+  }
+  return null;
+}
+
 test("the outdated daemon is stopped with force only when asked", async () => {
   const forces: boolean[] = [];
   for (const forceShutdown of [undefined, true]) {
@@ -139,37 +149,31 @@ test("ensureDaemonRunning spawns then waits for readiness", async () => {
 });
 
 test("ensureDaemonRunning surfaces spawn_failed", async () => {
-  let error: unknown = null;
-  try {
-    await ensureDaemonRunning({
+  const error = await failureOf(() =>
+    ensureDaemonRunning({
       dataDir: "/tmp/kas-test-data",
       token: "t",
       isReachable: async () => false,
       spawn: () => {
         throw Object.assign(new Error("denied"), { code: "ERR_ACCESS_DENIED" });
       },
-    });
-  } catch (err) {
-    error = err;
-  }
+    }),
+  );
   expect(error instanceof DaemonError).toBe(true);
   expect((error as DaemonError).kind).toBe("spawn_failed");
 });
 
 test("ensureDaemonRunning reports daemon_missing with the install command when kas does not exist", async () => {
-  let error: unknown = null;
-  try {
-    await ensureDaemonRunning({
+  const error = await failureOf(() =>
+    ensureDaemonRunning({
       dataDir: "/tmp/kas-test-data",
       token: "t",
       isReachable: async () => false,
       spawn: () => {
         throw Object.assign(new Error("no such file"), { code: "ENOENT" });
       },
-    });
-  } catch (err) {
-    error = err;
-  }
+    }),
+  );
   expect(error instanceof DaemonError).toBe(true);
   expect((error as DaemonError).kind).toBe("daemon_missing");
   expect((error as DaemonError).detail ?? "").toContain("install");

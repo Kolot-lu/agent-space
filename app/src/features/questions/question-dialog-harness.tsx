@@ -1,5 +1,5 @@
-import { Text, View, keymap, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, keymap, signal } from "nsh";
+import { mountInMainWindow } from "../../shell/mount-harness";
 import type { CommandOutput, QuestionDto } from "../../generated";
 import { NeedsYouInbox } from "../permissions/needs-you-inbox";
 import { QuestionDialog } from "./question-dialog";
@@ -64,9 +64,5 @@ export function mountDialogHarness(which: DialogCase, fail = false): void {
     );
   }
 
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }

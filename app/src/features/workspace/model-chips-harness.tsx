@@ -1,5 +1,5 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
+import { mountInMainWindow } from "../../shell/mount-harness";
 import { sampleAgent } from "../../api/sample-agent";
 import type { Agent, ContextUsage, ModelOption } from "../../generated";
 import { createToolingFake } from "../tooling/tooling-fake";
@@ -89,9 +89,5 @@ export function mountModelChipsHarness(mode: ModelChipsHarnessMode): void {
       </View>
     );
   }
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }

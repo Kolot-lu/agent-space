@@ -1,17 +1,15 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
 import type { AgentEvent, AttachmentDto, AttachmentId } from "../../../generated";
-import { SAMPLE_AGENTS } from "../sample-agents";
 import { createFeedFakeDaemon } from "./feed-fake";
-import { FeedScreen } from "./feed-screen";
+import {
+  HarnessFeed,
+  mountInMainWindow,
+  replyFeedBasics,
+} from "./feed-harness-parts";
 import {
   FEED_CHAT,
   FEED_COORD,
   FEED_ENTRIES,
-  FEED_POLICY,
-  FEED_PROJECT,
-  FEED_RUNNING,
-  FEED_TASKS,
   REPORT_BLOCKED_DTO,
   REPORT_DONE_DTO,
 } from "./feed-fixtures";
@@ -86,40 +84,12 @@ export function mountFeedAttachHarness(options?: {
     const ready = signal(false);
     const lastSend = signal("");
     const daemon = createFeedFakeDaemon((command, id, replyOk) => {
-      if (command.type === "list_feed") {
-        replyOk(id, { type: "feed", entries: FEED_ENTRIES });
-        return true;
-      }
-      if (command.type === "list_reports") {
-        replyOk(id, {
-          type: "reports",
-          reports: [REPORT_DONE_DTO, REPORT_BLOCKED_DTO],
-        });
-        return true;
-      }
-      if (command.type === "list_questions") {
-        replyOk(id, { type: "questions", questions: [] });
-        return true;
-      }
-      if (command.type === "get_autonomy") {
-        replyOk(id, {
-          type: "autonomy",
-          policy: FEED_POLICY,
-          state: FEED_RUNNING,
-          tokens_used: 0,
-          minutes_used: 0,
-        });
-        return true;
-      }
-      if (command.type === "tail_events") {
-        const source = options?.working === true ? STREAM_CHAT : FEED_CHAT;
-        const events = source
-          .filter(
-            (event) =>
-              event.agent_id === command.agent && event.seq > command.after_seq,
-          )
-          .slice(0, command.limit);
-        replyOk(id, { type: "agent_events", events });
+      const answers = {
+        entries: FEED_ENTRIES,
+        reports: [REPORT_DONE_DTO, REPORT_BLOCKED_DTO],
+        events: options?.working === true ? STREAM_CHAT : FEED_CHAT,
+      };
+      if (replyFeedBasics(command, id, replyOk, answers)) {
         return true;
       }
       if (command.type === "add_attachment_from_path") {
@@ -141,17 +111,13 @@ export function mountFeedAttachHarness(options?: {
         </If>
         <If when={ready()}>
           <View class="flex-1 min-h-0">
-            <FeedScreen
-              project={FEED_PROJECT}
+            <HarnessFeed
               client={daemon.client}
               coordinator={
                 options?.working === true
                   ? FEED_COORD
                   : { ...FEED_COORD, status: { type: "idle" } }
               }
-              agents={SAMPLE_AGENTS}
-              tasks={FEED_TASKS}
-              pending={[]}
               pickFiles={async () => ["/tmp/shots/checkout-notes.txt"]}
               onSend={(
                 text: string,
@@ -160,7 +126,6 @@ export function mountFeedAttachHarness(options?: {
               ) => {
                 lastSend.set(`${text}|${(attachments ?? []).join(",")}`);
               }}
-              onOpenTask={() => undefined}
             />
           </View>
         </If>
@@ -168,9 +133,5 @@ export function mountFeedAttachHarness(options?: {
     );
   }
 
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }

@@ -1,5 +1,5 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
+import { mountInMainWindow } from "../mount-harness";
 import { createFakeSidecar } from "../../api";
 import { ProjectsScreen } from "../../features/projects";
 import type { Command, CommandOutput, Project } from "../../generated";
@@ -203,9 +203,5 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
       </View>
     );
   }
-  mount(() => (
-    <Window id="main" title="Devices">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness, "Devices");
 }
