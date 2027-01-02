@@ -2,7 +2,8 @@
  * Export and import review shots. Needs KAS_SCREENSHOT_DIR and a real macos target.
  */
 import process from "process";
-import { open, test } from "nsh/test";
+import { test } from "nsh/test";
+import { openForShot } from "../../../screenshot-support";
 
 const OUT = (process.env.KAS_SCREENSHOT_DIR ?? "").trim();
 
@@ -33,7 +34,6 @@ async function shot(
   name: string,
   colorScheme: "light" | "dark",
 ): Promise<void> {
-  const app = await open(file, { platform: "macos", width: 1440, height: 900, colorScheme });
-  await app.waitFor(wait);
+  const app = await openForShot(file, wait, colorScheme);
   await app.screenshot(`${OUT}/${name}`);
 }

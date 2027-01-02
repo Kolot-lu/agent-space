@@ -1,4 +1,4 @@
-import { Text, View, effect, signal, computed } from "nsh";
+import { Text, View, signal } from "nsh";
 import { errorMessage } from "../../api";
 import type {
   Agent,
@@ -8,7 +8,7 @@ import type {
 } from "../../generated";
 import { agentCommandHintFor } from "../commands";
 import { agentSessionFacts } from "../sessions";
-import { createModelCatalog, modelLabel } from "../settings/model-catalog";
+import { modelLabel } from "../settings/model-catalog";
 import { EmptyState, displayNameOf } from "../../ui";
 import { ActivityStream } from "./activity-stream";
 import { AgentChatComposer } from "./agent-chat-composer";
@@ -22,6 +22,7 @@ import { AgentDetailPermission } from "./agent-detail-permission";
 import { AgentLimitBanner } from "./agent-limit-banner";
 import { AgentSidePanel } from "./agent-side-panel";
 import { agentActionFlags, isTerminalAgentStatus } from "./agent-actions";
+import { createAgentModelCatalog } from "./agent-model-catalog";
 import { agentConversation } from "./conversation";
 import { PAUSED_PLACEHOLDER, showsStoppedBar, StoppedAgentBar } from "./stopped-agent-bar";
 import { isWaitingLimit, limitForAgentView } from "./limit-copy";
@@ -36,20 +37,12 @@ export function AgentDetail(props: AgentDetailProps) {
   /** The message that waits until the user agrees to start its stopped agent. */
   const asking = signal<{ readonly agentId: AgentId; readonly go: () => void } | null>(null);
   let dropPaths: ((paths: readonly string[]) => Promise<void>) | null = null;
-  const catalog = props.client != null ? createModelCatalog(() => props.client!) : null;
+  const catalog = createAgentModelCatalog(props);
   const asked = createAgentQuestions({
     client: () => props.client,
     agent: () => props.agent,
   });
 
-  // The provider only: a failed load must not be asked again on every save of the agent.
-  const provider = computed(() => props.agent?.model.provider ?? null);
-  effect(() => {
-    const id = provider();
-    if (id != null && catalog != null) {
-      void catalog.loadModels(id).catch(() => undefined);
-    }
-  });
 
   async function runAction(
     action: ((agent: Agent) => void | Promise<void>) | undefined,

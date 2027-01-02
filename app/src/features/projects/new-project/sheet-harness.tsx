@@ -1,5 +1,5 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
+import { mountInMainWindow } from "../../../shell/mount-harness";
 import type { FolderScan, Project } from "../../../generated";
 import { createProjectSheetState } from "../create-project-state";
 import { CreateProjectSheet } from "../create-project-sheet";
@@ -112,11 +112,7 @@ export function mountCreateSheetHarness(options: SheetHarnessOptions = {}): void
     );
   }
 
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }
 
 export const FIXTURE_GIT: FolderScan = {

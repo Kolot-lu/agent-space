@@ -3,6 +3,7 @@
  */
 import process from "process";
 import { open, test } from "nsh/test";
+import { openForShot } from "../../screenshot-support";
 
 const SCREENSHOT_DIR = (process.env.KAS_SCREENSHOT_DIR ?? "").trim();
 
@@ -49,13 +50,7 @@ async function shot(
   name: string,
   colorScheme: "light" | "dark",
 ): Promise<void> {
-  const app = await open(file, {
-    platform: "macos",
-    width: 1440,
-    height: 900,
-    colorScheme,
-  });
-  await app.waitFor(wait);
+  const app = await openForShot(file, wait, colorScheme);
   await takeShot(app, `${SCREENSHOT_DIR}/${name}`);
 }
 

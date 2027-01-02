@@ -1,5 +1,4 @@
-import { View, mount, signal, untracked } from "nsh";
-import { Window } from "nsh/desktop";
+import { View, signal, untracked } from "nsh";
 import { createDaemonClient } from "../../../api";
 import { PROTOCOL_VERSION } from "../../../api/constants";
 import { FakeWebSocket } from "../../../api/fake-socket";
@@ -9,9 +8,8 @@ import type {
 } from "../../../generated";
 import { THREE_SERVERS, THREE_SHOTS } from "../../preview/fixtures";
 import { MOCK_PAGE_PNG } from "../../preview/shot-images";
-import { SAMPLE_AGENTS } from "../sample-agents";
 import { FeedHarnessTools } from "./feed-harness-tools";
-import { FeedScreen } from "./feed-screen";
+import { HarnessFeed, mountInMainWindow, replyTailEvents } from "./feed-harness-parts";
 import {
   FEED_CHAT, FEED_COORD, FEED_ENTRIES, FEED_POLICY, FEED_PROJECT,
   FEED_RUNNING, FEED_STOPPED, FEED_TASKS, OTHER_PROJECT,
@@ -166,14 +164,7 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
         }
       }
       if (command.type === "tail_events") {
-        const chat = untracked(() => empty()) ? [] : FEED_CHAT;
-        const events = chat
-          .filter(
-            (event) =>
-              event.agent_id === command.agent && event.seq > command.after_seq,
-          )
-          .slice(0, command.limit);
-        replyOk(id, { type: "agent_events", events });
+        replyTailEvents(replyOk, id, command, untracked(() => empty()) ? [] : FEED_CHAT);
         return;
       }
       replyOk(id, { type: "done" });
@@ -290,25 +281,12 @@ export function mountFeedHarness(options: FeedHarnessOptions = {}): void {
         </If>
         <If when={ready() && mounted()}>
           <View class="flex-1 min-h-0">
-            <FeedScreen
-              project={FEED_PROJECT}
-              client={client}
-              coordinator={empty() ? null : FEED_COORD}
-              agents={SAMPLE_AGENTS}
-              tasks={FEED_TASKS}
-              pending={[]}
-              onSend={() => undefined}
-              onOpenTask={() => undefined}
-            />
+            <HarnessFeed client={client} coordinator={empty() ? null : FEED_COORD} />
           </View>
         </If>
       </View>
     );
   }
 
-  mount(() => (
-    <Window id="main">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness);
 }

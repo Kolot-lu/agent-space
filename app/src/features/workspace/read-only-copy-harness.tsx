@@ -1,7 +1,5 @@
-import { View, mount } from "nsh";
-import { Window } from "nsh/desktop";
 import type { Agent } from "../../generated";
-import { AgentDetailsCard } from "./agent-details-card";
+import { mountAgentCard } from "./read-only-card-mount";
 import { SAMPLE_AGENTS } from "./sample-agents";
 
 const SNAPSHOT = "/Users/me/code/shop-api/worktrees/reviewer/backend.ro";
@@ -16,10 +14,4 @@ const AGENT: Agent = {
   },
 };
 
-mount(() => (
-  <Window id="main">
-    <View class="flex-1 bg-card p-4">
-      <AgentDetailsCard agent={AGENT} providerLabel="Cursor" modelLabel="gpt-5" />
-    </View>
-  </Window>
-));
+mountAgentCard(AGENT);

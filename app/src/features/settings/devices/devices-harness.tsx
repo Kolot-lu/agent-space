@@ -1,5 +1,5 @@
-import { Text, View, mount, signal } from "nsh";
-import { Window } from "nsh/desktop";
+import { Text, View, signal } from "nsh";
+import { mountInMainWindow } from "../../../shell/mount-harness";
 import { createCommandsStore } from "../../commands";
 import { AppSettingsShell } from "../app-settings-shell";
 import { createDevicesFake, type DevicesFakeOptions } from "./devices-fake";
@@ -41,9 +41,5 @@ export function mountDevicesHarness(mode: DevicesHarnessMode): void {
       </View>
     );
   }
-  mount(() => (
-    <Window id="main" title="Devices">
-      <Harness />
-    </Window>
-  ));
+  mountInMainWindow(Harness, "Devices");
 }
