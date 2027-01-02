@@ -27,6 +27,11 @@ import type { MergeCheckDto } from "./MergeCheckDto";
 import type { MergeEntryId } from "./MergeEntryId";
 import type { ModelChoice } from "./ModelChoice";
 import type { ModelDefaults } from "./ModelDefaults";
+import type { MoveDevice } from "./MoveDevice";
+import type { MoveId } from "./MoveId";
+import type { MoveMode } from "./MoveMode";
+import type { MoveProviderNeed } from "./MoveProviderNeed";
+import type { MoveRepoTarget } from "./MoveRepoTarget";
 import type { NewAgent } from "./NewAgent";
 import type { NoticeKindDto } from "./NoticeKindDto";
 import type { PermissionMode } from "./PermissionMode";
@@ -803,7 +808,95 @@ path: string,
 /**
  * One decision per archived project; projects without one are skipped.
  */
-choices: Array<ImportChoice>, } | { "type": "list_templates" } | { "type": "get_template", 
+choices: Array<ImportChoice>, } | { "type": "project_move_preflight", 
+/**
+ * Project to check.
+ */
+project: ProjectId, } | { "type": "start_project_move", 
+/**
+ * Project to move.
+ */
+project: ProjectId, 
+/**
+ * Device the app moves it to.
+ */
+target: MoveDevice, 
+/**
+ * Move, copy or move back.
+ */
+mode: MoveMode, } | { "type": "get_project_move", 
+/**
+ * Project asked about.
+ */
+project: ProjectId, } | { "type": "cancel_project_move", 
+/**
+ * Move to cancel.
+ */
+id: MoveId, } | { "type": "finish_project_move", 
+/**
+ * Move to finish.
+ */
+id: MoveId, 
+/**
+ * Project id on the target.
+ */
+target_project: ProjectId, } | { "type": "clear_project_moved", 
+/**
+ * Project whose mark is cleared.
+ */
+project: ProjectId, } | { "type": "project_move_target_check", 
+/**
+ * Remotes to clone from.
+ */
+remotes: Array<string>, 
+/**
+ * Providers and models the project's agents use.
+ */
+providers: Array<MoveProviderNeed>, 
+/**
+ * Bytes the staged files and clones need.
+ */
+need_bytes: number, 
+/**
+ * Move format of the source.
+ */
+format_version: number, } | { "type": "begin_move_upload", 
+/**
+ * Move the file belongs to.
+ */
+id: MoveId, 
+/**
+ * File name from the source's [`MoveFileDto`](crate::MoveFileDto).
+ */
+name: string, 
+/**
+ * Total size in bytes.
+ */
+size: number, 
+/**
+ * Lowercase hex SHA-256 of the whole file.
+ */
+sha256: string, } | { "type": "finish_move_upload", 
+/**
+ * Upload from `BeginMoveUpload`.
+ */
+upload: UploadId, } | { "type": "import_moved_project", 
+/**
+ * Move to import.
+ */
+id: MoveId, 
+/**
+ * Move, copy or move back.
+ */
+mode: MoveMode, 
+/**
+ * One line per repo of the project.
+ */
+repos: Array<MoveRepoTarget>, } | { "type": "discard_moved_project", 
+/**
+ * Move to throw away.
+ */
+id: MoveId, } | { "type": "list_templates" } | { "type": "get_template", 
 /**
  * Template id from the gallery.
  */

@@ -37,6 +37,13 @@ pub(crate) fn download_source(source: wire::DownloadSource) -> Result<DownloadSo
             project: super::parse_project_id(&project)?,
             path,
         },
+        wire::DownloadSource::MoveFile { .. } => {
+            return Err(ApiError {
+                code: ErrorCode::BadRequest,
+                message: "moving projects between devices is not available on this device yet"
+                    .to_owned(),
+            });
+        }
     })
 }
 

@@ -276,6 +276,11 @@ pub enum Event {
         /// Bytes of the output file so far.
         bytes: u64,
     },
+    /// A move on this device (as its source) changed step or progress.
+    ProjectMoveChanged {
+        /// Move after the change.
+        job: crate::dto::MoveJobDto,
+    },
     /// The running import finished another project.
     ImportProgress {
         /// Projects finished so far.

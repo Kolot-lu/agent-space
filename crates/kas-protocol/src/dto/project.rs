@@ -187,4 +187,9 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub storage_path: Option<String>,
+    /// Set when the project moved to another device; the project is read-only here then.
+    /// Omitted by older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub moved: Option<super::ProjectMovedDto>,
 }

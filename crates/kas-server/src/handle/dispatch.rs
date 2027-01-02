@@ -270,6 +270,23 @@ impl Handler {
             Command::CancelExport => self.cancel_export(),
             Command::InspectArchive { path } => self.inspect_archive(path).await,
             Command::ImportArchive { path, choices } => self.import_archive(path, choices).await,
+            Command::ProjectMovePreflight { .. } => {
+                self.project_move_not_ready("ProjectMovePreflight")
+            }
+            Command::StartProjectMove { .. } => self.project_move_not_ready("StartProjectMove"),
+            Command::GetProjectMove { .. } => self.project_move_not_ready("GetProjectMove"),
+            Command::CancelProjectMove { .. } => self.project_move_not_ready("CancelProjectMove"),
+            Command::FinishProjectMove { .. } => self.project_move_not_ready("FinishProjectMove"),
+            Command::ClearProjectMoved { .. } => self.project_move_not_ready("ClearProjectMoved"),
+            Command::ProjectMoveTargetCheck { .. } => {
+                self.project_move_not_ready("ProjectMoveTargetCheck")
+            }
+            Command::BeginMoveUpload { .. } => self.project_move_not_ready("BeginMoveUpload"),
+            Command::FinishMoveUpload { .. } => self.project_move_not_ready("FinishMoveUpload"),
+            Command::ImportMovedProject { .. } => self.project_move_not_ready("ImportMovedProject"),
+            Command::DiscardMovedProject { .. } => {
+                self.project_move_not_ready("DiscardMovedProject")
+            }
             Command::ListLimits => self.list_limits().await,
             Command::ListAccountUsage => self.list_account_usage().await,
             Command::RefreshAccountUsage => self.refresh_account_usage(),

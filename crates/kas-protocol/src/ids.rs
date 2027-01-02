@@ -130,6 +130,10 @@ wire_id!(
     /// Opaque queued-prompt id string on the wire.
     QueuedPromptId
 );
+wire_id!(
+    /// Opaque project-move id string on the wire.
+    MoveId
+);
 
 /// Milliseconds since the Unix epoch, UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

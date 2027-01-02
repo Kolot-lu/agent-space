@@ -36,6 +36,13 @@ pub enum DownloadSource {
         /// Path relative to the project root.
         path: String,
     },
+    /// A staged file of a move on its source.
+    MoveFile {
+        /// The move.
+        id: crate::ids::MoveId,
+        /// File name from the move's [`MoveFileDto`](crate::MoveFileDto).
+        name: String,
+    },
 }
 
 /// A prepared download.

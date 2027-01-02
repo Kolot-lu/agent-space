@@ -89,9 +89,9 @@ pub use forge::{
 };
 pub use ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId, ForgeLinkId,
-    McpServerId, MemoryRecordId, MergeEntryId, MessageId, PendingSecretId, PermissionRequestId,
-    PhaseId, PlanNodeId, ProjectId, QuestionGroupId, QuestionId, QueuedPromptId, RepoId, ReportId,
-    ReviewId, SecretId, SecretUseId, SkillId, TaskId, UploadId,
+    McpServerId, MemoryRecordId, MergeEntryId, MessageId, MoveId, PendingSecretId,
+    PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionGroupId, QuestionId,
+    QueuedPromptId, RepoId, ReportId, ReviewId, SecretId, SecretUseId, SkillId, TaskId, UploadId,
 };
 pub use memory::{
     BlobHash, Chunk, ChunkSource, CodeMapSlice, ContextPack, FileIndex, Language, MemoryKind,
@@ -132,8 +132,8 @@ pub use plan::{
 };
 pub use preview::{BindScope, ServerKind, label as label_server};
 pub use project::{
-    IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
-    ProjectIcon, ProjectIdentity, ProjectPatch,
+    IconColor, IsolationMode, MoveMode, PROJECT_DESCRIPTION_MAX_CHARS, Project, ProjectDescription,
+    ProjectIcon, ProjectIdentity, ProjectMoved, ProjectPatch,
 };
 pub use question::{
     AnswerSource, NewQuestion, QUESTION_MAX_OPTIONS, Question, QuestionAnswer, QuestionAsk,

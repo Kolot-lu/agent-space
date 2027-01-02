@@ -47,6 +47,7 @@ fn project() -> Project {
         coordinator_can_edit_identity: false,
         repos: Vec::new(),
         storage_path: None,
+        moved: None,
     }
 }
 

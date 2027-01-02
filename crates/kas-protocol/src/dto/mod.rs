@@ -25,6 +25,7 @@ mod permission;
 mod plan;
 mod preview;
 mod project;
+mod project_move;
 mod provider_setup;
 mod questions;
 mod queued_prompt;
@@ -114,6 +115,12 @@ pub use preview::{BindScopeDto, PreviewServerDto, ServerKindDto, ServerStateDto}
 pub use project::{
     DetectedRepo, FolderScan, IconColor, IsolationMode, Project, ProjectIcon, ProjectIconInput,
     ProjectRepo, RepoAccess,
+};
+pub use project_move::{
+    MOVE_FORMAT_VERSION, MoveAgentRef, MoveBlocker, MoveBusy, MoveCheckout, MoveCheckoutKind,
+    MoveDevice, MoveFileDto, MoveImportReport, MoveJobDto, MoveMode, MovePreflight,
+    MoveProviderNeed, MoveProviderState, MoveRepoCheck, MoveRepoTarget, MoveStep, MoveTargetCheck,
+    ProjectMovedDto, RemoteAccess, UnpushedBranch,
 };
 pub use provider_setup::{
     AccountLabel, AdapterDownload, AuthMethod, BinarySource, InstallProgress, InstallStep,

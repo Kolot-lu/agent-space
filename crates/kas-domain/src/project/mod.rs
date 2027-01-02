@@ -2,6 +2,7 @@
 
 mod aggregate;
 mod identity;
+mod moved;
 mod patch;
 mod repos;
 
@@ -15,4 +16,5 @@ pub use identity::{
     IconColor, IsolationMode, PROJECT_DESCRIPTION_MAX_CHARS, ProjectDescription, ProjectIcon,
     ProjectIdentity,
 };
+pub use moved::{MoveMode, ProjectMoved};
 pub use patch::ProjectPatch;

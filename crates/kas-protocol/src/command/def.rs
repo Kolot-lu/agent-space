@@ -4,16 +4,16 @@ use super::{NewAgent, SensitiveString};
 use crate::dto::{
     AgentKind, ArchiveOptions, AutonomyPolicy, BudgetInputDto, ChangeKindDto, CommandLimits,
     DevicePermission, DownloadSource, Estimate, ForgeSettingsDto, ImportChoice, IsolationMode,
-    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, NoticeKindDto,
-    PermissionMode, PlanEdge, PlanNodeInput, PlanPhaseInput, ProjectIconInput, RecordStatus,
-    RoleFilterDto, RuleCheck, RuleFileFormat, RuleInput, RuleScope, SaveAsDto, SearchKind,
-    SecretScopeDto, SettingsSectionDto, SkillInputDto, StatsWindowDto, TaskLinkKind,
-    TemplateSourceDto, UpdateSettings, UsageGroupDto, UsageWindowDto,
+    McpServerWriteDto, MemoryKind, MergeCheckDto, ModelChoice, ModelDefaults, MoveDevice, MoveMode,
+    MoveProviderNeed, MoveRepoTarget, NoticeKindDto, PermissionMode, PlanEdge, PlanNodeInput,
+    PlanPhaseInput, ProjectIconInput, RecordStatus, RoleFilterDto, RuleCheck, RuleFileFormat,
+    RuleInput, RuleScope, SaveAsDto, SearchKind, SecretScopeDto, SettingsSectionDto, SkillInputDto,
+    StatsWindowDto, TaskLinkKind, TemplateSourceDto, UpdateSettings, UsageGroupDto, UsageWindowDto,
 };
 use crate::ids::{
     AgentId, AttachmentId, BudgetId, ChangesetId, CommandId, DownloadId, FeedEntryId,
-    MemoryRecordId, MergeEntryId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId, QuestionId,
-    QueuedPromptId, RepoId, SecretId, TaskId, UploadId,
+    MemoryRecordId, MergeEntryId, MoveId, PermissionRequestId, PhaseId, PlanNodeId, ProjectId,
+    QuestionId, QueuedPromptId, RepoId, SecretId, TaskId, UploadId,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -932,6 +932,105 @@ pub enum Command {
         path: String,
         /// One decision per archived project; projects without one are skipped.
         choices: Vec<ImportChoice>,
+    },
+    /// Checks on the source whether `project` can move: busy work, uncommitted files, unpushed
+    /// commits, repos without a remote. Changes nothing. UI-only; needs full access.
+    /// Returns [`CommandOutput::MovePreflight`](crate::CommandOutput::MovePreflight).
+    ProjectMovePreflight {
+        /// Project to check.
+        project: ProjectId,
+    },
+    /// Starts a move on the source: records it and writes the archive and the git bundles into
+    /// the move's staging folder, with `project_move_changed` events. Fails while a preflight
+    /// blocker holds. UI-only.
+    /// Returns [`CommandOutput::MoveJob`](crate::CommandOutput::MoveJob).
+    StartProjectMove {
+        /// Project to move.
+        project: ProjectId,
+        /// Device the app moves it to.
+        target: MoveDevice,
+        /// Move, copy or move back.
+        mode: MoveMode,
+    },
+    /// The open or last move of a project on the source, so the app can continue after a restart.
+    /// Returns [`CommandOutput::ProjectMove`](crate::CommandOutput::ProjectMove).
+    GetProjectMove {
+        /// Project asked about.
+        project: ProjectId,
+    },
+    /// Cancels an open move on the source and removes its staging folder; the project stays as it
+    /// was. Repeating it is harmless. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    CancelProjectMove {
+        /// Move to cancel.
+        id: MoveId,
+    },
+    /// Ends a move on the source after the target confirmed the import: Move and Move back mark
+    /// the project as moved; staging is removed. Repeating it is harmless. UI-only.
+    /// Returns [`CommandOutput::MoveJob`](crate::CommandOutput::MoveJob).
+    FinishProjectMove {
+        /// Move to finish.
+        id: MoveId,
+        /// Project id on the target.
+        target_project: ProjectId,
+    },
+    /// Clears the moved mark of a project on the device it returned to. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    ClearProjectMoved {
+        /// Project whose mark is cleared.
+        project: ProjectId,
+    },
+    /// Checks on the target whether it can take a project: disk, git access to each remote,
+    /// providers and models, move format. Changes nothing. UI-only; needs full access.
+    /// Returns [`CommandOutput::MoveTargetCheck`](crate::CommandOutput::MoveTargetCheck).
+    ProjectMoveTargetCheck {
+        /// Remotes to clone from.
+        remotes: Vec<String>,
+        /// Providers and models the project's agents use.
+        providers: Vec<MoveProviderNeed>,
+        /// Bytes the staged files and clones need.
+        need_bytes: u64,
+        /// Move format of the source.
+        format_version: u32,
+    },
+    /// Starts or resumes an upload of one staged move file into the target's staging folder for
+    /// `id`. No attachment is made and the 2 GB attachment cap does not apply. UI-only.
+    /// Returns [`CommandOutput::Upload`](crate::CommandOutput::Upload).
+    BeginMoveUpload {
+        /// Move the file belongs to.
+        id: MoveId,
+        /// File name from the source's [`MoveFileDto`](crate::MoveFileDto).
+        name: String,
+        /// Total size in bytes.
+        size: u64,
+        /// Lowercase hex SHA-256 of the whole file.
+        sha256: String,
+    },
+    /// Verifies the hash and keeps the finished file in the move's staging folder. UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    FinishMoveUpload {
+        /// Upload from `BeginMoveUpload`.
+        upload: UploadId,
+    },
+    /// Imports a staged move on the target: clones each repo, fetches its bundle, imports the
+    /// archive in the mode's import mode with agents asleep, and queues the code index. Repeating
+    /// it for the same move returns the first result. UI-only.
+    /// Returns [`CommandOutput::MoveImportReport`](crate::CommandOutput::MoveImportReport).
+    ImportMovedProject {
+        /// Move to import.
+        id: MoveId,
+        /// Move, copy or move back.
+        mode: MoveMode,
+        /// One line per repo of the project.
+        repos: Vec<MoveRepoTarget>,
+    },
+    /// Throws a move away on the target: its staging folder, a half-imported project and the
+    /// folders the import cloned (never folders that existed before). Repeating it is harmless.
+    /// UI-only.
+    /// Returns [`CommandOutput::Done`](crate::CommandOutput::Done).
+    DiscardMovedProject {
+        /// Move to throw away.
+        id: MoveId,
     },
     /// Lists the starter and imported templates.
     /// Returns [`CommandOutput::Templates`](crate::CommandOutput::Templates).

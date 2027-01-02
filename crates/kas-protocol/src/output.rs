@@ -331,6 +331,33 @@ pub enum CommandOutput {
         /// Report.
         report: dto::ImportReport,
     },
+    /// What the source found before a move.
+    MovePreflight {
+        /// Preflight.
+        preflight: dto::MovePreflight,
+    },
+    /// A move as the source keeps it.
+    MoveJob {
+        /// Move.
+        job: dto::MoveJobDto,
+    },
+    /// The open or last move of a project; `None` when it never moved.
+    ProjectMove {
+        /// Move, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        job: Option<dto::MoveJobDto>,
+    },
+    /// What the target found before a move.
+    MoveTargetCheck {
+        /// Check.
+        check: dto::MoveTargetCheck,
+    },
+    /// Result of importing a moved project on the target.
+    MoveImportReport {
+        /// Report.
+        report: dto::MoveImportReport,
+    },
     /// Active provider limit timers.
     Limits {
         /// Active limits.

@@ -25,6 +25,7 @@ mod panic;
 mod plan;
 mod preview;
 mod preview_shots;
+mod project_move;
 mod projects;
 mod prompt_queue;
 mod provider_setup;

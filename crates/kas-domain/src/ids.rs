@@ -103,6 +103,10 @@ define_id!(
     DownloadId
 );
 define_id!(
+    /// Identifies one move, copy or move back of a project between devices.
+    MoveId
+);
+define_id!(
     /// Identifies a [`MemoryRecord`](crate::MemoryRecord).
     MemoryRecordId
 );
