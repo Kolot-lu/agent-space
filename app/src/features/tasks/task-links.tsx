@@ -1,8 +1,9 @@
 import { Text, View, signal } from "nsh";
 import { Button as NshButton } from "nsh/base";
-import { errorMessage, linkTasks, type DaemonClient } from "../../api";
+import { linkTasks, type DaemonClient } from "../../api";
 import type { Task, TaskId, TaskLinkKind } from "../../generated";
 import { Button, IconButton, SegmentedControl, TextInput } from "../../ui";
+import { createBusyChange } from "./busy-change";
 import { linkGroups, searchTasks, type LinkGroup, type LinkedTask } from "./task-link-model";
 import { taskStatusLabel } from "./task-status-kind";
 
@@ -30,22 +31,9 @@ export function TaskLinks(props: TaskLinksProps) {
   const groups = () => linkGroups(props.task, props.tasks);
   const found = () => searchTasks(props.tasks, props.task.id, query());
 
-  async function send(link: Parameters<typeof linkTasks>[1]): Promise<boolean> {
-    if (busy()) {
-      return false;
-    }
-    busy.set(true);
-    error.set(null);
-    try {
-      await linkTasks(props.client, link);
-      return true;
-    } catch (err) {
-      error.set(errorMessage(err));
-      return false;
-    } finally {
-      busy.set(false);
-    }
-  }
+  const change = createBusyChange(busy, error);
+  const send = (link: Parameters<typeof linkTasks>[1]) =>
+    change(() => linkTasks(props.client, link));
 
   async function add(other: TaskId): Promise<void> {
     if (await send({ task: props.task.id, other, kind: kind() })) {

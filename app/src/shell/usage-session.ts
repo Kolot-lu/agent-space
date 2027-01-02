@@ -1,6 +1,5 @@
 import { signal } from "nsh";
 import {
-  errorMessage,
   getUsageSummary,
   listBudgets,
   type DaemonClient,
@@ -14,6 +13,7 @@ import type {
   UsageWindowDto,
 } from "../generated";
 import { createDaemonBinding } from "./daemon-binding";
+import { createLatestRefresh } from "./latest-refresh";
 
 export type UsageSessionQuery = {
   readonly project?: ProjectId;
@@ -33,33 +33,22 @@ export function createUsageSession() {
     window: "last7_days",
     group: "role",
   });
-  let generation = 0;
   const binding = createDaemonBinding(onEvent);
+  const latest = createLatestRefresh(binding, error);
 
-  async function refresh(): Promise<void> {
-    const client = binding.client();
-    if (client == null) {
-      return;
-    }
-    const token = ++generation;
+  function refresh(): Promise<void> {
     const next = query();
-    try {
-      const [nextSummary, nextBudgets] = await Promise.all([
-        getUsageSummary(client, next),
-        listBudgets(client, next.project),
-      ]);
-      if (token !== generation) {
-        return;
-      }
-      summary.set(nextSummary);
-      budgets.set(nextBudgets);
-      error.set(null);
-    } catch (err) {
-      if (token !== generation) {
-        return;
-      }
-      error.set(errorMessage(err));
-    }
+    return latest.run(
+      (client) =>
+        Promise.all([
+          getUsageSummary(client, next),
+          listBudgets(client, next.project),
+        ]),
+      ([nextSummary, nextBudgets]) => {
+        summary.set(nextSummary);
+        budgets.set(nextBudgets);
+      },
+    );
   }
 
   function onEvent(event: Event): void {
@@ -70,7 +59,7 @@ export function createUsageSession() {
 
   function detach(): void {
     binding.detach();
-    generation += 1;
+    latest.cancel();
   }
 
   async function load(

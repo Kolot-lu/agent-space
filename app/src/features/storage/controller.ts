@@ -1,6 +1,5 @@
 import { cleanup, signal } from "nsh";
 import {
-  errorMessage,
   getStorage,
   listAgents,
   onStorageChanged,
@@ -17,6 +16,7 @@ import {
   createCleanupActions,
   type StorageConfirm,
 } from "./cleanup-actions";
+import { runBusy } from "../busy-run";
 import { createBuildBudgetActions } from "./build-budget";
 import { shortStorageId } from "./format";
 import { createLocationActions } from "./location-actions";
@@ -75,7 +75,7 @@ export function createStorageController(options: StorageControllerOptions) {
     }
     loading.set(true);
     loadError.set(null);
-    try {
+    await runBusy({ isAlive: () => alive, busy: loading, fail: loadError.set }, async () => {
       await waitUntilOpen(client, () => alive);
       if (!alive) {
         return;
@@ -91,15 +91,7 @@ export function createStorageController(options: StorageControllerOptions) {
       report.set(next);
       agents.set(list);
       seedExpanded(next);
-    } catch (caught) {
-      if (alive) {
-        loadError.set(errorMessage(caught));
-      }
-    } finally {
-      if (alive) {
-        loading.set(false);
-      }
-    }
+    });
   }
 
   function bindEvents(): void {

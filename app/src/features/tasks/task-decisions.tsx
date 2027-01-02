@@ -1,7 +1,8 @@
 import { Text, View, signal } from "nsh";
-import { addTaskDecision, errorMessage, removeTaskDecision, type DaemonClient } from "../../api";
+import { addTaskDecision, removeTaskDecision, type DaemonClient } from "../../api";
 import type { Agent, Task, TaskDecision } from "../../generated";
 import { Button, IconButton, TextInput, textTooltip } from "../../ui";
+import { createBusyChange } from "./busy-change";
 import { formatDateTime, personName } from "./task-person";
 
 /** Characters a decision may have. */
@@ -23,22 +24,7 @@ export function TaskDecisions(props: TaskDecisionsProps) {
   const length = () => [...text().trim()].length;
   const ready = () => length() > 0 && length() <= DECISION_MAX && !busy();
 
-  async function change(work: () => Promise<unknown>): Promise<boolean> {
-    if (busy()) {
-      return false;
-    }
-    busy.set(true);
-    error.set(null);
-    try {
-      await work();
-      return true;
-    } catch (err) {
-      error.set(errorMessage(err));
-      return false;
-    } finally {
-      busy.set(false);
-    }
-  }
+  const change = createBusyChange(busy, error);
 
   async function add(): Promise<void> {
     if (!ready()) {

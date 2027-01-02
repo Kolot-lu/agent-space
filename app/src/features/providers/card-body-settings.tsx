@@ -1,7 +1,8 @@
 import { View, signal } from "nsh";
 import { Button } from "../../ui";
 import { ReadySummary } from "./card-body-ready";
-import { ConfirmBar, type Confirm } from "./confirm-bar";
+import { PendingConfirmBar, ReinstallButton, RemoveButton } from "./card-body-confirm";
+import type { Confirm } from "./confirm-bar";
 
 /** Management actions of a ready provider (Settings › Providers). */
 export type ProviderSettingsActions = {
@@ -44,15 +45,7 @@ export function SettingsReadyBody(props: SettingsReadyBodyProps) {
         modelsHint={false}
       />
 
-      <If when={confirm() != null}>
-        <ConfirmBar
-          kind={confirm() ?? "remove"}
-          name={props.name}
-          onYes={() => run(confirm() ?? "remove")}
-          onNo={() => confirm.set(null)}
-          testID={props.testID}
-        />
-      </If>
+      <PendingConfirmBar confirm={confirm} name={props.name} testID={props.testID} run={run} />
 
       <If when={confirm() == null}>
         <View class="flex-row flex-wrap items-center gap-1.5">
@@ -79,22 +72,8 @@ export function SettingsReadyBody(props: SettingsReadyBodyProps) {
             disabled={props.busy}
           />
           <View class="flex-1" />
-          <Button
-            label="Reinstall"
-            size="sm"
-            variant="ghost"
-            testID={`${props.testID}-reinstall`}
-            onPress={() => confirm.set("reinstall")}
-            disabled={props.busy}
-          />
-          <Button
-            label="Remove"
-            size="sm"
-            variant="dangerOutline"
-            testID={`${props.testID}-remove`}
-            onPress={() => confirm.set("remove")}
-            disabled={props.busy}
-          />
+          <ReinstallButton confirm={confirm} busy={props.busy} testID={props.testID} />
+          <RemoveButton confirm={confirm} busy={props.busy} testID={props.testID} />
         </View>
       </If>
     </View>

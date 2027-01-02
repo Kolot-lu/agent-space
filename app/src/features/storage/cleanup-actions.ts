@@ -11,6 +11,7 @@ import type {
   StorageItem,
   StorageReport,
 } from "../../generated";
+import { runBusy } from "../busy-run";
 import {
   cleanupToastText,
   needsTypedConfirm,
@@ -58,7 +59,7 @@ export function createCleanupActions(options: {
       return;
     }
     s.busy.set(true);
-    try {
+    await runBusy({ ...options, busy: s.busy, fail: s.loadError.set }, async () => {
       const outcome = await cleanupStorage(
         client,
         options.getProject().id,
@@ -72,15 +73,7 @@ export function createCleanupActions(options: {
       s.confirm.set(null);
       s.typedText.set("");
       await options.reload();
-    } catch (caught) {
-      if (options.isAlive()) {
-        s.loadError.set(errorMessage(caught));
-      }
-    } finally {
-      if (options.isAlive()) {
-        s.busy.set(false);
-      }
-    }
+    });
   }
 
   function requestRemove(item: StorageItem, fromAsk: boolean): void {
@@ -113,22 +106,14 @@ export function createCleanupActions(options: {
       return;
     }
     s.busy.set(true);
-    try {
+    await runBusy({ ...options, busy: s.busy, fail: s.loadError.set }, async () => {
       await waitUntilOpen(client, options.isAlive);
       const next = await rescanStorage(client, options.getProject().id);
       if (options.isAlive()) {
         s.report.set(next);
         options.seedExpanded(next);
       }
-    } catch (caught) {
-      if (options.isAlive()) {
-        s.loadError.set(errorMessage(caught));
-      }
-    } finally {
-      if (options.isAlive()) {
-        s.busy.set(false);
-      }
-    }
+    });
   }
 
   async function dismissAsk(itemId: string): Promise<void> {

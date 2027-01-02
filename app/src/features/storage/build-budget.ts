@@ -1,4 +1,5 @@
-import { errorMessage, setBuildBudget, type DaemonClient } from "../../api";
+import { setBuildBudget, type DaemonClient } from "../../api";
+import { runBusy } from "../busy-run";
 
 const GIB = 1024 * 1024 * 1024;
 
@@ -46,22 +47,14 @@ export function createBuildBudgetActions(options: {
     }
     s.error.set(null);
     s.busy.set(true);
-    try {
+    await runBusy({ ...options, busy: s.busy, fail: s.error.set }, async () => {
       await setBuildBudget(client, bytes);
       if (!options.isAlive()) {
         return;
       }
       await options.reload();
       s.draft.set(null);
-    } catch (caught) {
-      if (options.isAlive()) {
-        s.error.set(errorMessage(caught));
-      }
-    } finally {
-      if (options.isAlive()) {
-        s.busy.set(false);
-      }
-    }
+    });
   }
 
   return {

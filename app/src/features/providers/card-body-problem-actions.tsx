@@ -1,6 +1,7 @@
 import { View, signal } from "nsh";
 import { Button } from "../../ui";
-import { ConfirmBar, type Confirm } from "./confirm-bar";
+import { PendingConfirmBar, ReinstallButton, RemoveButton } from "./card-body-confirm";
+import type { Confirm } from "./confirm-bar";
 import type { ProblemStep } from "./problem-fix";
 
 /** Ways out of a problem card, the same on every page that shows it. */
@@ -33,15 +34,7 @@ export function ProblemMore(props: ProblemMoreProps) {
 
   return (
     <>
-      <If when={confirm() != null}>
-        <ConfirmBar
-          kind={confirm() ?? "remove"}
-          name={props.name}
-          onYes={() => run(confirm() ?? "remove")}
-          onNo={() => confirm.set(null)}
-          testID={props.testID}
-        />
-      </If>
+      <PendingConfirmBar confirm={confirm} name={props.name} testID={props.testID} run={run} />
       <If when={confirm() == null && props.managed}>
         <View class="flex-row flex-wrap items-center gap-1.5">
           <If when={props.primary !== "reinstall" && props.primary !== "install"}>
@@ -54,23 +47,9 @@ export function ProblemMore(props: ProblemMoreProps) {
             />
           </If>
           <If when={props.primary !== "reinstall"}>
-            <Button
-              label="Reinstall"
-              size="sm"
-              variant="ghost"
-              testID={`${props.testID}-reinstall`}
-              onPress={() => confirm.set("reinstall")}
-              disabled={props.busy}
-            />
+            <ReinstallButton confirm={confirm} busy={props.busy} testID={props.testID} />
           </If>
-          <Button
-            label="Remove"
-            size="sm"
-            variant="dangerOutline"
-            testID={`${props.testID}-remove`}
-            onPress={() => confirm.set("remove")}
-            disabled={props.busy}
-          />
+          <RemoveButton confirm={confirm} busy={props.busy} testID={props.testID} />
         </View>
       </If>
       <If when={confirm() == null && !props.managed && props.primary !== "install"}>

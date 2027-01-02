@@ -8,6 +8,7 @@ import {
   setSemanticSearch,
   type DaemonClient,
 } from "../../api";
+import { runBusy } from "../busy-run";
 import { waitUntilOpen } from "../storage/wait-open";
 import { createSemanticSync, loadSemanticSnapshot } from "./controller-sync";
 import type {
@@ -177,7 +178,7 @@ export function createSemanticSearchController(
     }
     actionError.set(null);
     loadError.set(null);
-    try {
+    await runBusy({ isAlive: () => alive, busy: loading, fail: loadError.set }, async () => {
       await waitUntilOpen(client, () => alive);
       if (alive) {
         sync.bind(client);
@@ -197,15 +198,7 @@ export function createSemanticSearchController(
           syncPoll();
         }
       }
-    } catch (caught) {
-      if (alive) {
-        loadError.set(errorMessage(caught));
-      }
-    } finally {
-      if (alive) {
-        loading.set(false);
-      }
-    }
+    });
   }
 
   function syncPoll(): void {

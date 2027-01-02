@@ -1,9 +1,6 @@
-import {
-  errorMessage,
-  updateProject,
-  type DaemonClient,
-} from "../../api";
+import { updateProject, type DaemonClient } from "../../api";
 import type { Project } from "../../generated";
+import { runBusy } from "../busy-run";
 import { isAbsoluteStoragePath } from "./format";
 
 type Writable<T> = {
@@ -65,7 +62,7 @@ export function createLocationActions(options: {
       return;
     }
     s.busy.set(true);
-    try {
+    await runBusy({ ...options, busy: s.busy, fail: s.error.set }, async () => {
       await updateProject(client, {
         id: options.getProject().id,
         storage_path: path,
@@ -76,15 +73,7 @@ export function createLocationActions(options: {
       s.open.set(false);
       s.toast.set(`Moving storage to ${path}…`);
       await options.reload();
-    } catch (caught) {
-      if (options.isAlive()) {
-        s.error.set(errorMessage(caught));
-      }
-    } finally {
-      if (options.isAlive()) {
-        s.busy.set(false);
-      }
-    }
+    });
   }
 
   return { openLocation, chooseFolder, saveLocation };

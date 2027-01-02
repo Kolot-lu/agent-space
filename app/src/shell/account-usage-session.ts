@@ -1,11 +1,8 @@
 import { signal } from "nsh";
-import {
-  errorMessage,
-  listAccountUsage,
-  type DaemonClient,
-} from "../api";
+import { listAccountUsage, type DaemonClient } from "../api";
 import type { AccountUsageDto, Event } from "../generated";
 import { createDaemonBinding } from "./daemon-binding";
+import { createLatestRefresh } from "./latest-refresh";
 
 /**
  * Device-wide account usage for the top-bar popover.
@@ -15,29 +12,14 @@ export function createAccountUsageSession() {
   const usage = signal<AccountUsageDto[]>([]);
   const nowMs = signal(Date.now());
   const error = signal<string | null>(null);
-  let generation = 0;
   const binding = createDaemonBinding(onEvent);
+  const latest = createLatestRefresh(binding, error);
 
-  async function refresh(): Promise<void> {
-    const client = binding.client();
-    if (client == null) {
-      return;
-    }
-    const token = ++generation;
-    try {
-      const next = await listAccountUsage(client);
-      if (token !== generation) {
-        return;
-      }
+  function refresh(): Promise<void> {
+    return latest.run(listAccountUsage, (next) => {
       usage.set(next);
-      error.set(null);
       nowMs.set(Date.now());
-    } catch (err) {
-      if (token !== generation) {
-        return;
-      }
-      error.set(errorMessage(err));
-    }
+    });
   }
 
   function onEvent(event: Event): void {
@@ -48,7 +30,7 @@ export function createAccountUsageSession() {
 
   function detach(): void {
     binding.detach();
-    generation += 1;
+    latest.cancel();
   }
 
   async function load(client: DaemonClient): Promise<void> {
